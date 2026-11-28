@@ -3623,10 +3623,17 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/ln/quote":
             self._handle_ln_quote()
             return
-        if self.path not in (_SINGLE_ANCHOR_PATH, _PAID_ANCHOR_PATH):
+        # Literal dispatch, in the two shapes scripts/enumerate_surface.py
+        # reads (`path == "..."` and `path != "..."`). The candidate's
+        # `self.path not in (_SINGLE_ANCHOR_PATH, _PAID_ANCHOR_PATH)` plus
+        # `paid_only = self.path == _PAID_ANCHOR_PATH` hid both anchor routes
+        # from the route enumeration and failed its shape oracle (three
+        # route-sweep tests). The literals must equal _SINGLE_ANCHOR_PATH and
+        # _PAID_ANCHOR_PATH; tests/test_x402_followups.py pins that.
+        paid_only = self.path == "/api/anchor/paid"
+        if not paid_only and self.path != "/api/anchor":
             self.send_error(404, "not found")
             return
-        paid_only = self.path == _PAID_ANCHOR_PATH
         if not paid_only and self._refuse_retired_l402():
             return
         # Admin toggle: disable anchoring if external services are down
