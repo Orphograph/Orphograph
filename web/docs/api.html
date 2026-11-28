@@ -227,17 +227,18 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
 
 {
   "hash_hex":     "abc123…64-char lowercase hex SHA-256",
-  "sha512_hex":   "def456…128-char lowercase hex SHA-512 (optional, recommended)",
+  "sha512_hex":   "def456…128-char lowercase hex SHA-512 (optional; stored, not anchored)",
   "client_label": "filename or short note (optional, max 200 chars)",
   "notify_email": "you@example.com (optional, paid anchors only: see below)"
 }</pre>
 
   <p>
     <strong>Body limit:</strong> 4 KB. <strong>hash_hex</strong> is the only
-    required field. <strong>sha512_hex</strong> is a quantum hedge — Grover's
-    algorithm halves preimage resistance, leaving SHA-256 at ~2<sup>128</sup> and SHA-512
-    at ~2<sup>256</sup>. Recording both makes the file→receipt binding harder to
-    forge with a future quantum computer. <strong>client_label</strong> is opt-in;
+    required field. <strong>sha512_hex</strong> is an optional extra digest of the
+    same content. It is stored in the receipt as you send it (trimmed and lowercased) and is not anchored:
+    only the SHA-256 is committed to Bitcoin, so the sibling is not covered by the proof and
+    adds no timestamp evidence. A verifier that has the file compares it when it is present.
+    <strong>client_label</strong> is opt-in;
     leave it out if you want the receipt to contain only the hash.
   </p>
   <p>
@@ -859,7 +860,7 @@ print(f"{health['counts']['receipts_on_disk']} receipts, uptime {health['uptime_
   <tbody>
     <tr><td>2026-08-04</td><td>0.1</td><td>Edit-lineage version chains render on receipt pages; optional <code>zk_proof</code> execution-proof field accepted on <code>/api/anchor</code> (see <a href="#recent-additions">Recent additions</a> for the scope caveats). Both additive and backward-compatible.</td></tr>
     <tr><td>2026-05-14</td><td>0.1</td><td>Public docs page published. Endpoint surface stable; <code>/api/stats</code> and <code>/api/badge/&lt;id&gt;.svg</code> announced as planned for v0.2.</td></tr>
-    <tr><td>2026-05-13</td><td>0.1</td><td>Added <code>sha512_hex</code> quantum-hedge sibling field on <code>/api/anchor</code> and <code>/api/anchor/batch</code>. Both backward-compatible.</td></tr>
+    <tr><td>2026-05-13</td><td>0.1</td><td>Added the optional <code>sha512_hex</code> sibling field (stored, not anchored) on <code>/api/anchor</code> and <code>/api/anchor/batch</code>. Both backward-compatible.</td></tr>
     <tr><td>2026-05-10</td><td>0.1</td><td>Batch endpoint <code>/api/anchor/batch</code> shipped (50 items max).</td></tr>
     <tr><td>2026-05-07</td><td>0.1</td><td>Initial Pack token + API key auth model.</td></tr>
   </tbody>

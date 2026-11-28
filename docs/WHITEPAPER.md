@@ -71,11 +71,10 @@ lowercased, then rejected unless it is exactly 64 characters drawn from
 `hash_hex` as 64 lowercase hex characters. The same rule applies to the
 optional SHA-512 sibling (`sha512_hex`, 128 lowercase hex characters),
 a second digest of the same bytes recorded alongside the SHA-256.
-The OpenTimestamps commitment covers the SHA-256 only; the sibling's
-value is that a forged file-to-receipt binding must collide both
-functions at once, and that under Grover-type quantum attack the
-recorded pair retains approximately 2^128 (SHA-256) and 2^256 (SHA-512)
-preimage work respectively.
+The OpenTimestamps commitment covers the SHA-256 only. The sibling is
+recorded as the client supplied it and is not anchored, so it is a
+cross-check for a verifier that holds the file, not a second timestamp,
+and not an independent safeguard if SHA-256 were broken.
 
 ### 2.2 Folder anchoring: the Merkle tree
 
@@ -361,8 +360,8 @@ may later be adversarial, and that the receipt must survive them.
   a *given* digest costs on the order of 2^256 classically, reduced
   toward ~2^128 under a hypothetical large-scale quantum adversary
   running Grover's algorithm. No practical attack on either is known.
-  Receipts that record the SHA-512 sibling require the attacker to
-  defeat both functions on the same bytes simultaneously. These are
+  The optional SHA-512 sibling is not anchored and does not change this
+  bound. These are
   work estimates, not impossibilities: the design goal is that forgery
   be detectably infeasible, and the office says "infeasible", never
   "impossible".

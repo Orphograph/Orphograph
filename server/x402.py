@@ -70,6 +70,7 @@ anything, so it needs no crypto dependency at all.
 from __future__ import annotations
 
 import base64
+import decimal
 import functools
 import hashlib
 import json
@@ -81,6 +82,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -415,7 +417,9 @@ def bazaar_extension(resource_url: str) -> dict:
                     "body": {"type": "object", "required": ["hash_hex"], "properties": {
                         "hash_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$",
                                      "description": "SHA-256 of the content, computed by the client; the content is never sent"},
-                        "client_label": {"type": "string"}}},
+                        "client_label": {"type": "string"},
+                        "sha512_hex": {"type": "string", "pattern": "^[0-9a-f]{128}$"},
+                        "metadata": {"type": "object"}}},
                 }, "required": ["type", "method", "bodyType", "body"], "additionalProperties": False},
                 "output": {"type": "object", "properties": {
                     "type": {"type": "string"},
@@ -427,16 +431,147 @@ def bazaar_extension(resource_url: str) -> dict:
     }}
 
 
-def build_payment_required_body(resource_url: str, *, error: str | None = None) -> dict:
+def _anchor_resource_info(resource_url: str, *, paid_only: bool) -> dict:
+    resource = {"url": resource_url, "description": "Anchor a SHA-256 hash to Bitcoin",
+                "mimeType": "application/json"}
+    if paid_only:
+        # Optional x402-v2 service metadata is advertised on the dedicated
+        # discovery route only. No changes to facilitator payload handling.
+        resource.update({
+            "description": ("Timestamp a SHA-256 hash via OpenTimestamps. Receive a public "
+                            "receipt and .ots proofs. Proof of existence, not authorship; "
+                            "Bitcoin confirmation is not immediate."),
+            "serviceName": "Orphograph",
+            "tags": ["opentimestamps", "bitcoin", "timestamp", "proof-of-existence", "agent-receipts"],
+            "iconUrl": "https://orphograph.com/apple-touch-icon-180.png",
+        })
+    return resource
+
+
+def build_payment_required_body(resource_url: str, *, error: str | None = None,
+                                paid_only: bool = False) -> dict:
     """The 402 response body: PaymentRequired, V2 shape."""
+    accepts = [build_payment_requirements(resource_url)]
+    if paid_only:
+        # Optional second accept, RLUSD on XRPL (server/x402_xrpl.py). On by
+        # default with clean config (kill switch ORPHO_X402_XRPL=0); paid route only.
+        import x402_xrpl
+        if x402_xrpl.armed():
+            accepts.append(x402_xrpl.challenge_requirements())
     return {
         "x402Version": 2,
         "error": error,
-        "resource": {"url": resource_url, "description": "Anchor a SHA-256 hash to Bitcoin",
-                     "mimeType": "application/json"},
-        "accepts": [build_payment_requirements(resource_url)],
+        "resource": _anchor_resource_info(resource_url, paid_only=paid_only),
+        "accepts": accepts,
         "extensions": bazaar_extension(resource_url),
     }
+
+
+# ── matching a payment to the quote (finding D3) ────────────────────────────
+#
+# x402 v2 PaymentPayload: `resource` is OPTIONAL and `accepted` is the
+# PaymentRequirements the buyer chose (specs/x402-specification-v2.md 5.2).
+# The candidate required a byte-identical resource.url echo, so a client that
+# omits the optional resource, or writes the same URL with a trailing slash,
+# an upper-case host or an explicit :443, was refused before verify(). The
+# facilitator payload never carried the buyer's resource anyway
+# (paid_anchor_facilitator_payload uses the seller's), so the echo is a
+# route hint: absent is fine, present must name THIS resource. A different
+# host or path is still refused.
+
+def _normalized_url(url: str) -> tuple | None:
+    try:
+        parts = urllib.parse.urlsplit(url.strip())
+        port = parts.port
+    except (ValueError, AttributeError):
+        return None
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower().rstrip(".")
+    if scheme not in ("https", "http") or not host:
+        return None
+    if port in (None, 443 if scheme == "https" else 80):
+        port = None
+    return scheme, host, port, parts.path.rstrip("/") or "/"
+
+
+def resource_url_matches(candidate, expected: str) -> bool:
+    """True when an optional resource hint names `expected`: absent (None),
+    or the same scheme, host, port and path once normalized (case of scheme
+    and host, default port, trailing slash; query and fragment ignored). A
+    present non-string, unparsable, other-host or other-path value is False."""
+    if candidate is None:
+        return True
+    if not isinstance(candidate, str):
+        return False
+    a, b = _normalized_url(candidate), _normalized_url(expected)
+    return a is not None and a == b
+
+
+def _same_amount(a, b) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return False
+    try:
+        return decimal.Decimal(str(a)) == decimal.Decimal(str(b))
+    except (decimal.InvalidOperation, ValueError):
+        return False
+
+
+def accepted_matches(accepted, requirements: dict, bind_extra: tuple = ()) -> bool:
+    """The buyer's `accepted` names the quoted terms: same scheme and
+    network, the same amount (numerically: "10000" == 10000; "0.010" ==
+    "0.01"), and the same asset and payTo, compared case-insensitively for
+    EVM hex addresses (an EIP-55 checksum is case, not identity) and exactly
+    for everything else (XRPL classic addresses are case-sensitive base58).
+    Each `extra` key named in `bind_extra` (XRPL invoiceId, issuer) must be
+    echoed exactly. The facilitator still verifies the signature
+    against OUR requirements, never the buyer's copy."""
+    if not isinstance(accepted, dict):
+        return False
+    if accepted.get("scheme") != requirements.get("scheme"):
+        return False
+    if accepted.get("network") != requirements.get("network"):
+        return False
+    if not _same_amount(accepted.get("amount"), requirements.get("amount")):
+        return False
+    evm = str(requirements.get("network", "")).startswith("eip155:")
+    for k in ("asset", "payTo"):
+        got, want = accepted.get(k), requirements.get(k)
+        if not isinstance(got, str) or not isinstance(want, str):
+            return False
+        if evm or _HEX_ONLY.fullmatch(want):
+            if got.lower() != want.lower():
+                return False
+        elif got != want:
+            return False
+    got_extra = accepted.get("extra") if isinstance(accepted.get("extra"), dict) else {}
+    want_extra = requirements.get("extra") or {}
+    return all(got_extra.get(k) == want_extra.get(k) for k in bind_extra)
+
+
+_HEX_ONLY = re.compile(r"(?:0x)?[0-9a-fA-F]{40}")
+
+
+def paid_anchor_facilitator_payload(payment: dict, resource_url: str) -> dict:
+    """Project a validated v2 paid-only anchor for facilitator transport.
+
+    Discovery metadata is seller-owned and isn't signed. Never use a caller's
+    catalog description, examples or schemas as our declaration. Preserve the
+    actual authorization and accepted terms for the facilitator to verify.
+    The caller keeps its original payload for identity, ledger and replay;
+    the legacy anchor path does not call this function.
+    """
+    projected = {
+        "x402Version": payment["x402Version"],
+        "accepted": payment["accepted"],
+        "payload": payment["payload"],
+        "resource": _anchor_resource_info(resource_url, paid_only=True),
+        "extensions": bazaar_extension(resource_url),
+    }
+    if str((payment.get("accepted") or {}).get("network", "")).startswith("xrpl:"):
+        # The Bazaar declaration is a CDP catalog extension; the XRPL
+        # facilitator does not index it (XRPL discovery is the XRPL AI Hub).
+        del projected["extensions"]
+    return projected
 
 
 def encode_payment_required_header(payment_required: dict) -> str:
@@ -489,7 +624,13 @@ def parse_payment_header(headers) -> tuple[int, dict] | None:
             raise ValueError("payment payload's `authorization` must be a JSON object")
         if inner.get("signature") is not None and not isinstance(inner["signature"], str):
             raise ValueError("payment payload's `signature` must be a string")
+        blob = inner.get("signedTxBlob")
+        if blob is not None and (not isinstance(blob, str) or not _HEX_BLOB.fullmatch(blob)):
+            raise ValueError("payment payload's `signedTxBlob` must be a hex string")
     return version, payload
+
+
+_HEX_BLOB = re.compile(r"(?:[0-9a-fA-F]{2}){1,8192}")
 
 
 def encode_payment_response_header(settle_response: dict) -> str:
@@ -512,19 +653,136 @@ class FacilitatorError(RuntimeError):
     """The facilitator answered, but with an error or unparseable body."""
 
 
+# x402 v2 spec section 9 (coinbase/x402 specs/x402-specification-v2.md) and
+# CDP "Settlement Pending and Reconciliation" (docs.cdp.coinbase.com/x402/
+# seller/settlement-pending, read 2026-11-28): the settle transaction was
+# BROADCAST but its confirmation was not observed in the synchronous window.
+# NON-terminal: the transfer may still land. CDP returns it as an HTTP 500
+# whose JSON body is a SettleResponse {success:false, errorReason:
+# "settlement_pending", transaction:<broadcast hash>, network}. The canonical
+# resource servers resend the identical settle request ONCE; if it is still
+# pending they surface the pending outcome. Never ask the buyer for a new
+# payment while it is unresolved (that can charge twice). Finding D1: this
+# body used to raise FacilitatorError -> HTTP 502 with no attempt row.
+SETTLEMENT_PENDING = "settlement_pending"
+
+
+def is_settlement_pending(settle_response) -> bool:
+    """True iff a SettleResponse is the non-terminal settlement_pending."""
+    return (isinstance(settle_response, dict)
+            and settle_response.get("success") is not True
+            and settle_response.get("errorReason") == SETTLEMENT_PENDING)
+
+
+# ── EXTENSION-RESPONSES (finding D2) ───────────────────────────────────────
+#
+# x402 v2 spec section 7.2: a facilitator MAY report extension outcomes on
+# verify and settle responses in the `EXTENSION-RESPONSES` HTTP header,
+# base64 JSON keyed by extension name. It is a seller-side sidechannel and
+# is "not forwarded to buyers". CDP uses it for Bazaar discovery: the
+# `bazaar` key carries status success | processing | rejected, plus
+# rejectedReason (docs.cdp.coinbase.com/x402/seller/get-discovered, read
+# 2026-11-26). The candidate read only the JSON body, so whether the Bazaar
+# accepted Orphograph's metadata was invisible. It is now kept for the
+# seller: the last outcome per extension in memory (surfaced as a status on
+# /api/health) and one audit row per answer in x402_extension_responses.jsonl.
+# Only `status` and `rejectedReason` are kept, as short printable strings;
+# nothing from the header is ever sent to a buyer.
+EXTENSION_RESPONSES_HEADER = "EXTENSION-RESPONSES"
+_EXTENSION_FILE = "x402_extension_responses.jsonl"
+_EXTENSION_FIELDS = ("status", "rejectedReason")
+_EXTENSION_MAX_KEYS = 8
+_EXTENSION_MAX_LEN = 200
+_LAST_EXTENSION_RESPONSES: dict[str, dict] = {}
+
+
+def _clean_text(v) -> str | None:
+    if not isinstance(v, str):
+        return None
+    v = "".join(c for c in v if 0x20 <= ord(c) < 0x7F)
+    return v[:_EXTENSION_MAX_LEN]
+
+
+def decode_extension_responses(raw) -> dict:
+    """The EXTENSION-RESPONSES header value, reduced to
+    {extension: {"status": str, "rejectedReason": str}}. Malformed input
+    yields {}: a diagnostic sidechannel must never fail a payment."""
+    if not isinstance(raw, str) or not raw.strip():
+        return {}
+    raw = raw.strip()
+    try:
+        decoded = json.loads(base64.b64decode(raw + "=" * (-len(raw) % 4)))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return {}
+    if not isinstance(decoded, dict):
+        return {}
+    out: dict[str, dict] = {}
+    for name, outcome in list(decoded.items())[:_EXTENSION_MAX_KEYS]:
+        key = _clean_text(name)
+        if not key or not isinstance(outcome, dict):
+            continue
+        kept = {f: _clean_text(outcome.get(f)) for f in _EXTENSION_FIELDS}
+        kept = {f: v for f, v in kept.items() if v}
+        if kept:
+            out[key[:64]] = kept
+    return out
+
+
+def note_extension_responses(path: str, network_id: str, raw) -> dict:
+    """Keep a facilitator's EXTENSION-RESPONSES for the seller. Never raises."""
+    decoded = decode_extension_responses(raw)
+    if not decoded:
+        return decoded
+    now = int(time.time())
+    for name, outcome in decoded.items():
+        _LAST_EXTENSION_RESPONSES[name] = {**outcome, "path": path, "at": now}
+    try:
+        sys.stderr.write(f"[x402] {EXTENSION_RESPONSES_HEADER} on {path}: "
+                         f"{json.dumps(decoded, sort_keys=True)}\n")
+        target = _data_dir() / _EXTENSION_FILE
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with file_lock.locked(target, mode="a") as f:
+            f.write(json.dumps({"ts": now, "path": path, "network": _clean_text(network_id) or "",
+                                "extensions": decoded}, separators=(",", ":")) + "\n")
+    except OSError as e:
+        sys.stderr.write(f"[x402] extension responses not written: {e}\n")
+    return decoded
+
+
+def last_extension_responses() -> dict:
+    """{extension: {status, rejectedReason?, path, at}} seen by THIS process."""
+    return {k: dict(v) for k, v in _LAST_EXTENSION_RESPONSES.items()}
+
+
 def _facilitator_call(path: str, body: dict) -> dict:
     """The ONE function that talks to the facilitator. Tests stub the
     mock backend below rather than this function directly, so the real
     JSON-building and header-parsing code always runs end to end."""
+    network_id = str((body.get("paymentRequirements") or {}).get("network") or "")
     backend = os.environ.get("ORPHO_X402_BACKEND", "").strip().lower()
     if backend == "mock":
         if os.environ.get("ORPHO_X402_ALLOW_MOCK") != "1":
             raise FacilitatorError("mock backend not allowed")
-        return _mock_facilitator_call(path, body)
-    url = facilitator_url() + path
-    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
+        answer, ext_raw = _mock_facilitator_call(path, body), _mock_extension_header(path, body)
+        note_extension_responses(path, network_id, ext_raw)
+        return answer
     import cdp_auth
-    if cdp_auth.is_cdp_url(url):
+    import x402_xrpl
+    timeout = HTTP_TIMEOUT_SEC
+    if x402_xrpl.is_xrpl_network(network_id):
+        # XRPL payments go to the XRPL facilitator (t54), never to CDP, and
+        # only while that rail is enabled. Its /settle waits up to 60 s for
+        # ledger validation, so the timeout is longer than the Base one.
+        if not x402_xrpl.enabled():
+            raise FacilitatorError("xrpl facilitator call refused: the XRPL accept is off")
+        url = x402_xrpl.facilitator_url() + path
+        if cdp_auth.is_cdp_url(url):
+            raise FacilitatorError("xrpl facilitator call refused: URL is a CDP host")
+        timeout = x402_xrpl.HTTP_TIMEOUT_SEC
+    else:
+        url = facilitator_url() + path
+    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
+    if cdp_auth.is_cdp_url(url) and not x402_xrpl.is_xrpl_network(network_id):
         # The CDP facilitator (mainnet; OFAC/KYT screening on payer and
         # payee) authenticates every call with a 120 s, URI-bound JWT.
         try:
@@ -534,16 +792,39 @@ def _facilitator_call(path: str, body: dict) -> dict:
     req = urllib.request.Request(
         url, method="POST", data=json.dumps(body).encode(), headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SEC) as resp:
-            return json.loads(resp.read())
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            answer = json.loads(resp.read())
+            note_extension_responses(path, network_id, _header(resp, EXTENSION_RESPONSES_HEADER))
+            return answer
     except urllib.error.HTTPError as e:
+        note_extension_responses(path, network_id, _header(e, EXTENSION_RESPONSES_HEADER))
         try:
             detail = json.loads(e.read())
         except (ValueError, json.JSONDecodeError):
             detail = {"raw": str(e)}
+        # CDP sends settlement_pending as HTTP 500 with a SettleResponse
+        # body. It is an answer (the transfer was broadcast), not an error:
+        # hand it back so settle() can retry once and app.py can record it.
+        if path == "/settle" and is_settlement_pending(detail):
+            return detail
         raise FacilitatorError(f"facilitator {path} HTTP {e.code}: {detail}") from e
     except (urllib.error.URLError, socket.timeout, OSError, json.JSONDecodeError) as e:
         raise FacilitatorUnavailable(f"{type(e).__name__}: {e}") from e
+
+
+def _header(resp, name: str):
+    """A response header, case-insensitively, from a urllib response or
+    HTTPError (or a test double with a plain dict). None when absent."""
+    headers = getattr(resp, "headers", None)
+    if headers is None:
+        return None
+    try:
+        value = headers.get(name)
+        if value is None and isinstance(headers, dict):
+            value = next((v for k, v in headers.items() if k.lower() == name.lower()), None)
+        return value
+    except Exception:  # a diagnostic must never fail a payment
+        return None
 
 
 def verify(payment_payload: dict, payment_requirements: dict) -> dict:
@@ -577,17 +858,33 @@ def settle(payment_payload: dict, payment_requirements: dict) -> dict:
         "paymentPayload": payment_payload,
         "paymentRequirements": payment_requirements,
     }
-    return _facilitator_call("/settle", body)
+    result = _facilitator_call("/settle", body)
+    if is_settlement_pending(result):
+        # Exactly what the canonical resource servers do: resend the SAME
+        # payload and requirements once, so the facilitator reconciles the
+        # transaction it already broadcast instead of broadcasting another.
+        # A second pending answer is returned as-is for app.py to record.
+        result = _facilitator_call("/settle", body)
+    return result
 
 
 # ── mock backend (tests only) ───────────────────────────────────────────────
 
 _MOCK_SETTLED_NONCES: set[str] = set()
+# settle() calls answered settlement_pending so far, per nonce (tests only).
+_MOCK_PENDING_CALLS: dict[str, int] = {}
+# How many settle() calls each pending outcome answers pending before the
+# transfer is reported confirmed. "settle_pending" never confirms.
+_MOCK_PENDING_OUTCOMES = {"settle_pending_once": 1, "settle_pending_twice": 2,
+                          "settle_pending": 10 ** 9}
 
 
 def _mock_inner_and_nonce(body: dict) -> tuple[dict, str]:
     inner = (body.get("paymentPayload") or {}).get("payload") or {}
     nonce = (inner.get("authorization") or {}).get("nonce") or inner.get("nonce") or ""
+    if not nonce and isinstance(inner.get("signedTxBlob"), str):
+        # XRPL: a signed blob can be submitted once, like a nonce.
+        nonce = "blob:" + hashlib.sha256(inner["signedTxBlob"].lower().encode()).hexdigest()
     # A bytes32 nonce is the same nonce whatever case its hex is written
     # in; the chain does not see the string. The mock must not be more
     # lenient than the chain it stands in for, or a re-cased replay would
@@ -599,7 +896,12 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
     """Deterministic stand-in for the real facilitator. A test controls the
     outcome by setting payload["mock_outcome"] on the PaymentPayload it
     builds: "ok" (default), "invalid", "settle_fail", "unreachable",
-    "unreachable_settle". Enforces the SAME single-use-nonce property the
+    "unreachable_settle", "settle_http_error" (an unexpected facilitator
+    answer), and the settlement_pending family: "settle_pending_once",
+    "settle_pending_twice" (pending for that many settle() calls, then
+    confirmed) and "settle_pending" (never confirms). Once a pending
+    transfer was broadcast its nonce is spent, so verify() refuses it, as the
+    chain would: a resubmission must go straight to settle(). Enforces the SAME single-use-nonce property the
     real chain gives an EIP-3009 authorization for free, so a test can
     prove replay protection without a real signature.
     """
@@ -609,6 +911,9 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
     net = (body.get("paymentRequirements") or {}).get("network", network())
 
     if path == "/verify":
+        if nonce and _MOCK_PENDING_CALLS.get(nonce):
+            return {"isValid": False, "payer": payer,
+                    "invalidReason": "mock: authorization already broadcast"}
         if outcome == "unreachable":
             raise FacilitatorUnavailable("mock: simulated network failure on verify")
         if outcome == "invalid":
@@ -621,6 +926,18 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
         if outcome == "settle_fail":
             return {"success": False, "transaction": None, "network": net,
                     "payer": payer, "errorReason": "mock: settlement failed"}
+        if outcome == "settle_http_error":
+            raise FacilitatorError("mock: facilitator /settle HTTP 400: unexpected body")
+        if outcome in _MOCK_PENDING_OUTCOMES and nonce not in _MOCK_SETTLED_NONCES:
+            done = _MOCK_PENDING_CALLS.get(nonce, 0)
+            tx = "0xmockpending" + hashlib.sha256(nonce.encode()).hexdigest()[:24]
+            if done < _MOCK_PENDING_OUTCOMES[outcome]:
+                _MOCK_PENDING_CALLS[nonce] = done + 1
+                return {"success": False, "transaction": tx, "network": net,
+                        "payer": payer, "errorReason": SETTLEMENT_PENDING}
+            _MOCK_SETTLED_NONCES.add(nonce)
+            return {"success": True, "transaction": tx, "network": net,
+                    "payer": payer, "errorReason": None}
         if nonce and nonce in _MOCK_SETTLED_NONCES:
             return {"success": False, "transaction": None, "network": net,
                     "payer": payer, "errorReason": "mock: authorization nonce already used"}
@@ -632,9 +949,23 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
     raise FacilitatorError(f"mock: unknown path {path}")
 
 
+def _mock_extension_header(path: str, body: dict) -> str | None:
+    """TESTS ONLY: what CDP sends in EXTENSION-RESPONSES. A settle whose
+    payload declares extensions.bazaar gets {"bazaar": {"status":
+    "processing"}}; mock_outcome "bazaar_rejected" gets a rejection."""
+    payment = body.get("paymentPayload") or {}
+    if path != "/settle" or not isinstance((payment.get("extensions") or {}).get("bazaar"), dict):
+        return None
+    inner = payment.get("payload") or {}
+    outcome = ({"status": "rejected", "rejectedReason": "mock: input does not match schema"}
+               if inner.get("mock_outcome") == "bazaar_rejected" else {"status": "processing"})
+    return base64.b64encode(json.dumps({"bazaar": outcome}).encode()).decode()
+
+
 def reset_mock_state() -> None:
     """TESTS ONLY: clear the mock nonce set between test cases."""
     _MOCK_SETTLED_NONCES.clear()
+    _MOCK_PENDING_CALLS.clear()
 
 
 # ── settlement state: paid? delivered? (two append-only ledgers) ──────────
@@ -721,6 +1052,15 @@ def payment_identifier(payment_payload: dict) -> str:
     nonce = (inner.get("authorization") or {}).get("nonce")
     if isinstance(nonce, str) and nonce:
         return f"nonce:{nonce.lower()}"
+    # XRPL exact scheme (server/x402_xrpl.py): one server-minted invoice buys
+    # one anchor. The signed Payment commits to it (InvoiceID = SHA-256 of
+    # the invoiceId), so the invoice is the single-use key, as EIP-3009's
+    # nonce is on Base.
+    accepted = payment_payload.get("accepted") or {}
+    invoice = (accepted.get("extra") or {}).get("invoiceId") if isinstance(accepted, dict) else None
+    if (isinstance(inner.get("signedTxBlob"), str) and isinstance(invoice, str) and invoice
+            and str(accepted.get("network", "")).startswith("xrpl:")):
+        return f"xrpl-invoice:{invoice.lower()}"
     digest = hashlib.sha256(
         json.dumps(payment_payload, sort_keys=True).encode()).hexdigest()
     return f"payload:{digest}"
@@ -755,7 +1095,10 @@ def payment_digest(payment_payload: dict) -> str:
         return v
     signed = {"signature": _norm(inner.get("signature")),
               "authorization": _norm(inner.get("authorization"))}
-    if not signed["signature"] and not signed["authorization"]:
+    if isinstance(inner.get("signedTxBlob"), str):
+        # XRPL: the signed Payment blob is the whole signed object.
+        signed = {"signedTxBlob": inner["signedTxBlob"].lower()}
+    elif not signed["signature"] and not signed["authorization"]:
         signed = _norm(payment_payload)
     return hashlib.sha256(
         json.dumps(signed, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -1004,18 +1347,33 @@ def _last_settled_row(fh, ident: str) -> dict | None:
 
 
 NO_ANSWER_REASON = "no answer from the facilitator; on-chain outcome unknown"
+# The facilitator answered /settle with something that is neither a
+# SettleResponse nor settlement_pending (an HTTP error with an unknown body).
+# Whether it broadcast anything is not known, so it is treated like no answer.
+UNEXPECTED_ANSWER_REASON = "unexpected facilitator answer to settle; on-chain outcome unknown"
+# Every attempt reason whose transfer MAY have landed. Rows with these count
+# for nothing as payment, and make later refusals say an attempt existed.
+_OUTCOME_UNKNOWN_REASONS = frozenset({NO_ANSWER_REASON, UNEXPECTED_ANSWER_REASON,
+                                      SETTLEMENT_PENDING})
 
 
 def record_attempt(*, ident: str, digest: str, amount_atomic: str, asset_addr: str,
-                   network_id: str, payer: str | None, request_digest: str = "") -> None:
-    """A settle() call that got NO answer. The transfer may or may not have
-    landed, so this row counts for nothing as payment (settled=false) — but
-    it is the only record that the office asked the network to move this
-    customer's money. A later refusal of the same authorization as "used"
-    then reads differently from a refusal with no such history."""
+                   network_id: str, payer: str | None, request_digest: str = "",
+                   tx_hash: str | None = None, reason: str = NO_ANSWER_REASON) -> None:
+    """A settle() call whose outcome is NOT known: no answer at all
+    (NO_ANSWER_REASON), an unexpected answer (UNEXPECTED_ANSWER_REASON), or
+    settlement_pending, which carries the broadcast `tx_hash`. The transfer
+    may or may not have landed, so this row counts for nothing as payment
+    (settled=false) — but it is the only record that the office asked the
+    network to move this customer's money. A later refusal of the same
+    authorization as "used" then reads differently from a refusal with no
+    such history, and a pending row lets the identical resubmission go
+    straight back to settle() (see pending_settlement())."""
+    if reason not in _OUTCOME_UNKNOWN_REASONS:
+        raise ValueError(f"not an outcome-unknown reason: {reason!r}")
     record_settlement(ident=ident, receipt_id="", amount_atomic=amount_atomic,
-                      asset_addr=asset_addr, network_id=network_id, tx_hash=None,
-                      payer=payer, settled=False, reason=NO_ANSWER_REASON, digest=digest,
+                      asset_addr=asset_addr, network_id=network_id, tx_hash=tx_hash,
+                      payer=payer, settled=False, reason=reason, digest=digest,
                       request_digest=request_digest)
 
 
@@ -1056,11 +1414,56 @@ def unanswered_attempt(ident: str) -> bool:
                     continue
                 if row.get("settled"):
                     seen = False
-                elif row.get("reason") == NO_ANSWER_REASON:
+                elif row.get("reason") in _OUTCOME_UNKNOWN_REASONS:
                     seen = True
     except OSError as e:
         raise ClaimSetUnavailable(str(e)) from e
     return seen
+
+
+def pending_verify_result(pending_row: dict) -> dict:
+    """The VerifyResponse-shaped stand-in app.py uses for an identical
+    resubmission of a settlement_pending payment: verify() is NOT called
+    again (the broadcast nonce is spent, so it could only refuse), and the
+    facilitator re-checks everything on the resent settle request anyway.
+    Only reachable through pending_settlement(), i.e. for the exact signed
+    payload and body that already passed verify() once."""
+    return {"isValid": True, "payer": pending_row.get("payer"), "invalidReason": None,
+            "resent_after_pending": True}
+
+
+def pending_settlement(ident: str, digest: str, request_digest: str) -> dict | None:
+    """The settlement_pending attempt this exact request is waiting on, or
+    None. Only the identical request counts (same signed payload digest and
+    same request body digest), and only while no settled row and no later
+    terminal attempt has been written for the identifier. The caller then
+    resends the original settle request unchanged instead of calling
+    verify() again: a broadcast authorization's nonce is already spent, so
+    verify() can only refuse it, and the facilitator reconciles the earlier
+    broadcast on settle (CDP settlement-pending guide, step 3). Raises
+    ClaimSetUnavailable like paid_record()."""
+    path = _ledger_path()
+    if not path.exists():
+        return None
+    last = None
+    try:
+        with file_lock.locked(path, mode="r", exclusive=False) as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if row.get("id") == ident:
+                    last = row
+    except OSError as e:
+        raise ClaimSetUnavailable(str(e)) from e
+    if (last is None or last.get("settled") or last.get("reason") != SETTLEMENT_PENDING
+            or not digest or last.get("digest") != digest
+            or not request_digest or last.get("request_digest") != request_digest):
+        return None
+    return last
 
 
 def paid_record(ident: str) -> dict | None:

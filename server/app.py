@@ -46,6 +46,7 @@ import badge_svg  # noqa: E402
 import credits  # noqa: E402
 import lightning  # noqa: E402
 import x402  # noqa: E402
+import x402_xrpl  # noqa: E402
 import auth  # noqa: E402
 import gdpr  # noqa: E402
 import health  # noqa: E402
@@ -728,6 +729,12 @@ _X402_EARLIER_ATTEMPT_HINT = (
     "with the transaction id before signing a fresh authorization.")
 
 
+# Seconds a settlement_pending answer asks the buyer to wait before resending
+# the identical request (finding D1). Base confirms in seconds; XRPL validates
+# a ledger every 3-5 s.
+_X402_PENDING_RETRY_SEC = 15
+
+
 _X402_HELD_HINT = (
     "the settled payment is held, not lost: no calendar accepted this anchor, "
     "so it has no Bitcoin commitment. Once calendars recover, resend the "
@@ -783,6 +790,23 @@ _X402_FIRST_PARTY_UA = ("orphograph-usb/", "orphograph-watch-folder/", "orphogra
 
 
 X402_OPT_IN_HEADER = "X-Orpho-X402"
+_SINGLE_ANCHOR_PATH = "/api/anchor"
+_PAID_ANCHOR_PATH = "/api/anchor/paid"
+_PAID_ANCHOR_FIELDS = frozenset({"hash_hex", "sha512_hex", "client_label", "metadata"})
+
+
+def _anchor_resource_url(path: str) -> str:
+    return os.environ.get("SITE_URL", "https://orphograph.com").rstrip("/") + path
+
+
+def _x402_resource_urls(payment: dict) -> tuple[object, object]:
+    """The v2 resource echo and optional older requirements resource hint."""
+    resource = payment.get("resource")
+    accepted = payment.get("accepted")
+    extra = accepted.get("extra") if isinstance(accepted, dict) else None
+    return (resource.get("url") if isinstance(resource, dict) else None,
+            extra.get("resource") if isinstance(extra, dict) else None)
+
 
 
 def _x402_classic_caller(handler: BaseHTTPRequestHandler) -> bool:
@@ -3600,10 +3624,18 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/ln/quote":
             self._handle_ln_quote()
             return
-        if self.path != "/api/anchor":
+        # Literal dispatch, in the two shapes scripts/enumerate_surface.py
+        # reads (`path == "..."` and `path != "..."`). The candidate's
+        # `self.path not in (_SINGLE_ANCHOR_PATH, _PAID_ANCHOR_PATH)` plus
+        # `paid_only = self.path == _PAID_ANCHOR_PATH` hid both anchor routes
+        # from the route enumeration and failed its shape oracle (three
+        # route-sweep tests). The literals must equal _SINGLE_ANCHOR_PATH and
+        # _PAID_ANCHOR_PATH; tests/test_x402_followups.py pins that.
+        paid_only = self.path == "/api/anchor/paid"
+        if not paid_only and self.path != "/api/anchor":
             self.send_error(404, "not found")
             return
-        if self._refuse_retired_l402():
+        if not paid_only and self._refuse_retired_l402():
             return
         # Admin toggle: disable anchoring if external services are down
         if ORPHO_DISABLE_ANCHORING:
@@ -3612,6 +3644,20 @@ class Handler(BaseHTTPRequestHandler):
                 "detail": "Calendar service unavailable. Anchoring is temporarily disabled.",
             })
             return
+        if paid_only:
+            if not x402.configured():
+                _json_response(self, 503, {"error": "x402 paid anchors are unavailable"})
+                return
+            # This route is deliberately anonymous and public-only. Reject
+            # even invalid alternate credentials before any credit, session,
+            # subscription or free-tier bookkeeping can happen.
+            if (any(self.headers.get(name) is not None for name in (
+                    "X-Pack-Token", "X-Orpho-Api-Key", "Authorization", x402.X_PAYMENT_HEADER))
+                    or re.search(r"(?:^|;)\s*(?:__Host-)?orpho_sid\s*=",
+                                 self.headers.get("Cookie", ""))):
+                _json_response(self, 400, {
+                    "error": "paid anchor accepts only anonymous x402 v2 requests"})
+                return
         payload = self._anchor_payload(MAX_BODY_BYTES)
         if payload is None:
             return
@@ -3619,6 +3665,20 @@ class Handler(BaseHTTPRequestHandler):
         if error:
             _json_response(self, 400, {"error": error})
             return
+        if paid_only:
+            if payload.keys() - _PAID_ANCHOR_FIELDS:
+                _json_response(self, 400, {
+                    "error": "paid anchor requires a public single digest",
+                    "accepted_fields": sorted(_PAID_ANCHOR_FIELDS)})
+                return
+            if x402.PAYMENT_SIGNATURE_HEADER not in self.headers:
+                required = x402.build_payment_required_body(
+                    _anchor_resource_url(_PAID_ANCHOR_PATH),
+                    error="one public anchor requires x402 payment", paid_only=True)
+                _json_response(self, 402, required, headers=((
+                    x402.PAYMENT_REQUIRED_HEADER,
+                    x402.encode_payment_required_header(required)),))
+                return
         pack_token = self.headers.get("X-Pack-Token", "").strip()
         pack_consumed = False
         pack_remaining = 0
@@ -3669,8 +3729,10 @@ class Handler(BaseHTTPRequestHandler):
         api_key_email = api_keys.email_for_key(api_key) if api_key else None
         api_key_active = bool(api_key_email and _subscription_active_for(api_key_email))
         # Authenticated subscribers bypass the free-tier rate limit.
-        subscriber_email = api_key_email or (self._session_email() if not pack_consumed else None)
-        subscription_active = api_key_active or _subscription_active_for(subscriber_email)
+        subscriber_email = None if paid_only else (
+            api_key_email or (self._session_email() if not pack_consumed else None))
+        subscription_active = False if paid_only else (
+            api_key_active or _subscription_active_for(subscriber_email))
         # Private receipts: subscriber-only feature. Anonymous and pack-only
         # anchors cannot be marked private (no owner_id to gate by).
         #
@@ -3725,6 +3787,7 @@ class Handler(BaseHTTPRequestHandler):
         x402_paid = None   # the SettleResponse this anchor is paid by
         x402_state = None
         x402_charge_owner = ""   # owner_id recorded with the charge (held redemption)
+        x402_on_xrpl = False     # paid with the optional XRPL accept (x402_xrpl.py)
         # Only an ARMED rail reads the header. Unarmed (production until the
         # founder sets a pay-to address) the header is ignored and every path
         # falls through exactly as before x402 existed; it used to build
@@ -3738,8 +3801,55 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if x402_header is not None:
                 _x402_version, x402_payload = x402_header
-                x402_requirements = x402.build_payment_requirements(
-                    f"{os.environ.get('SITE_URL', 'https://orphograph.com').rstrip('/')}/api/anchor")
+                expected_resource = _anchor_resource_url(self.path)
+                x402_accepted = x402_payload.get("accepted")
+                x402_on_xrpl = x402_xrpl.is_xrpl_network(
+                    x402_accepted.get("network") if isinstance(x402_accepted, dict) else None)
+                x402_bind_extra = ()
+                if x402_on_xrpl:
+                    # Optional XRPL accept (server/x402_xrpl.py): offered on
+                    # the paid route only, and only while armed. Its terms
+                    # are rebuilt from OUR config for the invoice the buyer
+                    # names, which must be one this server minted.
+                    if not paid_only:
+                        _json_response(self, 400, {
+                            "error": "x402 XRPL payments are accepted on /api/anchor/paid only"})
+                        return
+                    x402_requirements = (x402_xrpl.requirements_for(x402_accepted)
+                                         if x402_xrpl.armed() else None)
+                    if x402_requirements is None:
+                        _json_response(self, 400, {
+                            "error": "x402 payment does not match the quoted paid-anchor resource"})
+                        return
+                    x402_bind_extra = x402_xrpl.BIND_EXTRA
+                else:
+                    x402_requirements = x402.build_payment_requirements(expected_resource)
+                resource_url, extra_url = _x402_resource_urls(x402_payload)
+                if paid_only:
+                    accepted = x402_payload.get("accepted")
+                    # Compare the contract fields before calling the
+                    # facilitator; leave genuine signature verification to it.
+                    # Finding D3: `resource` is optional in a v2 payload and
+                    # only a route hint here (the facilitator gets ours), so
+                    # absent is fine and an equivalent URL (trailing slash,
+                    # host case, default port) matches; another host or path
+                    # is still refused. Addresses compare as the chain does.
+                    if (_x402_version != 2 or x402_payload.get("x402Version") != 2
+                            or not x402.resource_url_matches(resource_url, expected_resource)
+                            or not x402.resource_url_matches(extra_url, expected_resource)
+                            or not isinstance(accepted, dict)
+                            or not isinstance(x402_payload.get("payload"), dict)
+                            or not x402.accepted_matches(accepted, x402_requirements,
+                                                         x402_bind_extra)):
+                        _json_response(self, 400, {
+                            "error": "x402 payment does not match the quoted paid-anchor resource"})
+                        return
+                elif any(hint is not None and x402.resource_url_matches(
+                        hint, _anchor_resource_url(_PAID_ANCHOR_PATH))
+                         for hint in (resource_url, extra_url)):
+                    _json_response(self, 400, {
+                        "error": "x402 payment is for the dedicated paid-anchor route"})
+                    return
                 x402_ident = x402.payment_identifier(x402_payload)
                 # Two digests on every charge row. The signed payload's is
                 # public on-chain once settled (EIP-3009 calldata), so it
@@ -3751,7 +3861,11 @@ class Handler(BaseHTTPRequestHandler):
                 # redemption can only make the exact anchor the payer asked
                 # for, filed under whoever it was charged for.
                 x402_digest = x402.payment_digest(x402_payload)
-                x402_request_digest = x402.request_digest(payload)
+                # The authorization nonce remains global across both routes.
+                # Domain-separate new paid requests without invalidating any
+                # legacy held charges or previously issued legacy receipts.
+                x402_request_digest = x402.request_digest(
+                    {"route": _PAID_ANCHOR_PATH, "body": payload} if paid_only else payload)
                 try:
                     x402_state, x402_paid = x402.settlement_state(
                         x402_ident, x402_digest, x402_request_digest)
@@ -3799,8 +3913,49 @@ class Handler(BaseHTTPRequestHandler):
                         **({"receipt_id": bought} if bought else {})})
                     return
                 if x402_state == "unpaid":
+                    # Use the trusted route and our own declaration only at
+                    # the facilitator boundary, after contract and replay
+                    # checks over the original payment and request.
+                    facilitator_payload = (
+                        x402.paid_anchor_facilitator_payload(x402_payload, expected_resource)
+                        if paid_only else x402_payload)
+                    # Finding D1: an identical resubmission of a payment whose
+                    # settle() answered settlement_pending skips verify() and
+                    # resends the same settle request. verify() would refuse
+                    # it (a broadcast authorization's nonce is spent) and turn
+                    # a transfer that may have landed into "rejected, sign a
+                    # new one"; the facilitator reconciles it on settle.
                     try:
-                        verify_result = x402.verify(x402_payload, x402_requirements)
+                        x402_pending = x402.pending_settlement(
+                            x402_ident, x402_digest, x402_request_digest)
+                    except x402.ClaimSetUnavailable as e:
+                        sys.stderr.write(f"[x402] settlement state unreadable: {e}\n")
+                        _json_response(self, 503, {
+                            "error": "cannot read x402 settlement state",
+                            "detail": "the payment ledger is unreadable",
+                            "hint": "office-side fault: no anchor was made; resubmit "
+                                    "the identical request shortly and do not sign "
+                                    "a fresh authorization."})
+                        return
+                    if (x402_on_xrpl and x402_pending is None and x402_xrpl.invoice_problem(
+                            x402_requirements["extra"]["invoiceId"])):
+                        # A fresh payment on an XRPL invoice past its window:
+                        # nothing was submitted, so quote again (a held or
+                        # pending payment never reaches this check).
+                        required = x402.build_payment_required_body(
+                            expected_resource, error="x402 XRPL invoice expired", paid_only=True)
+                        _json_response(self, 402, {
+                            **required,
+                            "hint": "this invoice's window has passed and nothing was "
+                                    "submitted. Sign a new payment for a fresh invoice "
+                                    "from this challenge."},
+                            headers=((x402.PAYMENT_REQUIRED_HEADER,
+                                      x402.encode_payment_required_header(required)),))
+                        return
+                    try:
+                        verify_result = (
+                            x402.pending_verify_result(x402_pending) if x402_pending is not None
+                            else x402.verify(facilitator_payload, x402_requirements))
                     except x402.FacilitatorUnavailable as e:
                         if _x402_had_earlier_attempt(x402_ident):
                             _json_response(self, 503, {
@@ -3854,7 +4009,7 @@ class Handler(BaseHTTPRequestHandler):
                     # reason); it counts for nothing and the same payload
                     # may try again.
                     try:
-                        x402_paid = x402.settle(x402_payload, x402_requirements)
+                        x402_paid = x402.settle(facilitator_payload, x402_requirements)
                     except x402.FacilitatorUnavailable as e:
                         # The transfer may or may not have landed. The
                         # attempt is recorded (it counts for nothing as
@@ -3883,9 +4038,67 @@ class Handler(BaseHTTPRequestHandler):
                                     "fresh authorization."})
                         return
                     except x402.FacilitatorError as e:
+                        # Finding D1: the facilitator answered settle() with
+                        # something unexpected. Whether it broadcast the
+                        # transfer is unknown, so this is recorded like the
+                        # no-answer case above (audit only, never a charge)
+                        # and the buyer is told to resubmit, not to re-sign.
+                        try:
+                            x402.record_attempt(
+                                ident=x402_ident, digest=x402_digest,
+                                amount_atomic=x402_requirements["amount"],
+                                asset_addr=x402_requirements["asset"],
+                                network_id=x402_requirements["network"],
+                                payer=x402_payer, request_digest=x402_request_digest,
+                                reason=x402.UNEXPECTED_ANSWER_REASON)
+                        except OSError as e2:
+                            sys.stderr.write(f"[x402] attempt row not written: {e2}\n")
                         _json_response(self, 502, {
                             "error": "x402 facilitator returned an unexpected answer",
-                            "detail": str(e)})
+                            "detail": str(e),
+                            "x402_earlier_attempt": True,
+                            "hint": "office-side fault; no anchor was made. Whether "
+                                    "the transfer landed is unknown: resubmit the "
+                                    "identical payload, and check your wallet for a "
+                                    "transfer to the pay-to address before signing a "
+                                    "fresh authorization."})
+                        return
+                    if x402.is_settlement_pending(x402_paid):
+                        # Finding D1: settlement_pending is NON-terminal (x402
+                        # v2 spec section 9; CDP settlement-pending guide). The
+                        # transfer was broadcast and may still confirm; settle()
+                        # already resent it once. Record the attempt with its
+                        # transaction, make no anchor, and answer retryable:
+                        # the identical resubmission resends the same settle
+                        # request (pending_settlement above) and is delivered
+                        # once it confirms. Never a 402 (that asks for a new
+                        # payment, which can charge twice) and never a 502.
+                        pending_tx = x402_paid.get("transaction")
+                        try:
+                            x402.record_attempt(
+                                ident=x402_ident, digest=x402_digest,
+                                amount_atomic=x402_requirements["amount"],
+                                asset_addr=x402_requirements["asset"],
+                                network_id=x402_requirements["network"],
+                                payer=x402_paid.get("payer") or x402_payer,
+                                request_digest=x402_request_digest,
+                                tx_hash=pending_tx if isinstance(pending_tx, str) else None,
+                                reason=x402.SETTLEMENT_PENDING)
+                        except OSError as e2:
+                            sys.stderr.write(f"[x402] pending attempt row not written: {e2}\n")
+                        _json_response(self, 503, {
+                            "error": "x402 settlement pending",
+                            "x402_settlement_pending": True,
+                            "x402_transaction": pending_tx,
+                            "x402_network": x402_paid.get("network") or x402_requirements["network"],
+                            "retry_after_seconds": _X402_PENDING_RETRY_SEC,
+                            "hint": "the transfer was broadcast but its confirmation was "
+                                    "not seen yet. No anchor was made. Resubmit the "
+                                    "identical request (same payment payload, same body) "
+                                    "after the retry delay; it is delivered once the "
+                                    "transfer confirms. Do not sign a fresh "
+                                    "authorization while this transaction is pending."},
+                            headers=(("Retry-After", str(_X402_PENDING_RETRY_SEC)),))
                         return
                     try:
                         x402.record_settlement(
@@ -3958,7 +4171,7 @@ class Handler(BaseHTTPRequestHandler):
                     # thread: the money already moved, so Stripe being slow
                     # or down must never delay or fail the anchor it paid
                     # for; a failure stays pending and is retried at boot.
-                    if x402.stripe_record_enabled():
+                    if x402.stripe_record_enabled() and not x402_on_xrpl:
                         try:
                             x402.stripe_record_settlement(
                                 ident=x402_ident,
@@ -3984,6 +4197,11 @@ class Handler(BaseHTTPRequestHandler):
                             "hint": "office-side fault; no anchor was made. The "
                                     "payment is held — resubmit the identical request."})
                         return
+        if paid_only and x402_payload is None:
+            # An empty header is not an unpaid probe; configuration also may
+            # have changed while handling this request. Never fall back.
+            _json_response(self, 400, {"error": "missing x402 v2 payment payload"})
+            return
         # A held redemption is filed under whoever the charge was made for,
         # and its receipt email and webhook go only to that identity when it
         # presents the request itself (or to a notify_email in the paid body)

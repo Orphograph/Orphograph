@@ -17,6 +17,7 @@ import ast
 import copy
 import importlib.util
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -299,6 +300,30 @@ class TestOpenapiContract(unittest.TestCase):
         self.assertNotIn("84532", desc)
         self.assertIn("1 cent", desc)
         self.assertEqual(check_claims(self.spec), [])
+
+    def test_paid_only_contract_advertises_only_the_public_payment_lane(self):
+        op = self.spec["paths"]["/api/anchor/paid"]["post"]
+        self.assertEqual(
+            {p["name"] for p in op["parameters"]}, {"PAYMENT-SIGNATURE"},
+            "A paid-only client must not be told account or Pack credentials are accepted.",
+        )
+        request = op["requestBody"]["content"]["application/json"]
+        schema = _resolve(self.spec, request["schema"])
+        self.assertEqual(schema["required"], ["hash_hex"])
+        self.assertIs(schema["additionalProperties"], False)
+        self.assertEqual(set(schema["properties"]), {"hash_hex", "sha512_hex", "client_label", "metadata"})
+        example = request["example"]
+        self.assertLessEqual(set(example), set(schema["properties"]))
+        self.assertIsNotNone(re.fullmatch(
+            _schema(self.spec, "AnchorRequest")["properties"]["hash_hex"]["pattern"],
+            example["hash_hex"],
+        ))
+        challenge = _schema(self.spec, "X402PaymentRequired")
+        self.assertEqual(challenge["properties"]["resource"]["properties"]["url"]["const"],
+                         "https://orphograph.com/api/anchor/paid")
+        self.assertIn("PAYMENT-REQUIRED", op["responses"]["402"]["headers"])
+        self.assertIn("PAYMENT-RESPONSE", op["responses"]["200"]["headers"])
+        self.assertNotIn("429", op["responses"], "Paid-only discovery must not advertise free-quota gating.")
 
     # -- negative controls: each checker must fire on a planted defect
     def test_controls_every_checker_can_fire(self):

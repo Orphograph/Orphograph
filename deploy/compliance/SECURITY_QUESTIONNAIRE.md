@@ -60,7 +60,7 @@ encryption. Manual local backups (`scripts/backup_volume.sh`)
 gpg-encrypt to the founder's public key before writing.
 
 **C.4 Cryptographic algorithms.** SHA-256 (Bitcoin anchor + receipt
-ID seed + token hashing), SHA-512 (sibling quantum-hedge witness),
+ID seed + token hashing), SHA-512 (optional client-supplied sibling digest, stored not anchored),
 HMAC-SHA256 (Stripe webhook signature, per-installation email IDs).
 No deprecated algorithms in use.
 

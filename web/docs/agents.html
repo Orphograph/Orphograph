@@ -194,10 +194,21 @@
       One authorization buys one anchor, for 1 cent in USDC on <strong>Base mainnet</strong>;
       <code>GET /api/health</code> shows the live network and price before an agent pays. The
       MCP server (0.1.6) can pay for itself too, from a wallet key and a daily cap you set.</li>
+      <li><strong>Paid-only discovery (release candidate).</strong> The
+      <a href="/openapi.json">API contract</a> describes <code>POST /api/anchor/paid</code>
+      for a single SHA-256 digest. When armed, the route challenges a valid unpaid request
+      even with fresh free quota. The existing <code>POST /api/anchor</code> route is unchanged.
+      The candidate does not establish live settlement or a listing in
+      <a href="https://docs.cdp.coinbase.com/x402/seller/get-discovered">Coinbase Bazaar</a>.
+      Payment settlement and Bitcoin attestation are separate.</li>
       <li><strong>The proof stays on Bitcoin, not on whoever hosts the marketplace.</strong> Once Bitcoin has attested it, if the
       marketplace or the chain it settles on goes away, the receipt still points at a Bitcoin
       block. Same doctrine as the calendars: the office and the platform are both allowed
       to disappear.</li>
+      <li><strong>What an x402 payment does not prove.</strong> An x402 payment signature is
+      not durable evidence of who requested an anchor: it shows that a wallet authorized a
+      USDC transfer, and the signature scheme is not designed to last. A confirmed receipt shows
+      only that specific bytes existed by a verified Bitcoin block.</li>
     </ul>
   </section>
 

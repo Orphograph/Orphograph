@@ -73,23 +73,23 @@ You should see all five `.ots` proofs marked `OK` and the file hash
 match. Tamper with `sample.txt` (add a space, anything) and the file
 match will flip to `NO`.
 
-## Quantum-hedge dual hashing
+## Optional SHA-512 sibling (stored, not anchored)
 
-Receipts created after 2026-05-12 include an optional `sha512_hex` field
-alongside the SHA-256 hash that gets anchored to Bitcoin. The OTS
-protocol requires SHA-256 (calendars don't accept other hashes), but
-the SHA-512 sibling rides along in the receipt as an independent
-witness.
+Receipts created after 2026-05-12 may include an optional `sha512_hex`
+field next to the SHA-256 hash that gets anchored to Bitcoin. The OTS
+protocol requires SHA-256 (calendars don't accept other hashes), so
+only the SHA-256 is committed to Bitcoin. The SHA-512 is recorded in
+the receipt as the client supplied it. It is not covered by the
+Bitcoin proof.
 
-When you run `verify.py … --file <original>`, the verifier checks both
-hashes. To forge a file matching the receipt, an attacker would need
-simultaneous collisions in SHA-256 *and* SHA-512 — substantially
-harder than either alone. SHA-256 under Grover's algorithm retains
-~128-bit effective security; SHA-512 retains ~256-bit. Together they
-are a deliberate post-quantum hedge.
+When you run `verify.py … --file <original>`, the verifier compares
+the file against both hashes and reports a mismatch if the SHA-512
+disagrees. That is a consistency check on the receipt file. It does
+not add timestamp evidence, and it is not an independent safeguard if
+SHA-256 were ever broken, because the sibling itself is not anchored.
 
 If your receipt has no `sha512_hex` field (older receipts), the
-verifier checks SHA-256 only, which is still NIST-acceptable.
+verifier checks SHA-256 only.
 
 ## Upgrading proofs to a full Bitcoin merkle proof
 

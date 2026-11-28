@@ -96,8 +96,11 @@ Or edit `~/.claude/settings.json` and add the same `mcpServers` block.
 | `ORPHO_X402_PAYER_KEY_FILE` | Optional (0.1.6). Path to a `chmod 600` file holding the hex private key of a dedicated Base wallet with USDC. With the daily cap below, anchors past the free tier are paid with x402. The key never leaves the machine. |
 | `ORPHO_X402_DAILY_CAP_CENTS` | Optional (0.1.6). The most the server may pay in one UTC day, in cents. Paying stays off unless this and the key file are both set. |
 | `ORPHO_X402_MAX_CENTS_PER_CALL` | Optional (0.1.6). The most one anchor may cost, in cents. Default 5. |
+| `ORPHO_X402_PAID_ONLY` | Optional (0.1.7 release candidate, off by default). Set to `1` to use `/api/anchor/paid` for public single-file or single-output anchors on a server offering that endpoint. Requires both payer key file and daily cap; incompatible with `ORPHO_API_KEY`. The documented setting for agent fleets that pay per run, once the server's paid route is live; free installs need nothing. See `docs/X402_AGENT_PAYMENTS.md`. |
 
 With paying on, the server pins the USDC contract, its signing domain and the chain (Base); a 402 asking for anything else, or for more than either cap, is declined and nothing is signed. Spending is recorded in `~/.orphograph/x402_spend.json`. A paid result carries `x402_payment` with the amount and the on-chain transaction.
+
+See [paid-only discovery route notes](../docs/X402_AGENT_PAYMENTS.md#paid-only-discovery-route-local-release-candidate). This configuration does not itself register or verify a Bazaar listing.
 
 ## Tiers and limits
 

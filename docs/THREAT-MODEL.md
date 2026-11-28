@@ -68,11 +68,12 @@ separate questions live in two separate places:
 ### Trust assumptions
 
 - **SHA-256.** The receipt's strength is the strength of SHA-256
-  pre-image and collision resistance. The office records SHA-512
-  sidecars in single-file receipts as a quantum-era hedge; folder
-  receipts use SHA-256 inside the tree (per RFC 6962) but the customer
-  may anchor an additional SHA-512 root in parallel as a sidecar in
-  future versions.
+  pre-image and collision resistance. A client may supply an
+  optional SHA-512 sidecar for a single file; the office stores it in
+  the receipt as supplied. It is not anchored and is not covered by the
+  Bitcoin proof, so it is a cross-check, not a second timestamp. Folder
+  receipts use SHA-256 inside the tree (per RFC 6962) and carry no
+  SHA-512 sidecar today.
 - **OpenTimestamps calendar redundancy.** The office submits each root
   to five public calendar servers. Two of the five, `a.pool` and `b.pool`, are aggregators that feed the alice and bob calendars, so the five submissions reach four distinct calendars (alice, bob, finney, catallaxy) under three separately run domains. A receipt with three or more successful server acknowledgements is considered durable. A receipt with fewer is flagged. The count is of servers, not of distinct calendars: acknowledgements from `a.pool` and from alice count as two although both reach the alice calendar, so three acknowledgements can rest on as few as two calendars.
 - **Bitcoin liveness.** The receipt's time guarantee depends on the
@@ -81,6 +82,14 @@ separate questions live in two separate places:
   be possible.
 - **No private keys held by the office.** The office holds no key that
   would let it forge a customer's receipt. There is nothing to leak.
+
+### What an x402 payment does not prove
+
+An x402 payment signature is not durable evidence of who requested an
+anchor. It shows that a wallet authorized a USDC transfer; it does not
+identify the requester, and the signature scheme is not designed to
+outlast a large quantum computer. A confirmed receipt shows only that
+specific bytes existed by a verified Bitcoin block.
 
 ### Out-of-scope threats
 

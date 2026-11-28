@@ -535,12 +535,11 @@ def anchor_hash(
 ) -> dict:
     """Anchor a client-supplied SHA-256 hex digest. Returns the receipt record.
 
-    sha512_hex is an optional sibling witness: a SHA-512 of the same file,
-    stored alongside the SHA-256 in the receipt. The OTS protocol only
-    anchors SHA-256, but recording SHA-512 in the receipt means an attacker
-    must collide both hashes to forge the file→receipt binding. Quantum
-    hedge — Grover halves preimage resistance in bits, leaving SHA-256
-    at ~2^128 and SHA-512 at ~2^256.
+    sha512_hex is an optional sibling digest: a SHA-512 of the same file,
+    stored in the receipt as the client supplied it (trimmed, lowercased). It is NOT
+    anchored (the OTS protocol only anchors SHA-256) and the office never
+    derives or checks it, so it is a cross-check for a verifier that holds
+    the file, not a second timestamp and not a safeguard if SHA-256 broke.
     """
     hash_hex = hash_hex.strip().lower()
     if not _is_hex(hash_hex, 64):

@@ -207,7 +207,9 @@ without a usable `hash_hex` is corrupt (§2 step 2).
 
 ### 3.4 SHA-512 sibling
 
-`sha512_hex`, when present, is a sibling witness recorded at anchor time.
+`sha512_hex`, when present, is a sibling digest recorded at anchor time as
+the client supplied it. It is not anchored: the OpenTimestamps commitment
+covers the SHA-256 only.
 The engine's hash check covers SHA-256 only. File-side verifiers (which hash
 the actual bytes, e.g. `server/verify_cli.py --file`, verifier-js) SHOULD
 also recompute and compare SHA-512 when the receipt carries one, and MUST

@@ -89,7 +89,9 @@ Environment variables:
                    Use a dedicated wallet holding only what the cap can spend.
   ORPHO_X402_DAILY_CAP_CENTS   Most this server may sign for in one UTC day.
   ORPHO_X402_MAX_CENTS_PER_CALL  Most for one anchor (default 5).
-  Past the free tier, an anchor answered with 402 is paid (1 cent today):
+  ORPHO_X402_PAID_ONLY=1  Explicitly use /api/anchor/paid on a server that
+                   offers it. Requires key file and daily cap, no API key.
+  By default, an anchor answered with 402 past the free tier is paid:
   the USDC contract, its EIP-712 domain and the chain are pinned here,
   and the key never leaves this process. Spend is kept in
   ~/.orphograph/x402_spend.json (ORPHO_X402_SPEND_FILE to move it).
@@ -125,7 +127,7 @@ COMMON_HEADERS = {
 }
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "orphograph"
-SERVER_VERSION = "0.1.6"
+SERVER_VERSION = "0.1.7"
 
 
 # ── stderr logger ──────────────────────────────────────────────────
@@ -603,17 +605,76 @@ def _http_full(method: str, path: str, body: dict | None, extra: dict | None = N
     return status, hdrs, parsed if isinstance(parsed, dict) else {"raw": str(parsed)[:400]}
 
 
+def _bazaar_from_quote(required: dict) -> dict | None:
+    """Recognize the public POST/JSON declaration used by Orphograph.
+
+    This is a bounded shape check, not CDP's complete schema validator. Missing
+    or invalid discovery metadata must not stop an otherwise valid payment.
+    """
+    extensions = required.get("extensions")
+    bazaar = extensions.get("bazaar") if isinstance(extensions, dict) else None
+    if not isinstance(bazaar, dict) or set(bazaar) != {"info", "schema"}:
+        return None
+    info, schema = bazaar["info"], bazaar["schema"]
+    if not isinstance(info, dict) or not isinstance(schema, dict):
+        return None
+    example = info.get("input")
+    properties = schema.get("properties")
+    if (not isinstance(example, dict) or example.get("type") != "http"
+            or example.get("method") != "POST" or example.get("bodyType") != "json"
+            or schema.get("type") != "object" or not isinstance(properties, dict)
+            or not isinstance(properties.get("input"), dict)):
+        return None
+    body = example.get("body")
+    digest = body.get("hash_hex") if isinstance(body, dict) else None
+    if (not isinstance(digest, str) or len(digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in digest)):
+        return None
+    try:
+        if len(json.dumps(bazaar, separators=(",", ":"), allow_nan=False)) > 16 * 1024:
+            return None
+    except (TypeError, ValueError, RecursionError):
+        return None
+    # Do not hand a discovery processor externally referenced schema documents.
+    pending = [schema]
+    while pending:
+        field = pending.pop()
+        if isinstance(field, dict):
+            if "$id" in field or any(
+                    key in field and (not isinstance(field[key], str)
+                                      or not field[key].startswith("#"))
+                    for key in ("$ref", "$dynamicRef")):
+                return None
+            pending.extend(field.values())
+        elif isinstance(field, list):
+            pending.extend(field)
+    return bazaar
+
+
 def _anchor_post(payload: dict) -> dict:
-    """POST /api/anchor; pays a 402 only when x402 paying is configured."""
+    """POST a single anchor, with paid-only routing an explicit opt-in."""
+    paid_only_setting = os.environ.get("ORPHO_X402_PAID_ONLY", "").strip()
+    if paid_only_setting not in {"", "0", "1"}:
+        return {"error": "x402_config", "reason": "ORPHO_X402_PAID_ONLY must be 0 or 1"}
+    paid_only = paid_only_setting == "1"
+    path = "/api/anchor/paid" if paid_only else "/api/anchor"
+    expected_resource = f"{BASE_URL}{path}"
+    if paid_only and API_KEY:
+        return {"error": "x402_config",
+                "reason": "ORPHO_X402_PAID_ONLY cannot be combined with ORPHO_API_KEY"}
+    if paid_only and set(payload) - {"hash_hex", "sha512_hex", "client_label", "metadata"}:
+        return {"error": "x402_config", "reason": "paid-only anchors accept public single hashes only"}
     try:
         payer = _x402_payer()
     except X402ConfigError as e:
         return {"error": "x402_config", "reason": str(e)}
     if payer is None:
-        return _http("POST", "/api/anchor", payload)
+        if paid_only:
+            return {"error": "x402_config", "reason": "ORPHO_X402_PAID_ONLY needs a payer key and daily cap"}
+        return _http("POST", path, payload)
     d, address, daily_cents, per_call_cents = payer
     try:
-        status, hdrs, body = _http_full("POST", "/api/anchor", payload,
+        status, hdrs, body = _http_full("POST", path, payload,
                                         {X402_OPT_IN_HEADER: "accept"})
     except urllib.error.URLError as e:
         return {"error": "network_error", "reason": str(getattr(e, "reason", e))}
@@ -621,18 +682,34 @@ def _anchor_post(payload: dict) -> dict:
         return {"error": "timeout"}
     if status != 402:
         if 200 <= status < 300:
+            if paid_only:
+                return {"error": "payment_declined", "status": status,
+                        "reason": "x402: paid-only route did not return a quote; nothing was signed"}
             return body
         if 300 <= status < 400:
             return {"error": "redirect_refused", "status": status,
                     "detail": "the server answered with a redirect; it was not followed"}
         return {"error": "http_error", "status": status, "body": json.dumps(body)[:400]}
     required = _b64json((hdrs.get(_PAYMENT_REQUIRED_HEADER) or "").strip()) if hdrs else None
+    if paid_only and (not isinstance(required, dict) or required.get("x402Version") != 2):
+        return {"error": "payment_declined", "status": 402,
+                "reason": "x402: paid-only route needs a v2 PAYMENT-REQUIRED header; nothing was signed"}
     if not isinstance(required, dict):
         required = body
+    resource = required.get("resource")
+    resource_matches = isinstance(resource, dict) and resource.get("url") == expected_resource
+    if paid_only and not resource_matches:
+        return {"error": "payment_declined", "status": 402,
+                "reason": "x402: paid-only quote names a different resource; nothing was signed"}
     req, why = _choose_requirement(required, per_call_cents * 10_000)
     if req is None:
         return {"error": "payment_declined", "status": 402,
                 "reason": "x402: no acceptable payment option (" + why + "); nothing was signed"}
+    extra_terms = req.get("extra")
+    if (paid_only and isinstance(extra_terms, dict) and "resource" in extra_terms
+            and extra_terms["resource"] != expected_resource):
+        return {"error": "payment_declined", "status": 402,
+                "reason": "x402: payment terms name a different resource; nothing was signed"}
     import time
     now = int(time.time())
     try:
@@ -656,8 +733,11 @@ def _anchor_post(payload: dict) -> dict:
     signed = {"x402Version": 2, "accepted": req,
               "payload": {"signature": "0x" + r.to_bytes(32, "big").hex() + s.to_bytes(32, "big").hex()
                           + bytes([v]).hex(), "authorization": auth}}
-    if isinstance(required.get("resource"), dict):
-        signed["resource"] = required["resource"]
+    if resource_matches:
+        signed["resource"] = resource
+        bazaar = _bazaar_from_quote(required)
+        if bazaar is not None:
+            signed["extensions"] = {"bazaar": bazaar}
     import base64
     header = base64.b64encode(json.dumps(signed, separators=(",", ":")).encode()).decode()
     extra = {X402_OPT_IN_HEADER: "accept", _PAYMENT_SIGNATURE_HEADER: header}
@@ -665,7 +745,7 @@ def _anchor_post(payload: dict) -> dict:
     last = ""
     for _attempt in range(2):  # an identical replay is safe: the server answers it once
         try:
-            status, hdrs, body = _http_full("POST", "/api/anchor", payload, extra)
+            status, hdrs, body = _http_full("POST", path, payload, extra)
             break
         except (urllib.error.URLError, TimeoutError) as e:
             last = str(getattr(e, "reason", e))

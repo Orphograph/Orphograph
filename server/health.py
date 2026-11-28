@@ -82,6 +82,28 @@ def _x402_state() -> dict:
             "stripe_record": x402.stripe_record_enabled(),
             "stripe_pending": pending}
 
+def _x402_extensions_state() -> dict:
+    """Finding D2: the last EXTENSION-RESPONSES outcome per x402 extension
+    that this process saw from the facilitator (CDP's Bazaar reports
+    success | processing | rejected there). Status and time only; the
+    rejectedReason stays in the server log and x402_extension_responses.jsonl.
+    {} until a facilitator has answered with the header."""
+    try:
+        import x402
+        seen = x402.last_extension_responses()
+    except Exception:  # pragma: no cover - the module ships with the server
+        return {}
+    return {name: {"status": v.get("status"), "at": v.get("at")} for name, v in seen.items()}
+
+
+def _x402_xrpl_state() -> dict:
+    try:
+        import x402_xrpl
+        return x402_xrpl.health_state()
+    except Exception:  # pragma: no cover - the module ships with the server
+        return {"enabled": False, "armed": False}
+
+
 def _xrpl_state() -> dict:
     """The receive-only XRPL rail (server/xrpl_pay.py): armed or not, and a
     COUNT of config problems, like x402. Never the reasons, never an address."""
@@ -213,6 +235,11 @@ def _compute_snapshot() -> dict:
         # observable proof of arming (secrets are not readable from outside).
         # The pay-to address is not repeated here; it is in every 402.
         "x402": _x402_state(),
+        # Last x402 extension outcomes from the facilitator (Bazaar status).
+        "x402_extensions": _x402_extensions_state(),
+        # Optional second x402 accept, RLUSD on XRPL via t54 (x402_xrpl.py).
+        # On by default; ORPHO_X402_XRPL=0 kills it. Distinct from "xrpl", the pack rail.
+        "x402_xrpl": _x402_xrpl_state(),
         # Receive-only RLUSD rail on the XRP Ledger; off unless
         # ORPHO_XRPL_ADDRESS is set (docs/XRPL_RAIL.md).
         "xrpl": _xrpl_state(),

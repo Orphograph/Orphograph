@@ -77,3 +77,54 @@ def test_empty_bundle_fails_instead_of_vacuous_pass(tmp_path):
     assert code == 4, out
     assert "proves nothing" in out
     assert "all receipts valid" not in out
+
+
+@pytest.fixture
+def receipt_fixture(tmp_path):
+    # Independent of web/sample, so the new cases never skip.
+    import hashlib
+
+    import ots_timestamp
+
+    data = b"independently reproducible buyer receipt fixture\n"
+    original = tmp_path / "output.bin"
+    original.write_bytes(data)
+    sha = hashlib.sha256(data).hexdigest()
+    record = {"hash_hex": sha.upper(), "receipt_id": "receipt-fixture",
+              "created_at": "2026-11-24T00:00:00Z",
+              "sha512_hex": hashlib.sha512(data).hexdigest().upper()}
+    proof = tmp_path / "alice.ots"
+    proof.write_bytes(ots_timestamp.OTS_HEADER_MAGIC + b"\x01\x08" + bytes.fromhex(sha))
+    return tmp_path / "receipt.json", original, record
+
+
+@pytest.mark.parametrize("body", [b"{not JSON", b"[]", b"null", b"", b"\xff", b"[" * 3000])
+def test_corrupt_receipt_document_exits_2(tmp_path, body):
+    receipt = tmp_path / "receipt.json"
+    receipt.write_bytes(body)
+    code, out = _run(str(receipt))
+    assert code == 2 and "corrupt receipt:" in out and "Traceback" not in out
+
+
+@pytest.mark.parametrize("field,value", [
+    ("hash_hex", "ab" * 31), ("hash_hex", "zz" * 32), ("hash_hex", 1),
+    ("hash_hex", None), ("receipt_id", ""), ("created_at", 1),
+    ("sha512_hex", "zz" * 64),
+])
+def test_corrupt_receipt_field_exits_2(receipt_fixture, field, value):
+    receipt, original, record = receipt_fixture
+    record[field] = value
+    receipt.write_text(json.dumps(record))
+    code, out = _run(str(receipt), "--file", str(original))
+    assert code == 2 and "corrupt receipt:" in out and field in out and "Traceback" not in out
+
+
+def test_case_normalization_preserves_exact_bytes_check(receipt_fixture):
+    receipt, original, record = receipt_fixture
+    receipt.write_text(json.dumps(record))
+    code, out = _run(str(receipt), "--file", str(original))
+    assert code == 0 and "file matches:   YES" in out and "sha-512 match:   YES" in out
+    data = original.read_bytes()
+    original.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+    code, out = _run(str(receipt), "--file", str(original))
+    assert code == 3 and "file matches:   NO" in out

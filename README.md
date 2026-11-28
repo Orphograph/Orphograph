@@ -1,5 +1,7 @@
 # orphograph
 
+[![Orphograph/Orphograph MCP server](https://glama.ai/mcp/servers/Orphograph/Orphograph/badges/score.svg)](https://glama.ai/mcp/servers/Orphograph/Orphograph)
+
 Bitcoin-anchored receipts that a relying party can verify **without the
 issuer**. Checking a file against its saved proof needs only the MIT verifier
 in this repository, with no account and no network call; confirming the
@@ -146,7 +148,7 @@ What touches what, in one table.
 |---|---|---|---|---|
 | File bytes | yes | never | never | WebCrypto hashes locally |
 | SHA-256 (32 bytes) | yes | yes | yes | The only thing on-chain |
-| SHA-512 sibling (64 bytes) | yes | yes | no | Quantum hedge; OPTIONAL (client-supplied), stored in receipt only, never anchored |
+| SHA-512 sibling (64 bytes) | yes | yes | no | Extra cross-check, not extra proof; OPTIONAL (client-supplied), stored in receipt only, never anchored |
 | Filename / label | yes | opt-in | no | Off by default; pass `--label` (CLI) or the `label` argument (MCP tools) to include. The web page sends a fixed source tag (`v2-homepage`), never the file name |
 | Email address | yes | only when needed | no | Required only for Pack delivery + Personal subscriptions |
 | IP address | n/a | truncated to /24 (IPv4) or /48 (IPv6) | no | Full IPs are never persisted |

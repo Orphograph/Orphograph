@@ -136,3 +136,11 @@ class TestReadmeToolTables(unittest.TestCase):
             self.assertIsNone(
                 m, f"{rel} says verify_receipt verifies against the chain. It "
                    f"performs a lookup of the office's own record: {m.group(0) if m else ''}")
+
+
+def test_public_server_card_version_is_candidate_package_version():
+    card = json.loads((ROOT / "web/.well-known/mcp/server-card.json").read_text())
+    descriptor = json.loads((ROOT / "mcp/server.json").read_text())
+    manifest = json.loads((ROOT / "mcp/manifest.json").read_text())
+    version = re.search(r'^SERVER_VERSION = "([^"]+)"', SOURCE.read_text(), re.M).group(1)
+    assert card["version"] == descriptor["version"] == manifest["version"] == version

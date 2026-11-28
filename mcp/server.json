@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Orphograph/orphograph",
   "description": "Anchor a file's SHA-256 fingerprint to Bitcoin. The file never leaves the device.",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "repository": {
     "url": "https://github.com/Orphograph/Orphograph",
     "source": "github",
@@ -12,9 +12,9 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.6/orphograph-mcp-0.1.6.mcpb",
-      "version": "0.1.6",
-      "fileSha256": "f0897fec55ed78f3a7d31163f9780ebfd2b6aaa6db87d4e8b6fc764c6051e49c",
+      "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.7/orphograph-mcp-0.1.7.mcpb",
+      "version": "0.1.7",
+      "fileSha256": "cdd15834bb33d8b3aa21372ea85491abed03e2b1ec5e9f9fdf5d7bc40fc6b7b7",
       "transport": {
         "type": "stdio"
       },
@@ -46,6 +46,12 @@
           "description": "Optional. The most one anchor may cost, in cents. Default 5.",
           "isRequired": false,
           "default": "5"
+        },
+        {
+          "name": "ORPHO_X402_PAID_ONLY",
+          "description": "Optional. Set to 1 to request the paid-only single-hash route on a server with that route enabled. Requires payer key file and daily cap and cannot be combined with ORPHO_API_KEY. Default off.",
+          "isRequired": false,
+          "default": "0"
         }
       ]
     }
@@ -82,8 +88,8 @@
         "name": "orphograph_verify_receipt"
       }
     ],
-    "sourceFileSha256": "6cb1790d7670bf906a54d66b48b3a21867033b4000ed7303295d44117391681f",
-    "mcpbBuildDate": "2026-11-05",
+    "sourceFileSha256": "dc564dd204750da0f1f5c4ff5a09a0ced5e94b0819fc61d61325b99f31229a51",
+    "mcpbBuildDate": "2026-11-24",
     "mcpbZipMethod": "stored"
   },
   "title": "Orphograph"

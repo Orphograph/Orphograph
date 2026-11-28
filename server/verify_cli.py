@@ -39,11 +39,44 @@ def sha512_file(path: Path) -> str:
     return h.hexdigest()
 
 
+_HEX64 = frozenset("0123456789abcdef")
+
+
+def _load_receipt(receipt_path: Path) -> tuple[dict, str | None]:
+    """Return a parsed receipt with validated digest fields, or an input error."""
+    try:
+        record = json.loads(receipt_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
+        return {}, f"unreadable JSON ({e.__class__.__name__})"
+    if not isinstance(record, dict):
+        return {}, "top level is not a JSON object"
+    hash_hex = record.get("hash_hex")
+    if not isinstance(hash_hex, str) or len(hash_hex) != 64 or not set(hash_hex.lower()) <= _HEX64:
+        return {}, "hash_hex is missing, not 64 characters, or not hex"
+    record["hash_hex"] = hash_hex.lower()
+    for key in ("receipt_id", "created_at"):
+        if not isinstance(record.get(key), str) or not record.get(key):
+            return {}, f"{key} is missing"
+    sibling = record.get("sha512_hex")
+    if sibling is not None and (not isinstance(sibling, str) or len(sibling) != 128
+                                or not set(sibling.lower()) <= _HEX64):
+        return {}, "sha512_hex is present but not 128 hex characters"
+    if sibling is not None:
+        record["sha512_hex"] = sibling.lower()
+    return record, None
+
+
 def verify(receipt_path: Path, file_path: Path | None) -> int:
     if not receipt_path.exists():
         print(f"receipt not found: {receipt_path}", file=sys.stderr)
         return 2
-    record = json.loads(receipt_path.read_text())
+    record, problem = _load_receipt(receipt_path)
+    if problem:
+        # docs/VERIFIER_SPEC.md: unparseable JSON, hash_hex missing / wrong
+        # length / non-hex is "corrupt receipt". docs/LIFECYCLE.md: an input
+        # problem is exit 2, never a verdict and never a traceback.
+        print(f"corrupt receipt: {problem}", file=sys.stderr)
+        return 2
     receipt_dir = receipt_path.parent
     expected_hex = record["hash_hex"]
     expected_bytes = bytes.fromhex(expected_hex)
