@@ -52,6 +52,51 @@ The companion MCP client keeps legacy routing by default. When
 is required for single-digest paid-only calls. Keep the payer key in a
 restricted local key file; never paste wallet or CDP keys into chat.
 
+## Choosing the paid route from the MCP client (finding D4)
+
+The MCP client's default is unchanged: it posts to `/api/anchor`, uses the
+free tier first and, only when a payer is configured, pays a 402 within its
+caps. Nothing in this branch flips that default, so free installs and
+API-key users keep working. The paid-only route is an explicit opt-in:
+
+| Setting | Route | Who it suits |
+|---|---|---|
+| (nothing set) | `/api/anchor`, free tier, then a plain "limit reached" error | People trying it out; no wallet needed |
+| `ORPHO_X402_PAYER_KEY_FILE` + `ORPHO_X402_DAILY_CAP_CENTS` | `/api/anchor`, free tier first, then pays 1¢ per anchor on a 402 | Existing installs that want to keep anchoring past the free tier |
+| the two above + `ORPHO_X402_PAID_ONLY=1` | `/api/anchor/paid`, every anchor paid, nothing drawn from the free tier | Agent fleets that pay per run and want each call to be a paid, Bazaar-listed call |
+
+The third row is the documented setting for repeat agent-paid usage
+(`docs/REPEAT-AGENT-PAID-USAGE.md`, section 3, options C and D). Use it only
+once `POST /api/anchor/paid` is deployed and answers a valid unpaid request
+with a 402. A default flip (option B) stays the owner's decision after a
+first live settlement.
+
+## Settlement pending, extension diagnostics and resource matching
+
+These apply to both `/api/anchor` and `/api/anchor/paid`.
+
+- **`settlement_pending` (finding D1).** If the facilitator broadcast the
+  transfer but did not see it confirm, the server resends the identical
+  settle request once. If it is still pending, the answer is **503** with
+  `Retry-After`, `x402_settlement_pending: true`, `x402_transaction` and
+  `x402_network`. No anchor is made, and an attempt row (settled=false, with
+  the transaction) is written. **Resend the identical request** (same
+  `PAYMENT-SIGNATURE`, same body) after the delay. The server then goes
+  straight back to settle, without a second verify, and delivers exactly one
+  receipt once the transfer confirms. Do not sign a new authorization while
+  the transaction is pending. That can charge twice. An unexpected settle
+  answer (502) also writes an outcome-unknown attempt row now.
+- **`EXTENSION-RESPONSES` (finding D2).** The facilitator's extension
+  sidechannel (CDP reports Bazaar cataloging there) is kept for the seller.
+  It goes to the server log and `x402_extension_responses.jsonl`, and the
+  latest status per extension is shown under `x402_extensions` on
+  `/api/health`. It is never forwarded to buyers (x402 v2 spec, section 7.2).
+- **Resource matching (finding D3).** `resource` is optional in a v2 payment
+  payload. On the paid route, an absent resource, or one written as the same
+  URL with a trailing slash, an upper-case host or `:443`, is accepted.
+  Another host, path, scheme or port is refused with 400 before any
+  facilitator call. EVM `payTo`/`asset` compare case-insensitively.
+
 ## Protocol
 
     POST /api/anchor (past free tier, x402 armed)

@@ -72,6 +72,13 @@ Options:
 | **C. Explicit choice at setup, default A** | Setup asks "free first, then pay" or "always pay"; the mcpb manifest and docs expose it; no silent flip. | Keeps the default safe; gives agent fleets a clear switch; the choice is visible in config. | Needs setup copy and a manifest field; fleets must opt in. |
 | **D. A, plus a clear message at the 402/429** | When the free tier is spent and no wallet is set, the error tells the agent exactly which two variables enable paying and what the cap is. | Cheapest way to convert "free limit reached" into a paying user. | Only helps users who read errors. |
 
+Status in the 2026-11-28 complete branch [S]: the default is **unchanged (A)**. Option C is covered in
+the docs only: `docs/X402_AGENT_PAYMENTS.md` ("Choosing the paid route from the MCP client") lists
+the three settings and names `ORPHO_X402_PAID_ONLY=1` with a payer and cap as the setting for agent
+fleets. No setup prompt or manifest field was added, and option D's error text was not changed,
+because either would change `mcp/orphograph_mcp.py` or `mcp/manifest.json` and with them the
+reviewed 0.1.7 mcpb digest (`cdd15834…`). Both stay open for the owner and the next mcpb build [U].
+
 Recommendation [I]: **C with D**, default unchanged for 0.1.7. A default flip trades the free path
 for paid traffic that needs a wallet nobody has yet, and the evidence (M1 not done, 0 x402 anchors)
 says the route is unproven. Revisit B only after M1 and M2 pass. Owner: Francisco decides; Dot
