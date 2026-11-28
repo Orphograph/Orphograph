@@ -549,6 +549,27 @@ class FacilitatorError(RuntimeError):
     """The facilitator answered, but with an error or unparseable body."""
 
 
+# x402 v2 spec section 9 (coinbase/x402 specs/x402-specification-v2.md) and
+# CDP "Settlement Pending and Reconciliation" (docs.cdp.coinbase.com/x402/
+# seller/settlement-pending, read 2026-11-28): the settle transaction was
+# BROADCAST but its confirmation was not observed in the synchronous window.
+# NON-terminal: the transfer may still land. CDP returns it as an HTTP 500
+# whose JSON body is a SettleResponse {success:false, errorReason:
+# "settlement_pending", transaction:<broadcast hash>, network}. The canonical
+# resource servers resend the identical settle request ONCE; if it is still
+# pending they surface the pending outcome. Never ask the buyer for a new
+# payment while it is unresolved (that can charge twice). Finding D1: this
+# body used to raise FacilitatorError -> HTTP 502 with no attempt row.
+SETTLEMENT_PENDING = "settlement_pending"
+
+
+def is_settlement_pending(settle_response) -> bool:
+    """True iff a SettleResponse is the non-terminal settlement_pending."""
+    return (isinstance(settle_response, dict)
+            and settle_response.get("success") is not True
+            and settle_response.get("errorReason") == SETTLEMENT_PENDING)
+
+
 def _facilitator_call(path: str, body: dict) -> dict:
     """The ONE function that talks to the facilitator. Tests stub the
     mock backend below rather than this function directly, so the real
@@ -578,6 +599,11 @@ def _facilitator_call(path: str, body: dict) -> dict:
             detail = json.loads(e.read())
         except (ValueError, json.JSONDecodeError):
             detail = {"raw": str(e)}
+        # CDP sends settlement_pending as HTTP 500 with a SettleResponse
+        # body. It is an answer (the transfer was broadcast), not an error:
+        # hand it back so settle() can retry once and app.py can record it.
+        if path == "/settle" and is_settlement_pending(detail):
+            return detail
         raise FacilitatorError(f"facilitator {path} HTTP {e.code}: {detail}") from e
     except (urllib.error.URLError, socket.timeout, OSError, json.JSONDecodeError) as e:
         raise FacilitatorUnavailable(f"{type(e).__name__}: {e}") from e
@@ -614,12 +640,25 @@ def settle(payment_payload: dict, payment_requirements: dict) -> dict:
         "paymentPayload": payment_payload,
         "paymentRequirements": payment_requirements,
     }
-    return _facilitator_call("/settle", body)
+    result = _facilitator_call("/settle", body)
+    if is_settlement_pending(result):
+        # Exactly what the canonical resource servers do: resend the SAME
+        # payload and requirements once, so the facilitator reconciles the
+        # transaction it already broadcast instead of broadcasting another.
+        # A second pending answer is returned as-is for app.py to record.
+        result = _facilitator_call("/settle", body)
+    return result
 
 
 # ── mock backend (tests only) ───────────────────────────────────────────────
 
 _MOCK_SETTLED_NONCES: set[str] = set()
+# settle() calls answered settlement_pending so far, per nonce (tests only).
+_MOCK_PENDING_CALLS: dict[str, int] = {}
+# How many settle() calls each pending outcome answers pending before the
+# transfer is reported confirmed. "settle_pending" never confirms.
+_MOCK_PENDING_OUTCOMES = {"settle_pending_once": 1, "settle_pending_twice": 2,
+                          "settle_pending": 10 ** 9}
 
 
 def _mock_inner_and_nonce(body: dict) -> tuple[dict, str]:
@@ -636,7 +675,12 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
     """Deterministic stand-in for the real facilitator. A test controls the
     outcome by setting payload["mock_outcome"] on the PaymentPayload it
     builds: "ok" (default), "invalid", "settle_fail", "unreachable",
-    "unreachable_settle". Enforces the SAME single-use-nonce property the
+    "unreachable_settle", "settle_http_error" (an unexpected facilitator
+    answer), and the settlement_pending family: "settle_pending_once",
+    "settle_pending_twice" (pending for that many settle() calls, then
+    confirmed) and "settle_pending" (never confirms). Once a pending
+    transfer was broadcast its nonce is spent, so verify() refuses it, as the
+    chain would: a resubmission must go straight to settle(). Enforces the SAME single-use-nonce property the
     real chain gives an EIP-3009 authorization for free, so a test can
     prove replay protection without a real signature.
     """
@@ -646,6 +690,9 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
     net = (body.get("paymentRequirements") or {}).get("network", network())
 
     if path == "/verify":
+        if nonce and _MOCK_PENDING_CALLS.get(nonce):
+            return {"isValid": False, "payer": payer,
+                    "invalidReason": "mock: authorization already broadcast"}
         if outcome == "unreachable":
             raise FacilitatorUnavailable("mock: simulated network failure on verify")
         if outcome == "invalid":
@@ -658,6 +705,18 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
         if outcome == "settle_fail":
             return {"success": False, "transaction": None, "network": net,
                     "payer": payer, "errorReason": "mock: settlement failed"}
+        if outcome == "settle_http_error":
+            raise FacilitatorError("mock: facilitator /settle HTTP 400: unexpected body")
+        if outcome in _MOCK_PENDING_OUTCOMES and nonce not in _MOCK_SETTLED_NONCES:
+            done = _MOCK_PENDING_CALLS.get(nonce, 0)
+            tx = "0xmockpending" + hashlib.sha256(nonce.encode()).hexdigest()[:24]
+            if done < _MOCK_PENDING_OUTCOMES[outcome]:
+                _MOCK_PENDING_CALLS[nonce] = done + 1
+                return {"success": False, "transaction": tx, "network": net,
+                        "payer": payer, "errorReason": SETTLEMENT_PENDING}
+            _MOCK_SETTLED_NONCES.add(nonce)
+            return {"success": True, "transaction": tx, "network": net,
+                    "payer": payer, "errorReason": None}
         if nonce and nonce in _MOCK_SETTLED_NONCES:
             return {"success": False, "transaction": None, "network": net,
                     "payer": payer, "errorReason": "mock: authorization nonce already used"}
@@ -672,6 +731,7 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
 def reset_mock_state() -> None:
     """TESTS ONLY: clear the mock nonce set between test cases."""
     _MOCK_SETTLED_NONCES.clear()
+    _MOCK_PENDING_CALLS.clear()
 
 
 # ── settlement state: paid? delivered? (two append-only ledgers) ──────────
@@ -1041,18 +1101,33 @@ def _last_settled_row(fh, ident: str) -> dict | None:
 
 
 NO_ANSWER_REASON = "no answer from the facilitator; on-chain outcome unknown"
+# The facilitator answered /settle with something that is neither a
+# SettleResponse nor settlement_pending (an HTTP error with an unknown body).
+# Whether it broadcast anything is not known, so it is treated like no answer.
+UNEXPECTED_ANSWER_REASON = "unexpected facilitator answer to settle; on-chain outcome unknown"
+# Every attempt reason whose transfer MAY have landed. Rows with these count
+# for nothing as payment, and make later refusals say an attempt existed.
+_OUTCOME_UNKNOWN_REASONS = frozenset({NO_ANSWER_REASON, UNEXPECTED_ANSWER_REASON,
+                                      SETTLEMENT_PENDING})
 
 
 def record_attempt(*, ident: str, digest: str, amount_atomic: str, asset_addr: str,
-                   network_id: str, payer: str | None, request_digest: str = "") -> None:
-    """A settle() call that got NO answer. The transfer may or may not have
-    landed, so this row counts for nothing as payment (settled=false) — but
-    it is the only record that the office asked the network to move this
-    customer's money. A later refusal of the same authorization as "used"
-    then reads differently from a refusal with no such history."""
+                   network_id: str, payer: str | None, request_digest: str = "",
+                   tx_hash: str | None = None, reason: str = NO_ANSWER_REASON) -> None:
+    """A settle() call whose outcome is NOT known: no answer at all
+    (NO_ANSWER_REASON), an unexpected answer (UNEXPECTED_ANSWER_REASON), or
+    settlement_pending, which carries the broadcast `tx_hash`. The transfer
+    may or may not have landed, so this row counts for nothing as payment
+    (settled=false) — but it is the only record that the office asked the
+    network to move this customer's money. A later refusal of the same
+    authorization as "used" then reads differently from a refusal with no
+    such history, and a pending row lets the identical resubmission go
+    straight back to settle() (see pending_settlement())."""
+    if reason not in _OUTCOME_UNKNOWN_REASONS:
+        raise ValueError(f"not an outcome-unknown reason: {reason!r}")
     record_settlement(ident=ident, receipt_id="", amount_atomic=amount_atomic,
-                      asset_addr=asset_addr, network_id=network_id, tx_hash=None,
-                      payer=payer, settled=False, reason=NO_ANSWER_REASON, digest=digest,
+                      asset_addr=asset_addr, network_id=network_id, tx_hash=tx_hash,
+                      payer=payer, settled=False, reason=reason, digest=digest,
                       request_digest=request_digest)
 
 
@@ -1093,11 +1168,56 @@ def unanswered_attempt(ident: str) -> bool:
                     continue
                 if row.get("settled"):
                     seen = False
-                elif row.get("reason") == NO_ANSWER_REASON:
+                elif row.get("reason") in _OUTCOME_UNKNOWN_REASONS:
                     seen = True
     except OSError as e:
         raise ClaimSetUnavailable(str(e)) from e
     return seen
+
+
+def pending_verify_result(pending_row: dict) -> dict:
+    """The VerifyResponse-shaped stand-in app.py uses for an identical
+    resubmission of a settlement_pending payment: verify() is NOT called
+    again (the broadcast nonce is spent, so it could only refuse), and the
+    facilitator re-checks everything on the resent settle request anyway.
+    Only reachable through pending_settlement(), i.e. for the exact signed
+    payload and body that already passed verify() once."""
+    return {"isValid": True, "payer": pending_row.get("payer"), "invalidReason": None,
+            "resent_after_pending": True}
+
+
+def pending_settlement(ident: str, digest: str, request_digest: str) -> dict | None:
+    """The settlement_pending attempt this exact request is waiting on, or
+    None. Only the identical request counts (same signed payload digest and
+    same request body digest), and only while no settled row and no later
+    terminal attempt has been written for the identifier. The caller then
+    resends the original settle request unchanged instead of calling
+    verify() again: a broadcast authorization's nonce is already spent, so
+    verify() can only refuse it, and the facilitator reconciles the earlier
+    broadcast on settle (CDP settlement-pending guide, step 3). Raises
+    ClaimSetUnavailable like paid_record()."""
+    path = _ledger_path()
+    if not path.exists():
+        return None
+    last = None
+    try:
+        with file_lock.locked(path, mode="r", exclusive=False) as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if row.get("id") == ident:
+                    last = row
+    except OSError as e:
+        raise ClaimSetUnavailable(str(e)) from e
+    if (last is None or last.get("settled") or last.get("reason") != SETTLEMENT_PENDING
+            or not digest or last.get("digest") != digest
+            or not request_digest or last.get("request_digest") != request_digest):
+        return None
+    return last
 
 
 def paid_record(ident: str) -> dict | None:

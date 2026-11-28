@@ -728,6 +728,12 @@ _X402_EARLIER_ATTEMPT_HINT = (
     "with the transaction id before signing a fresh authorization.")
 
 
+# Seconds a settlement_pending answer asks the buyer to wait before resending
+# the identical request (finding D1). Base confirms in seconds; XRPL validates
+# a ledger every 3-5 s.
+_X402_PENDING_RETRY_SEC = 15
+
+
 _X402_HELD_HINT = (
     "the settled payment is held, not lost: no calendar accepted this anchor, "
     "so it has no Bitcoin commitment. Once calendars recover, resend the "
@@ -3876,8 +3882,28 @@ class Handler(BaseHTTPRequestHandler):
                     facilitator_payload = (
                         x402.paid_anchor_facilitator_payload(x402_payload, expected_resource)
                         if paid_only else x402_payload)
+                    # Finding D1: an identical resubmission of a payment whose
+                    # settle() answered settlement_pending skips verify() and
+                    # resends the same settle request. verify() would refuse
+                    # it (a broadcast authorization's nonce is spent) and turn
+                    # a transfer that may have landed into "rejected, sign a
+                    # new one"; the facilitator reconciles it on settle.
                     try:
-                        verify_result = x402.verify(facilitator_payload, x402_requirements)
+                        x402_pending = x402.pending_settlement(
+                            x402_ident, x402_digest, x402_request_digest)
+                    except x402.ClaimSetUnavailable as e:
+                        sys.stderr.write(f"[x402] settlement state unreadable: {e}\n")
+                        _json_response(self, 503, {
+                            "error": "cannot read x402 settlement state",
+                            "detail": "the payment ledger is unreadable",
+                            "hint": "office-side fault: no anchor was made; resubmit "
+                                    "the identical request shortly and do not sign "
+                                    "a fresh authorization."})
+                        return
+                    try:
+                        verify_result = (
+                            x402.pending_verify_result(x402_pending) if x402_pending is not None
+                            else x402.verify(facilitator_payload, x402_requirements))
                     except x402.FacilitatorUnavailable as e:
                         if _x402_had_earlier_attempt(x402_ident):
                             _json_response(self, 503, {
@@ -3960,9 +3986,67 @@ class Handler(BaseHTTPRequestHandler):
                                     "fresh authorization."})
                         return
                     except x402.FacilitatorError as e:
+                        # Finding D1: the facilitator answered settle() with
+                        # something unexpected. Whether it broadcast the
+                        # transfer is unknown, so this is recorded like the
+                        # no-answer case above (audit only, never a charge)
+                        # and the buyer is told to resubmit, not to re-sign.
+                        try:
+                            x402.record_attempt(
+                                ident=x402_ident, digest=x402_digest,
+                                amount_atomic=x402_requirements["amount"],
+                                asset_addr=x402_requirements["asset"],
+                                network_id=x402_requirements["network"],
+                                payer=x402_payer, request_digest=x402_request_digest,
+                                reason=x402.UNEXPECTED_ANSWER_REASON)
+                        except OSError as e2:
+                            sys.stderr.write(f"[x402] attempt row not written: {e2}\n")
                         _json_response(self, 502, {
                             "error": "x402 facilitator returned an unexpected answer",
-                            "detail": str(e)})
+                            "detail": str(e),
+                            "x402_earlier_attempt": True,
+                            "hint": "office-side fault; no anchor was made. Whether "
+                                    "the transfer landed is unknown: resubmit the "
+                                    "identical payload, and check your wallet for a "
+                                    "transfer to the pay-to address before signing a "
+                                    "fresh authorization."})
+                        return
+                    if x402.is_settlement_pending(x402_paid):
+                        # Finding D1: settlement_pending is NON-terminal (x402
+                        # v2 spec section 9; CDP settlement-pending guide). The
+                        # transfer was broadcast and may still confirm; settle()
+                        # already resent it once. Record the attempt with its
+                        # transaction, make no anchor, and answer retryable:
+                        # the identical resubmission resends the same settle
+                        # request (pending_settlement above) and is delivered
+                        # once it confirms. Never a 402 (that asks for a new
+                        # payment, which can charge twice) and never a 502.
+                        pending_tx = x402_paid.get("transaction")
+                        try:
+                            x402.record_attempt(
+                                ident=x402_ident, digest=x402_digest,
+                                amount_atomic=x402_requirements["amount"],
+                                asset_addr=x402_requirements["asset"],
+                                network_id=x402_requirements["network"],
+                                payer=x402_paid.get("payer") or x402_payer,
+                                request_digest=x402_request_digest,
+                                tx_hash=pending_tx if isinstance(pending_tx, str) else None,
+                                reason=x402.SETTLEMENT_PENDING)
+                        except OSError as e2:
+                            sys.stderr.write(f"[x402] pending attempt row not written: {e2}\n")
+                        _json_response(self, 503, {
+                            "error": "x402 settlement pending",
+                            "x402_settlement_pending": True,
+                            "x402_transaction": pending_tx,
+                            "x402_network": x402_paid.get("network") or x402_requirements["network"],
+                            "retry_after_seconds": _X402_PENDING_RETRY_SEC,
+                            "hint": "the transfer was broadcast but its confirmation was "
+                                    "not seen yet. No anchor was made. Resubmit the "
+                                    "identical request (same payment payload, same body) "
+                                    "after the retry delay; it is delivered once the "
+                                    "transfer confirms. Do not sign a fresh "
+                                    "authorization while this transaction is pending."},
+                            headers=(("Retry-After", str(_X402_PENDING_RETRY_SEC)),))
                         return
                     try:
                         x402.record_settlement(
