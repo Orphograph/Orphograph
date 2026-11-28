@@ -46,6 +46,7 @@ import badge_svg  # noqa: E402
 import credits  # noqa: E402
 import lightning  # noqa: E402
 import x402  # noqa: E402
+import x402_xrpl  # noqa: E402
 import auth  # noqa: E402
 import gdpr  # noqa: E402
 import health  # noqa: E402
@@ -3786,6 +3787,7 @@ class Handler(BaseHTTPRequestHandler):
         x402_paid = None   # the SettleResponse this anchor is paid by
         x402_state = None
         x402_charge_owner = ""   # owner_id recorded with the charge (held redemption)
+        x402_on_xrpl = False     # paid with the optional XRPL accept (x402_xrpl.py)
         # Only an ARMED rail reads the header. Unarmed (production until the
         # founder sets a pay-to address) the header is ignored and every path
         # falls through exactly as before x402 existed; it used to build
@@ -3800,7 +3802,28 @@ class Handler(BaseHTTPRequestHandler):
             if x402_header is not None:
                 _x402_version, x402_payload = x402_header
                 expected_resource = _anchor_resource_url(self.path)
-                x402_requirements = x402.build_payment_requirements(expected_resource)
+                x402_accepted = x402_payload.get("accepted")
+                x402_on_xrpl = x402_xrpl.is_xrpl_network(
+                    x402_accepted.get("network") if isinstance(x402_accepted, dict) else None)
+                x402_bind_extra = ()
+                if x402_on_xrpl:
+                    # Optional XRPL accept (server/x402_xrpl.py): offered on
+                    # the paid route only, and only while armed. Its terms
+                    # are rebuilt from OUR config for the invoice the buyer
+                    # names, which must be one this server minted.
+                    if not paid_only:
+                        _json_response(self, 400, {
+                            "error": "x402 XRPL payments are accepted on /api/anchor/paid only"})
+                        return
+                    x402_requirements = (x402_xrpl.requirements_for(x402_accepted)
+                                         if x402_xrpl.armed() else None)
+                    if x402_requirements is None:
+                        _json_response(self, 400, {
+                            "error": "x402 payment does not match the quoted paid-anchor resource"})
+                        return
+                    x402_bind_extra = x402_xrpl.BIND_EXTRA
+                else:
+                    x402_requirements = x402.build_payment_requirements(expected_resource)
                 resource_url, extra_url = _x402_resource_urls(x402_payload)
                 if paid_only:
                     accepted = x402_payload.get("accepted")
@@ -3816,7 +3839,8 @@ class Handler(BaseHTTPRequestHandler):
                             or not x402.resource_url_matches(extra_url, expected_resource)
                             or not isinstance(accepted, dict)
                             or not isinstance(x402_payload.get("payload"), dict)
-                            or not x402.accepted_matches(accepted, x402_requirements)):
+                            or not x402.accepted_matches(accepted, x402_requirements,
+                                                         x402_bind_extra)):
                         _json_response(self, 400, {
                             "error": "x402 payment does not match the quoted paid-anchor resource"})
                         return
@@ -3912,6 +3936,21 @@ class Handler(BaseHTTPRequestHandler):
                             "hint": "office-side fault: no anchor was made; resubmit "
                                     "the identical request shortly and do not sign "
                                     "a fresh authorization."})
+                        return
+                    if (x402_on_xrpl and x402_pending is None and x402_xrpl.invoice_problem(
+                            x402_requirements["extra"]["invoiceId"])):
+                        # A fresh payment on an XRPL invoice past its window:
+                        # nothing was submitted, so quote again (a held or
+                        # pending payment never reaches this check).
+                        required = x402.build_payment_required_body(
+                            expected_resource, error="x402 XRPL invoice expired", paid_only=True)
+                        _json_response(self, 402, {
+                            **required,
+                            "hint": "this invoice's window has passed and nothing was "
+                                    "submitted. Sign a new payment for a fresh invoice "
+                                    "from this challenge."},
+                            headers=((x402.PAYMENT_REQUIRED_HEADER,
+                                      x402.encode_payment_required_header(required)),))
                         return
                     try:
                         verify_result = (
@@ -4132,7 +4171,7 @@ class Handler(BaseHTTPRequestHandler):
                     # thread: the money already moved, so Stripe being slow
                     # or down must never delay or fail the anchor it paid
                     # for; a failure stays pending and is retried at boot.
-                    if x402.stripe_record_enabled():
+                    if x402.stripe_record_enabled() and not x402_on_xrpl:
                         try:
                             x402.stripe_record_settlement(
                                 ident=x402_ident,

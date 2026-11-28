@@ -96,6 +96,14 @@ def _x402_extensions_state() -> dict:
     return {name: {"status": v.get("status"), "at": v.get("at")} for name, v in seen.items()}
 
 
+def _x402_xrpl_state() -> dict:
+    try:
+        import x402_xrpl
+        return x402_xrpl.health_state()
+    except Exception:  # pragma: no cover - the module ships with the server
+        return {"enabled": False, "armed": False}
+
+
 def _xrpl_state() -> dict:
     """The receive-only XRPL rail (server/xrpl_pay.py): armed or not, and a
     COUNT of config problems, like x402. Never the reasons, never an address."""
@@ -229,6 +237,9 @@ def _compute_snapshot() -> dict:
         "x402": _x402_state(),
         # Last x402 extension outcomes from the facilitator (Bazaar status).
         "x402_extensions": _x402_extensions_state(),
+        # Optional second x402 accept, RLUSD on XRPL via t54 (x402_xrpl.py).
+        # Off unless ORPHO_X402_XRPL=1. Distinct from "xrpl", the pack rail.
+        "x402_xrpl": _x402_xrpl_state(),
         # Receive-only RLUSD rail on the XRP Ledger; off unless
         # ORPHO_XRPL_ADDRESS is set (docs/XRPL_RAIL.md).
         "xrpl": _xrpl_state(),

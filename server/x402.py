@@ -451,11 +451,18 @@ def _anchor_resource_info(resource_url: str, *, paid_only: bool) -> dict:
 def build_payment_required_body(resource_url: str, *, error: str | None = None,
                                 paid_only: bool = False) -> dict:
     """The 402 response body: PaymentRequired, V2 shape."""
+    accepts = [build_payment_requirements(resource_url)]
+    if paid_only:
+        # Optional second accept, RLUSD on XRPL (server/x402_xrpl.py). Off
+        # unless ORPHO_X402_XRPL=1 with clean config; only on the paid route.
+        import x402_xrpl
+        if x402_xrpl.armed():
+            accepts.append(x402_xrpl.challenge_requirements())
     return {
         "x402Version": 2,
         "error": error,
         "resource": _anchor_resource_info(resource_url, paid_only=paid_only),
-        "accepts": [build_payment_requirements(resource_url)],
+        "accepts": accepts,
         "extensions": bazaar_extension(resource_url),
     }
 
@@ -553,13 +560,18 @@ def paid_anchor_facilitator_payload(payment: dict, resource_url: str) -> dict:
     The caller keeps its original payload for identity, ledger and replay;
     the legacy anchor path does not call this function.
     """
-    return {
+    projected = {
         "x402Version": payment["x402Version"],
         "accepted": payment["accepted"],
         "payload": payment["payload"],
         "resource": _anchor_resource_info(resource_url, paid_only=True),
         "extensions": bazaar_extension(resource_url),
     }
+    if str((payment.get("accepted") or {}).get("network", "")).startswith("xrpl:"):
+        # The Bazaar declaration is a CDP catalog extension; the XRPL
+        # facilitator does not index it (XRPL discovery is the XRPL AI Hub).
+        del projected["extensions"]
+    return projected
 
 
 def encode_payment_required_header(payment_required: dict) -> str:
@@ -612,7 +624,13 @@ def parse_payment_header(headers) -> tuple[int, dict] | None:
             raise ValueError("payment payload's `authorization` must be a JSON object")
         if inner.get("signature") is not None and not isinstance(inner["signature"], str):
             raise ValueError("payment payload's `signature` must be a string")
+        blob = inner.get("signedTxBlob")
+        if blob is not None and (not isinstance(blob, str) or not _HEX_BLOB.fullmatch(blob)):
+            raise ValueError("payment payload's `signedTxBlob` must be a hex string")
     return version, payload
+
+
+_HEX_BLOB = re.compile(r"(?:[0-9a-fA-F]{2}){1,8192}")
 
 
 def encode_payment_response_header(settle_response: dict) -> str:
@@ -748,10 +766,23 @@ def _facilitator_call(path: str, body: dict) -> dict:
         answer, ext_raw = _mock_facilitator_call(path, body), _mock_extension_header(path, body)
         note_extension_responses(path, network_id, ext_raw)
         return answer
-    url = facilitator_url() + path
-    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
     import cdp_auth
-    if cdp_auth.is_cdp_url(url):
+    import x402_xrpl
+    timeout = HTTP_TIMEOUT_SEC
+    if x402_xrpl.is_xrpl_network(network_id):
+        # XRPL payments go to the XRPL facilitator (t54), never to CDP, and
+        # only while that rail is enabled. Its /settle waits up to 60 s for
+        # ledger validation, so the timeout is longer than the Base one.
+        if not x402_xrpl.enabled():
+            raise FacilitatorError("xrpl facilitator call refused: the XRPL accept is off")
+        url = x402_xrpl.facilitator_url() + path
+        if cdp_auth.is_cdp_url(url):
+            raise FacilitatorError("xrpl facilitator call refused: URL is a CDP host")
+        timeout = x402_xrpl.HTTP_TIMEOUT_SEC
+    else:
+        url = facilitator_url() + path
+    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
+    if cdp_auth.is_cdp_url(url) and not x402_xrpl.is_xrpl_network(network_id):
         # The CDP facilitator (mainnet; OFAC/KYT screening on payer and
         # payee) authenticates every call with a 120 s, URI-bound JWT.
         try:
@@ -761,7 +792,7 @@ def _facilitator_call(path: str, body: dict) -> dict:
     req = urllib.request.Request(
         url, method="POST", data=json.dumps(body).encode(), headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SEC) as resp:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
             answer = json.loads(resp.read())
             note_extension_responses(path, network_id, _header(resp, EXTENSION_RESPONSES_HEADER))
             return answer
@@ -851,6 +882,9 @@ _MOCK_PENDING_OUTCOMES = {"settle_pending_once": 1, "settle_pending_twice": 2,
 def _mock_inner_and_nonce(body: dict) -> tuple[dict, str]:
     inner = (body.get("paymentPayload") or {}).get("payload") or {}
     nonce = (inner.get("authorization") or {}).get("nonce") or inner.get("nonce") or ""
+    if not nonce and isinstance(inner.get("signedTxBlob"), str):
+        # XRPL: a signed blob can be submitted once, like a nonce.
+        nonce = "blob:" + hashlib.sha256(inner["signedTxBlob"].lower().encode()).hexdigest()
     # A bytes32 nonce is the same nonce whatever case its hex is written
     # in; the chain does not see the string. The mock must not be more
     # lenient than the chain it stands in for, or a re-cased replay would
@@ -1018,6 +1052,15 @@ def payment_identifier(payment_payload: dict) -> str:
     nonce = (inner.get("authorization") or {}).get("nonce")
     if isinstance(nonce, str) and nonce:
         return f"nonce:{nonce.lower()}"
+    # XRPL exact scheme (server/x402_xrpl.py): one server-minted invoice buys
+    # one anchor. The signed Payment commits to it (InvoiceID = SHA-256 of
+    # the invoiceId), so the invoice is the single-use key, as EIP-3009's
+    # nonce is on Base.
+    accepted = payment_payload.get("accepted") or {}
+    invoice = (accepted.get("extra") or {}).get("invoiceId") if isinstance(accepted, dict) else None
+    if (isinstance(inner.get("signedTxBlob"), str) and isinstance(invoice, str) and invoice
+            and str(accepted.get("network", "")).startswith("xrpl:")):
+        return f"xrpl-invoice:{invoice.lower()}"
     digest = hashlib.sha256(
         json.dumps(payment_payload, sort_keys=True).encode()).hexdigest()
     return f"payload:{digest}"
@@ -1052,7 +1095,10 @@ def payment_digest(payment_payload: dict) -> str:
         return v
     signed = {"signature": _norm(inner.get("signature")),
               "authorization": _norm(inner.get("authorization"))}
-    if not signed["signature"] and not signed["authorization"]:
+    if isinstance(inner.get("signedTxBlob"), str):
+        # XRPL: the signed Payment blob is the whole signed object.
+        signed = {"signedTxBlob": inner["signedTxBlob"].lower()}
+    elif not signed["signature"] and not signed["authorization"]:
         signed = _norm(payment_payload)
     return hashlib.sha256(
         json.dumps(signed, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
