@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """x402_xrpl.py — optional second x402 accept: RLUSD on the XRP Ledger.
 
-OFF BY DEFAULT. Nothing here runs, and no 402 changes, unless
-ORPHO_X402_XRPL=1 is set AND the Base rail (x402.py) is already armed AND
-the XRPL config below is clean. Merging this module changes nothing live.
+ON BY DEFAULT (owner decision, 2026-11-28). The paid route offers it whenever
+the Base rail (x402.py) is armed AND the XRPL config below is clean.
+Kill switch: ORPHO_X402_XRPL=0 (or false/off/no) turns it off without a
+deploy of new code; any other value, or unset, means on.
 
 When armed, the paid-only route's 402 (`POST /api/anchor/paid`) lists a
 second `accepts` entry beside USDC on Base:
@@ -87,8 +88,12 @@ def is_xrpl_network(network_id) -> bool:
     return isinstance(network_id, str) and network_id.startswith("xrpl:")
 
 
+_KILL_VALUES = frozenset({"0", "false", "off", "no"})
+
+
 def enabled() -> bool:
-    return os.environ.get(ENABLE_ENV, "").strip() == "1"
+    """On unless the kill switch ORPHO_X402_XRPL is 0/false/off/no."""
+    return os.environ.get(ENABLE_ENV, "").strip().lower() not in _KILL_VALUES
 
 
 def network() -> str:
@@ -157,7 +162,7 @@ def config_problems() -> list[str]:
 
 
 def armed() -> bool:
-    """True iff the XRPL accept is offered right now: explicitly enabled,
+    """True iff the XRPL accept is offered right now: not killed,
     clean config, and the Base rail itself armed."""
     if not enabled() or config_problems():
         return False

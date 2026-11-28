@@ -453,8 +453,8 @@ def build_payment_required_body(resource_url: str, *, error: str | None = None,
     """The 402 response body: PaymentRequired, V2 shape."""
     accepts = [build_payment_requirements(resource_url)]
     if paid_only:
-        # Optional second accept, RLUSD on XRPL (server/x402_xrpl.py). Off
-        # unless ORPHO_X402_XRPL=1 with clean config; only on the paid route.
+        # Optional second accept, RLUSD on XRPL (server/x402_xrpl.py). On by
+        # default with clean config (kill switch ORPHO_X402_XRPL=0); paid route only.
         import x402_xrpl
         if x402_xrpl.armed():
             accepts.append(x402_xrpl.challenge_requirements())

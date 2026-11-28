@@ -1,9 +1,10 @@
 # x402 on the XRP Ledger (RLUSD via t54): optional second accept
 
-**Status: built and OFF.** Merging this changes nothing live. The paid route
-offers XRPL only when `ORPHO_X402_XRPL=1` is set, the Base rail is already
-armed, and the XRPL config below is clean. Turning it on is the owner's
-decision, and so is any mainnet use.
+**Status: ON BY DEFAULT on `xrpl:0` (mainnet), by the owner's decision of
+2026-11-28.** Once this is deployed, the paid route offers XRPL whenever the
+Base rail is armed and the XRPL config below is clean. The kill switch is
+`ORPHO_X402_XRPL=0` (or `false`, `off`, `no`) as a Fly secret or env var. It
+turns the accept off on the next restart, with no code change.
 
 ## What it does
 
@@ -49,7 +50,7 @@ XRPL is offered on the paid route only. An XRPL payment sent to
 
 | Env var | Default | Meaning |
 |---|---|---|
-| `ORPHO_X402_XRPL` | unset (off) | `1` offers the XRPL accept. Anything else means off |
+| `ORPHO_X402_XRPL` | unset (on) | Kill switch: `0`, `false`, `off` or `no` turns the accept off. Anything else, or unset, means on |
 | `ORPHO_X402_XRPL_NETWORK` | `xrpl:0` | `xrpl:0` mainnet or `xrpl:1` testnet |
 | `ORPHO_X402_XRPL_ADDRESS` | `rBKkVieQUNtDff7andppiFBuTvVKKnpWTQ` | Receiving classic address. It needs an RLUSD trust line |
 | `ORPHO_X402_XRPL_ASSET` | RLUSD code | 40-hex issued-currency code. v1 refuses native XRP |
@@ -61,16 +62,23 @@ and a count of config problems. To see the reasons on the machine, run
 `python3 -c "import x402_xrpl; print(x402_xrpl.config_problems())"` from
 `server/`. The top-level `xrpl` key is the separate RLUSD pack checkout.
 
-## Turning it on (owner-approved steps, in order)
+## Going live (the owner approves the deploy)
 
-1. Base paid route deployed, its 402 confirmed live, and finding D1's fix
-   deployed with it.
-2. Testnet first: set `ORPHO_X402_XRPL=1`, `ORPHO_X402_XRPL_NETWORK=xrpl:1`, a
-   testnet receiving address, a testnet issuer, and pay one invoice from a
-   testnet wallet. Check the receipt and the transaction.
-3. Mainnet: top up the receiving address's XRP reserve, then make one 1-cent
-   RLUSD payment from a wallet the owner controls.
-4. Only then list the route on the XRPL AI Hub (https://xrpl-ai.org/join/service)
+1. The accept ships on. It goes live together with the Base paid route when
+   the owner approves the merge and deploy. D1's pending handling covers it:
+   t54's settle can wait up to 60 s, the relay timeout is 90 s, and a
+   `settlement_pending` answer is a 503 with Retry-After, never a request for a
+   new payment.
+2. Receiving-address reserve: `rBKkVieQUNtDff7andppiFBuTvVKKnpWTQ` has an
+   RLUSD trust line but only about 1.8 XRP, so its reserve is tight. At the
+   current 1 XRP base reserve plus 0.2 XRP per owned object, about 1.2 XRP is
+   locked and roughly 0.6 XRP is spendable. Receiving RLUSD costs the receiver
+   no XRP. Outgoing transactions, such as refunds, burn fees and must keep the
+   balance above the reserve. Top it up before adding objects or doing refunds.
+3. After deploy, make one 1-cent RLUSD payment from a wallet the owner
+   controls, and check the receipt and the transaction.
+4. If anything is wrong, set `ORPHO_X402_XRPL=0` and restart.
+5. Only then list the route on the XRPL AI Hub (https://xrpl-ai.org/join/service)
    and serve `/.well-known/x402`. Neither is part of this change.
 
 Custody: receive-only. The server holds no seed and signs nothing. Refunds

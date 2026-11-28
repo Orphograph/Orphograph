@@ -238,7 +238,7 @@ def _compute_snapshot() -> dict:
         # Last x402 extension outcomes from the facilitator (Bazaar status).
         "x402_extensions": _x402_extensions_state(),
         # Optional second x402 accept, RLUSD on XRPL via t54 (x402_xrpl.py).
-        # Off unless ORPHO_X402_XRPL=1. Distinct from "xrpl", the pack rail.
+        # On by default; ORPHO_X402_XRPL=0 kills it. Distinct from "xrpl", the pack rail.
         "x402_xrpl": _x402_xrpl_state(),
         # Receive-only RLUSD rail on the XRP Ledger; off unless
         # ORPHO_XRPL_ADDRESS is set (docs/XRPL_RAIL.md).

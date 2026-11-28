@@ -1,4 +1,4 @@
-"""Optional XRPL accept (server/x402_xrpl.py): off by default, t54-routed.
+"""XRPL accept (server/x402_xrpl.py): on by default, kill switch ORPHO_X402_XRPL=0, t54-routed.
 
 Server-level tests drive the real handler (tests/_srv.py) with the mock
 facilitator; in-process tests drive the real urllib relay with a stubbed
@@ -30,7 +30,8 @@ import x402_xrpl  # noqa: E402
 PAID = "/api/anchor/paid"
 SITE = "https://orphograph.example.test"
 SECRET = "xrpl-accept-test-secret"
-XRPL_ON = {**X402_ENV, "SITE_URL": SITE, "ORPHO_X402_XRPL": "1", "ORPHO_HMAC_SECRET": SECRET,
+# No ORPHO_X402_XRPL here on purpose: the accept is on by default.
+XRPL_ON = {**X402_ENV, "SITE_URL": SITE, "ORPHO_HMAC_SECRET": SECRET,
            "ORPHO_HEALTH_CACHE_SEC": "0"}
 BLOB = "1200002280000000240000000361D4" + "ab" * 40
 
@@ -42,8 +43,7 @@ def xrpl_server(tmp_path):
 
 @pytest.fixture()
 def off_server(tmp_path):
-    env = {**XRPL_ON}
-    del env["ORPHO_X402_XRPL"]
+    env = {**XRPL_ON, "ORPHO_X402_XRPL": "0"}       # the kill switch
     yield from _srv.server_processes(tmp_path, stub_calendars=True, egress_guard=True, **env)
 
 
@@ -82,9 +82,9 @@ def _reset_secret(mp):
     mp.setattr(importlib.import_module("auth"), "_HMAC_SECRET_CACHE", None)
 
 
-# ── off by default ─────────────────────────────────────────────────────────
+# ── kill switch ─────────────────────────────────────────────────────────
 
-def test_off_by_default_the_402_is_unchanged(off_server, tmp_path):
+def test_kill_switch_restores_the_base_only_402(off_server, tmp_path):
     q = _quote(off_server)
     assert [a["network"] for a in q["accepts"]] == ["eip155:84532"]
     assert _health(off_server)["x402_xrpl"] == {"enabled": False, "armed": False, "network": None,
@@ -202,8 +202,9 @@ def test_base_payment_still_works_with_xrpl_armed(xrpl_server, tmp_path):
 
 @pytest.fixture()
 def armed_env(monkeypatch):
-    for k, v in {**X402_ENV, "ORPHO_X402_XRPL": "1", "ORPHO_HMAC_SECRET": SECRET}.items():
+    for k, v in {**X402_ENV, "ORPHO_HMAC_SECRET": SECRET}.items():
         monkeypatch.setenv(k, v)
+    monkeypatch.delenv("ORPHO_X402_XRPL", raising=False)       # default: on
     _reset_secret(monkeypatch)
     yield monkeypatch
 
@@ -343,3 +344,28 @@ def test_identifier_and_digest_for_xrpl_payloads():
     with pytest.raises(ValueError):
         x402.parse_payment_header({x402.PAYMENT_SIGNATURE_HEADER: base64.b64encode(
             json.dumps({"payload": {"signedTxBlob": "not hex"}}).encode()).decode()})
+
+
+@pytest.mark.parametrize("value,on", [(None, True), ("", True), ("1", True), ("yes", True),
+                                      ("0", False), ("false", False), ("OFF", False), (" no ", False)])
+def test_on_by_default_with_an_env_kill_switch(armed_env, value, on):
+    if value is None:
+        armed_env.delenv("ORPHO_X402_XRPL", raising=False)
+    else:
+        armed_env.setenv("ORPHO_X402_XRPL", value)
+    assert x402_xrpl.enabled() is on
+    assert x402_xrpl.armed() is on
+    assert (x402_xrpl.health_state()["network"] == "xrpl:0") is on
+
+
+def test_default_config_is_mainnet_rlusd_to_the_owner_address(armed_env):
+    armed_env.delenv("ORPHO_X402_XRPL", raising=False)
+    for k in ("NETWORK", "ADDRESS", "ASSET", "ISSUER", "FACILITATOR_URL"):
+        armed_env.delenv(f"ORPHO_X402_XRPL_{k}", raising=False)
+    assert x402_xrpl.config_problems() == []
+    r = x402_xrpl.challenge_requirements()
+    assert (r["scheme"], r["network"], r["payTo"]) == ("exact", "xrpl:0", "rBKkVieQUNtDff7andppiFBuTvVKKnpWTQ")
+    assert r["extra"]["issuer"] == "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"
+    assert x402_xrpl.facilitator_url() == "https://xrpl-facilitator-mainnet.t54.ai"
+    a, b = x402_xrpl.challenge_requirements(), x402_xrpl.challenge_requirements()
+    assert a["extra"]["invoiceId"] != b["extra"]["invoiceId"]

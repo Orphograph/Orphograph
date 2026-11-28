@@ -97,12 +97,12 @@ These apply to both `/api/anchor` and `/api/anchor/paid`.
   Another host, path, scheme or port is refused with 400 before any
   facilitator call. EVM `payTo`/`asset` compare case-insensitively.
 
-## Optional XRPL accept (off by default)
+## Second accept: RLUSD on XRPL (on by default)
 
 `docs/X402_XRPL.md` describes a second `accepts` entry for the paid route:
-RLUSD on the XRP Ledger, settled through t54's facilitator. It is built and
-off. Nothing changes unless `ORPHO_X402_XRPL=1` is set with a clean config
-and the Base rail armed.
+RLUSD on the XRP Ledger, settled through t54's facilitator. It is on by
+default whenever the Base rail is armed and the XRPL config is clean. The
+kill switch is `ORPHO_X402_XRPL=0`.
 
 ## Protocol
 
