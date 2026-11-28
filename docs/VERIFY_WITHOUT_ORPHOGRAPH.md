@@ -17,7 +17,7 @@ against Bitcoin's chain, using only open tools.
 
 An Orphograph receipt is just files — no proprietary format:
 
-- `receipt.json` — the anchored SHA-256 (and a SHA-512 sibling), a timestamp, and metadata.
+- `receipt.json` — the anchored SHA-256 (and, when recorded, a SHA-512 sibling that is not anchored), a timestamp, and metadata.
 - five `.ots` files (`a.ots`, `alice.ots`, `b.ots`, `btc.ots`, `finney.ots`) — standard
   [OpenTimestamps](https://opentimestamps.org/) proofs, one per calendar.
 

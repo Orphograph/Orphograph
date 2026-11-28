@@ -145,7 +145,8 @@ ever been found. Best known academic attacks require roughly
 2^126 operations. If SHA-256 is ever broken, the impact would be
 a once-in-a-generation cryptographic event affecting essentially
 the entire internet. Orphograph receipts can include an optional
-SHA-512 sibling hash that would still verify in that scenario.
+SHA-512 sibling hash, but it is stored as supplied and is not anchored,
+so it would not rescue a receipt in that scenario.
 
 The entire Bitcoin network agrees to a coordinated rollback. The
 closest historical precedent is the March 2013 rollback, caused

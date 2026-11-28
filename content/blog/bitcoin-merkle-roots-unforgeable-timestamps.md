@@ -269,10 +269,9 @@ no public SHA-256 collision has ever been found, despite ~$100M+
 in academic and adversarial research. Best known attacks require
 roughly 2^126 operations, which exceeds the lifetime computational
 budget of the entire planet. **Note:** if SHA-256 is ever broken,
-your Orphograph receipts can also include an optional SHA-512
-sibling witness —
-the file would need to produce a collision in BOTH hashes
-simultaneously, which is structurally harder.
+an optional SHA-512 sibling in your Orphograph receipt would not
+save the proof. It is stored as supplied and is not anchored, so
+it is a cross-check, not a second timestamp.
 
 ### Attack 8: capture-time substitution
 

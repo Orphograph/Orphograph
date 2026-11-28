@@ -72,8 +72,8 @@ per Stripe's documented HMAC-SHA256 scheme. Implementation in
 ## Cryptographic dependencies
 
 - SHA-256 for the Bitcoin anchor (OTS protocol requirement).
-- SHA-512 sibling witness stored in every receipt (quantum hedge —
-  see "Quantum protection" section of the FAQ).
+- Optional SHA-512 sibling stored in the receipt when the client supplies
+  it (not anchored; a cross-check, not a second timestamp).
 - HMAC-SHA256 for Stripe webhook signatures.
 - `secrets.token_urlsafe(12)` for receipt IDs (96 bits, brute-force
   infeasible).

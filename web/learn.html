@@ -70,7 +70,7 @@
 <ol>
   <li>
     <strong>Your browser hashed the file.</strong> It produced a 64-character SHA-256
-    fingerprint (and a longer SHA-512 sibling). The file bytes <em>never left your machine.</em>
+    fingerprint (and, on this website, an optional longer SHA-512 digest that is recorded in the receipt but is not anchored). The file bytes <em>never left your machine.</em>
     Only the fingerprint did.
   </li>
   <li>
@@ -107,7 +107,7 @@
   <p>What the page shows you:</p>
 
   <ul>
-    <li>The SHA-256 (and SHA-512) hash that was anchored</li>
+    <li>The SHA-256 hash that was anchored (and, if one was recorded, the SHA-512 sibling, which is stored in the receipt but is not anchored)</li>
     <li>How many of the five calendars confirmed it (e.g. <strong>5/5 OK</strong>)</li>
     <li>The <strong>BTC pinned at</strong> field — when this office <em>observed</em> that your hash had been committed to a Bitcoin block, written by the polling worker at the moment it noticed (from about an hour to several days after anchoring). It is our observation time, not the block's own timestamp: two receipts anchored days apart can share a BTC-pinned time one second apart because the same polling pass upgraded both. The authoritative time is the Bitcoin block itself — read it with <code>ots verify</code></li>
     <li>A re-hash widget: drop the original file on the page, your browser re-computes the SHA-256, and the page reports ✓ match or ✗ mismatch</li>
@@ -261,7 +261,7 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
   <dd>A one-way function. Feed in any file, get out a 64-character fingerprint. Change one byte of the file and the fingerprint becomes unrecognizable. Two different files cannot, in practice, produce the same fingerprint.</dd>
 
   <dt>Hash</dt>
-  <dd>The fingerprint produced by SHA-256 (or SHA-512). The thing that gets timestamped — never the file itself.</dd>
+  <dd>The fingerprint produced by SHA-256. This is the thing that gets timestamped — never the file itself. A receipt may also record a SHA-512 fingerprint; that one is stored, not timestamped.</dd>
 
   <dt>OpenTimestamps (OTS)</dt>
   <dd>An open standard and reference client for timestamping any data by anchoring its hash into the Bitcoin blockchain. Created in 2016. Independent of Orphograph.</dd>
@@ -291,7 +291,7 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
 
 <p><strong>Is this the same as an NFT?</strong> No. An NFT records ownership of a token. Orphograph records the existence of a file's exact bytes at a point in time.</p>
 
-<p><strong>Will quantum computers break this proof?</strong> No, on current cryptographic understanding. Shor's algorithm attacks signatures, and an <code>.ots</code> proof is a chain of hash commitments with no signature in the proof path. Grover's algorithm still leaves SHA-256 at ~2<sup>128</sup> quantum operations to reverse — NIST treats SHA-2 as secure for hashing post-quantum. A quantum computer could disrupt Bitcoin's <em>future</em> operation; it cannot silently falsify <em>past</em> commitments — rewriting history means publicly out-working the accumulated chain. Receipts anchored through this website also carry a SHA-512 sibling fingerprint for extra cryptanalytic diversity. It is optional on the API, and it is recorded in the receipt rather than committed to Bitcoin &mdash; the anchored commitment is the SHA-256.</p>
+<p><strong>Will quantum computers break this proof?</strong> No, on current cryptographic understanding. Shor's algorithm attacks signatures, and an <code>.ots</code> proof is a chain of hash commitments with no signature in the proof path. Grover's algorithm still leaves SHA-256 at ~2<sup>128</sup> quantum operations to reverse — NIST treats SHA-2 as secure for hashing post-quantum. A quantum computer could disrupt Bitcoin's <em>future</em> operation; it cannot silently falsify <em>past</em> commitments — rewriting history means publicly out-working the accumulated chain. Receipts anchored through this website also carry a SHA-512 sibling fingerprint for extra cryptanalytic diversity. It is optional on the API, and it is recorded in the receipt rather than committed to Bitcoin &mdash; the anchored commitment is the SHA-256. This describes current cryptographic understanding, not a guarantee, and it covers only the hash-and-Bitcoin proof, not optional signatures or payment signatures.</p>
 
 <p><strong>What if a court asks?</strong> The OpenTimestamps protocol has been cited in academic and legal contexts since 2017. The Level 3 verification path produces an audit trail that any cryptography expert can independently confirm.</p>
 

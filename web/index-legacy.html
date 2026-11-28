@@ -248,7 +248,7 @@
       <li>Each calendar aggregates many hashes into a single Merkle root and writes it to a Bitcoin transaction (~hourly).</li>
       <li>You receive a receipt with the hash, timestamp, and five independently-verifiable OTS proofs.</li>
       <li>To prove existence later, anyone can re-hash the original file and check the receipt — no trust in us required.</li>
-      <li>We also embed an optional SHA-512 sibling witness in receipts as a quantum-era hedge.</li>
+      <li>A receipt may also record an optional SHA-512 sibling digest; it is stored, not anchored.</li>
     </ol>
   </details>
 </section>
@@ -455,11 +455,11 @@
       <a href="#" id="faq-badge-link">badge section above</a>.
     </p>
 
-    <h3>Is this quantum-safe?</h3>
+    <h3>Do quantum computers threaten this?</h3>
     <p>
-      The proof binding is hash-based, which resists quantum attacks far
-      better than signature schemes. We also embed an optional SHA-512 sibling witness
-      in receipts as an extra hedge.
+      The proof binding is hash-based, which is much less exposed to known quantum
+      attacks than signature schemes. That is current understanding, not a guarantee.
+      A receipt may also record an optional SHA-512 sibling digest; it is not anchored.
       Technical detail at <a href="/security">/security</a>.
     </p>
 

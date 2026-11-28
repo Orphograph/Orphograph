@@ -80,11 +80,11 @@ don't have to maintain themselves. Question: how much of the
 photographer market values that enough to pay? Real validation
 risk, openly disclosed.
 
-**Quantum hedge.** Receipts include both SHA-256 (the Bitcoin
-anchor) and SHA-512 (a sibling witness). If SHA-256 is ever
-broken, the SHA-512 still binds the file to the receipt. Public
-commitment to forward-compatibility in case crypto-agility is
-ever needed.
+**Optional SHA-512 sibling.** Only the SHA-256 is anchored to
+Bitcoin. A client may also supply a SHA-512 of the same file; the
+receipt stores it as supplied, and it is not anchored, so it is not
+a safeguard if SHA-256 were broken. Making a second digest part of
+the anchored bytes is a planned format change, not a shipped one.
 
 **The kill criteria are public.** The founder's audit document
 states explicitly: if month-3 MRR is below $50, this becomes a
