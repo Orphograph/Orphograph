@@ -3799,17 +3799,23 @@ class Handler(BaseHTTPRequestHandler):
                     accepted = x402_payload.get("accepted")
                     # Compare the contract fields before calling the
                     # facilitator; leave genuine signature verification to it.
-                    core = ("scheme", "network", "asset", "amount", "payTo")
+                    # Finding D3: `resource` is optional in a v2 payload and
+                    # only a route hint here (the facilitator gets ours), so
+                    # absent is fine and an equivalent URL (trailing slash,
+                    # host case, default port) matches; another host or path
+                    # is still refused. Addresses compare as the chain does.
                     if (_x402_version != 2 or x402_payload.get("x402Version") != 2
-                            or resource_url != expected_resource
-                            or (extra_url is not None and extra_url != expected_resource)
+                            or not x402.resource_url_matches(resource_url, expected_resource)
+                            or not x402.resource_url_matches(extra_url, expected_resource)
                             or not isinstance(accepted, dict)
                             or not isinstance(x402_payload.get("payload"), dict)
-                            or any(accepted.get(k) != x402_requirements[k] for k in core)):
+                            or not x402.accepted_matches(accepted, x402_requirements)):
                         _json_response(self, 400, {
                             "error": "x402 payment does not match the quoted paid-anchor resource"})
                         return
-                elif _anchor_resource_url(_PAID_ANCHOR_PATH) in (resource_url, extra_url):
+                elif any(hint is not None and x402.resource_url_matches(
+                        hint, _anchor_resource_url(_PAID_ANCHOR_PATH))
+                         for hint in (resource_url, extra_url)):
                     _json_response(self, 400, {
                         "error": "x402 payment is for the dedicated paid-anchor route"})
                     return

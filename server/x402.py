@@ -70,6 +70,7 @@ anything, so it needs no crypto dependency at all.
 from __future__ import annotations
 
 import base64
+import decimal
 import functools
 import hashlib
 import json
@@ -81,6 +82,7 @@ import sys
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -456,6 +458,90 @@ def build_payment_required_body(resource_url: str, *, error: str | None = None,
         "accepts": [build_payment_requirements(resource_url)],
         "extensions": bazaar_extension(resource_url),
     }
+
+
+# ── matching a payment to the quote (finding D3) ────────────────────────────
+#
+# x402 v2 PaymentPayload: `resource` is OPTIONAL and `accepted` is the
+# PaymentRequirements the buyer chose (specs/x402-specification-v2.md 5.2).
+# The candidate required a byte-identical resource.url echo, so a client that
+# omits the optional resource, or writes the same URL with a trailing slash,
+# an upper-case host or an explicit :443, was refused before verify(). The
+# facilitator payload never carried the buyer's resource anyway
+# (paid_anchor_facilitator_payload uses the seller's), so the echo is a
+# route hint: absent is fine, present must name THIS resource. A different
+# host or path is still refused.
+
+def _normalized_url(url: str) -> tuple | None:
+    try:
+        parts = urllib.parse.urlsplit(url.strip())
+        port = parts.port
+    except (ValueError, AttributeError):
+        return None
+    scheme = parts.scheme.lower()
+    host = (parts.hostname or "").lower().rstrip(".")
+    if scheme not in ("https", "http") or not host:
+        return None
+    if port in (None, 443 if scheme == "https" else 80):
+        port = None
+    return scheme, host, port, parts.path.rstrip("/") or "/"
+
+
+def resource_url_matches(candidate, expected: str) -> bool:
+    """True when an optional resource hint names `expected`: absent (None),
+    or the same scheme, host, port and path once normalized (case of scheme
+    and host, default port, trailing slash; query and fragment ignored). A
+    present non-string, unparsable, other-host or other-path value is False."""
+    if candidate is None:
+        return True
+    if not isinstance(candidate, str):
+        return False
+    a, b = _normalized_url(candidate), _normalized_url(expected)
+    return a is not None and a == b
+
+
+def _same_amount(a, b) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return False
+    try:
+        return decimal.Decimal(str(a)) == decimal.Decimal(str(b))
+    except (decimal.InvalidOperation, ValueError):
+        return False
+
+
+def accepted_matches(accepted, requirements: dict, bind_extra: tuple = ()) -> bool:
+    """The buyer's `accepted` names the quoted terms: same scheme and
+    network, the same amount (numerically: "10000" == 10000; "0.010" ==
+    "0.01"), and the same asset and payTo, compared case-insensitively for
+    EVM hex addresses (an EIP-55 checksum is case, not identity) and exactly
+    for everything else (XRPL classic addresses are case-sensitive base58).
+    Each `extra` key named in `bind_extra` (XRPL invoiceId, issuer) must be
+    echoed exactly. The facilitator still verifies the signature
+    against OUR requirements, never the buyer's copy."""
+    if not isinstance(accepted, dict):
+        return False
+    if accepted.get("scheme") != requirements.get("scheme"):
+        return False
+    if accepted.get("network") != requirements.get("network"):
+        return False
+    if not _same_amount(accepted.get("amount"), requirements.get("amount")):
+        return False
+    evm = str(requirements.get("network", "")).startswith("eip155:")
+    for k in ("asset", "payTo"):
+        got, want = accepted.get(k), requirements.get(k)
+        if not isinstance(got, str) or not isinstance(want, str):
+            return False
+        if evm or _HEX_ONLY.fullmatch(want):
+            if got.lower() != want.lower():
+                return False
+        elif got != want:
+            return False
+    got_extra = accepted.get("extra") if isinstance(accepted.get("extra"), dict) else {}
+    want_extra = requirements.get("extra") or {}
+    return all(got_extra.get(k) == want_extra.get(k) for k in bind_extra)
+
+
+_HEX_ONLY = re.compile(r"(?:0x)?[0-9a-fA-F]{40}")
 
 
 def paid_anchor_facilitator_payload(payment: dict, resource_url: str) -> dict:

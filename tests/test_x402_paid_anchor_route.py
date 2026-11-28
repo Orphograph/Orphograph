@@ -114,12 +114,12 @@ def test_paid_route_never_consumes_pack_and_rejects_other_auth(paid_server, tmp_
 
 def test_resource_and_terms_checked_before_settlement(paid_server, tmp_path):
     quote = _quote(paid_server)
-    for field in ("missing", "legacy", "external", "extra", "amount", "version",
+    # "missing" resource moved to tests/test_x402_resource_match.py (finding
+    # D3): `resource` is optional in an x402 v2 PaymentPayload.
+    for field in ("legacy", "external", "extra", "amount", "version",
                   "missing_payment", "null_payment"):
         payment = _paid_payload(quote)
-        if field == "missing":
-            del payment["resource"]
-        elif field == "missing_payment":
+        if field == "missing_payment":
             del payment["payload"]
         elif field == "null_payment":
             payment["payload"] = None
