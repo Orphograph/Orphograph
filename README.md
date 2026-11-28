@@ -1,5 +1,7 @@
 # orphograph
 
+[![Orphograph/Orphograph MCP server](https://glama.ai/mcp/servers/Orphograph/Orphograph/badges/score.svg)](https://glama.ai/mcp/servers/Orphograph/Orphograph)
+
 Bitcoin-anchored receipts that a relying party can verify **without the
 issuer**. Checking a file against its saved proof needs only the MIT verifier
 in this repository, with no account and no network call; confirming the
