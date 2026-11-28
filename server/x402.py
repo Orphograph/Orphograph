@@ -570,15 +570,98 @@ def is_settlement_pending(settle_response) -> bool:
             and settle_response.get("errorReason") == SETTLEMENT_PENDING)
 
 
+# ── EXTENSION-RESPONSES (finding D2) ───────────────────────────────────────
+#
+# x402 v2 spec section 7.2: a facilitator MAY report extension outcomes on
+# verify and settle responses in the `EXTENSION-RESPONSES` HTTP header,
+# base64 JSON keyed by extension name. It is a seller-side sidechannel and
+# is "not forwarded to buyers". CDP uses it for Bazaar discovery: the
+# `bazaar` key carries status success | processing | rejected, plus
+# rejectedReason (docs.cdp.coinbase.com/x402/seller/get-discovered, read
+# 2026-11-26). The candidate read only the JSON body, so whether the Bazaar
+# accepted Orphograph's metadata was invisible. It is now kept for the
+# seller: the last outcome per extension in memory (surfaced as a status on
+# /api/health) and one audit row per answer in x402_extension_responses.jsonl.
+# Only `status` and `rejectedReason` are kept, as short printable strings;
+# nothing from the header is ever sent to a buyer.
+EXTENSION_RESPONSES_HEADER = "EXTENSION-RESPONSES"
+_EXTENSION_FILE = "x402_extension_responses.jsonl"
+_EXTENSION_FIELDS = ("status", "rejectedReason")
+_EXTENSION_MAX_KEYS = 8
+_EXTENSION_MAX_LEN = 200
+_LAST_EXTENSION_RESPONSES: dict[str, dict] = {}
+
+
+def _clean_text(v) -> str | None:
+    if not isinstance(v, str):
+        return None
+    v = "".join(c for c in v if 0x20 <= ord(c) < 0x7F)
+    return v[:_EXTENSION_MAX_LEN]
+
+
+def decode_extension_responses(raw) -> dict:
+    """The EXTENSION-RESPONSES header value, reduced to
+    {extension: {"status": str, "rejectedReason": str}}. Malformed input
+    yields {}: a diagnostic sidechannel must never fail a payment."""
+    if not isinstance(raw, str) or not raw.strip():
+        return {}
+    raw = raw.strip()
+    try:
+        decoded = json.loads(base64.b64decode(raw + "=" * (-len(raw) % 4)))
+    except (ValueError, TypeError, json.JSONDecodeError):
+        return {}
+    if not isinstance(decoded, dict):
+        return {}
+    out: dict[str, dict] = {}
+    for name, outcome in list(decoded.items())[:_EXTENSION_MAX_KEYS]:
+        key = _clean_text(name)
+        if not key or not isinstance(outcome, dict):
+            continue
+        kept = {f: _clean_text(outcome.get(f)) for f in _EXTENSION_FIELDS}
+        kept = {f: v for f, v in kept.items() if v}
+        if kept:
+            out[key[:64]] = kept
+    return out
+
+
+def note_extension_responses(path: str, network_id: str, raw) -> dict:
+    """Keep a facilitator's EXTENSION-RESPONSES for the seller. Never raises."""
+    decoded = decode_extension_responses(raw)
+    if not decoded:
+        return decoded
+    now = int(time.time())
+    for name, outcome in decoded.items():
+        _LAST_EXTENSION_RESPONSES[name] = {**outcome, "path": path, "at": now}
+    try:
+        sys.stderr.write(f"[x402] {EXTENSION_RESPONSES_HEADER} on {path}: "
+                         f"{json.dumps(decoded, sort_keys=True)}\n")
+        target = _data_dir() / _EXTENSION_FILE
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with file_lock.locked(target, mode="a") as f:
+            f.write(json.dumps({"ts": now, "path": path, "network": _clean_text(network_id) or "",
+                                "extensions": decoded}, separators=(",", ":")) + "\n")
+    except OSError as e:
+        sys.stderr.write(f"[x402] extension responses not written: {e}\n")
+    return decoded
+
+
+def last_extension_responses() -> dict:
+    """{extension: {status, rejectedReason?, path, at}} seen by THIS process."""
+    return {k: dict(v) for k, v in _LAST_EXTENSION_RESPONSES.items()}
+
+
 def _facilitator_call(path: str, body: dict) -> dict:
     """The ONE function that talks to the facilitator. Tests stub the
     mock backend below rather than this function directly, so the real
     JSON-building and header-parsing code always runs end to end."""
+    network_id = str((body.get("paymentRequirements") or {}).get("network") or "")
     backend = os.environ.get("ORPHO_X402_BACKEND", "").strip().lower()
     if backend == "mock":
         if os.environ.get("ORPHO_X402_ALLOW_MOCK") != "1":
             raise FacilitatorError("mock backend not allowed")
-        return _mock_facilitator_call(path, body)
+        answer, ext_raw = _mock_facilitator_call(path, body), _mock_extension_header(path, body)
+        note_extension_responses(path, network_id, ext_raw)
+        return answer
     url = facilitator_url() + path
     headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
     import cdp_auth
@@ -593,8 +676,11 @@ def _facilitator_call(path: str, body: dict) -> dict:
         url, method="POST", data=json.dumps(body).encode(), headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SEC) as resp:
-            return json.loads(resp.read())
+            answer = json.loads(resp.read())
+            note_extension_responses(path, network_id, _header(resp, EXTENSION_RESPONSES_HEADER))
+            return answer
     except urllib.error.HTTPError as e:
+        note_extension_responses(path, network_id, _header(e, EXTENSION_RESPONSES_HEADER))
         try:
             detail = json.loads(e.read())
         except (ValueError, json.JSONDecodeError):
@@ -607,6 +693,21 @@ def _facilitator_call(path: str, body: dict) -> dict:
         raise FacilitatorError(f"facilitator {path} HTTP {e.code}: {detail}") from e
     except (urllib.error.URLError, socket.timeout, OSError, json.JSONDecodeError) as e:
         raise FacilitatorUnavailable(f"{type(e).__name__}: {e}") from e
+
+
+def _header(resp, name: str):
+    """A response header, case-insensitively, from a urllib response or
+    HTTPError (or a test double with a plain dict). None when absent."""
+    headers = getattr(resp, "headers", None)
+    if headers is None:
+        return None
+    try:
+        value = headers.get(name)
+        if value is None and isinstance(headers, dict):
+            value = next((v for k, v in headers.items() if k.lower() == name.lower()), None)
+        return value
+    except Exception:  # a diagnostic must never fail a payment
+        return None
 
 
 def verify(payment_payload: dict, payment_requirements: dict) -> dict:
@@ -726,6 +827,19 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
                 "network": net, "payer": payer, "errorReason": None}
 
     raise FacilitatorError(f"mock: unknown path {path}")
+
+
+def _mock_extension_header(path: str, body: dict) -> str | None:
+    """TESTS ONLY: what CDP sends in EXTENSION-RESPONSES. A settle whose
+    payload declares extensions.bazaar gets {"bazaar": {"status":
+    "processing"}}; mock_outcome "bazaar_rejected" gets a rejection."""
+    payment = body.get("paymentPayload") or {}
+    if path != "/settle" or not isinstance((payment.get("extensions") or {}).get("bazaar"), dict):
+        return None
+    inner = payment.get("payload") or {}
+    outcome = ({"status": "rejected", "rejectedReason": "mock: input does not match schema"}
+               if inner.get("mock_outcome") == "bazaar_rejected" else {"status": "processing"})
+    return base64.b64encode(json.dumps({"bazaar": outcome}).encode()).decode()
 
 
 def reset_mock_state() -> None:
