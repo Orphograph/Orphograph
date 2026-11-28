@@ -415,7 +415,9 @@ def bazaar_extension(resource_url: str) -> dict:
                     "body": {"type": "object", "required": ["hash_hex"], "properties": {
                         "hash_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$",
                                      "description": "SHA-256 of the content, computed by the client; the content is never sent"},
-                        "client_label": {"type": "string"}}},
+                        "client_label": {"type": "string"},
+                        "sha512_hex": {"type": "string", "pattern": "^[0-9a-f]{128}$"},
+                        "metadata": {"type": "object"}}},
                 }, "required": ["type", "method", "bodyType", "body"], "additionalProperties": False},
                 "output": {"type": "object", "properties": {
                     "type": {"type": "string"},
@@ -427,14 +429,49 @@ def bazaar_extension(resource_url: str) -> dict:
     }}
 
 
-def build_payment_required_body(resource_url: str, *, error: str | None = None) -> dict:
+def _anchor_resource_info(resource_url: str, *, paid_only: bool) -> dict:
+    resource = {"url": resource_url, "description": "Anchor a SHA-256 hash to Bitcoin",
+                "mimeType": "application/json"}
+    if paid_only:
+        # Optional x402-v2 service metadata is advertised on the dedicated
+        # discovery route only. No changes to facilitator payload handling.
+        resource.update({
+            "description": ("Timestamp a SHA-256 hash via OpenTimestamps. Receive a public "
+                            "receipt and .ots proofs. Proof of existence, not authorship; "
+                            "Bitcoin confirmation is not immediate."),
+            "serviceName": "Orphograph",
+            "tags": ["opentimestamps", "bitcoin", "timestamp", "proof-of-existence", "agent-receipts"],
+            "iconUrl": "https://orphograph.com/apple-touch-icon-180.png",
+        })
+    return resource
+
+
+def build_payment_required_body(resource_url: str, *, error: str | None = None,
+                                paid_only: bool = False) -> dict:
     """The 402 response body: PaymentRequired, V2 shape."""
     return {
         "x402Version": 2,
         "error": error,
-        "resource": {"url": resource_url, "description": "Anchor a SHA-256 hash to Bitcoin",
-                     "mimeType": "application/json"},
+        "resource": _anchor_resource_info(resource_url, paid_only=paid_only),
         "accepts": [build_payment_requirements(resource_url)],
+        "extensions": bazaar_extension(resource_url),
+    }
+
+
+def paid_anchor_facilitator_payload(payment: dict, resource_url: str) -> dict:
+    """Project a validated v2 paid-only anchor for facilitator transport.
+
+    Discovery metadata is seller-owned and isn't signed. Never use a caller's
+    catalog description, examples or schemas as our declaration. Preserve the
+    actual authorization and accepted terms for the facilitator to verify.
+    The caller keeps its original payload for identity, ledger and replay;
+    the legacy anchor path does not call this function.
+    """
+    return {
+        "x402Version": payment["x402Version"],
+        "accepted": payment["accepted"],
+        "payload": payment["payload"],
+        "resource": _anchor_resource_info(resource_url, paid_only=True),
         "extensions": bazaar_extension(resource_url),
     }
 

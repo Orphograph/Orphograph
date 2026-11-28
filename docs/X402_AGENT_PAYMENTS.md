@@ -15,6 +15,43 @@ verified, not settled and not charged, and the 410 body says so. Without an
 L402 credential the order is pack token → x402 — the first credential
 present wins, so a request is never charged twice.
 
+## Paid-only discovery route (local release candidate)
+
+The candidate adds `POST /api/anchor/paid` for a single SHA-256 digest
+and the same Orphograph receipt shape as `POST /api/anchor`. It does **not** replace
+the legacy path or alter its quota, credit, client compatibility, or
+challenge rules. A syntactically valid unpaid request receives an x402 v2
+`402` when the rail is armed, even when the caller still has free quota.
+The paid-only lane never spends a free allowance or Pack credit. It does
+not introduce paid folder or batch anchors. Its canonical production
+resource, once deployed, is `https://orphograph.com/api/anchor/paid`.
+
+This is the anonymous public-receipt lane. The request requires `hash_hex`
+and may include `sha512_hex`, `client_label`, and `metadata`. No file bytes,
+secrets or personal information belong in the body. The lane rejects other
+fields, private receipts, account or Pack credentials, and the legacy
+`X-PAYMENT` header rather than silently falling back. A paid retry uses the
+v2 `PAYMENT-SIGNATURE` header and identifies the exact paid resource; retry
+a held payment only with the original payload and body. An unarmed lane
+fails closed rather than creating a free receipt.
+
+| Step | Evidence |
+|---|---|
+| **Local check (no funds)** | Send a valid digest to the candidate route without a payment. Decode `PAYMENT-REQUIRED` and check v2, the exact paid resource, the accepted terms and the Bazaar request schema/example; legacy callers still follow the old path. A mock settlement is not live evidence. |
+| **Production validation (after approved deployment)** | Confirm that the public HTTPS endpoint responds to the valid unpaid challenge before running Coinbase's endpoint validation. An OpenAPI entry or a 402 alone does not establish indexing. |
+| **First live settlement (separate owner approval)** | Make one capped call with an approved payer through the CDP facilitator. The signed payment payload must include the exact resource object and `extensions.bazaar` from the challenge. Record HTTP result, receipt ID, payment amount/network, settlement transaction and facilitator Bazaar status, never a signing key or raw payment authorization. Check the settlement on Base. |
+| **Independent discovery and proof** | Search the Bazaar for the exact paid URL and separately check the receipt's OpenTimestamps proof against Bitcoin once attested. A pending receipt is not Bitcoin-chain evidence; a facilitator status of `processing` is not proof of listing. |
+
+Coinbase's [Get discovered (Bazaar)](https://docs.cdp.coinbase.com/x402/seller/get-discovered)
+guide describes the public 402 validation, metadata screening, and first
+settled call that makes a resource eligible for indexing. Settlement,
+indexing, ranking, and continued listing are not assured by these changes.
+
+The companion MCP client keeps legacy routing by default. When
+`ORPHO_X402_PAID_ONLY=1` is enabled, a configured payer with a daily cap
+is required for single-digest paid-only calls. Keep the payer key in a
+restricted local key file; never paste wallet or CDP keys into chat.
+
 ## Protocol
 
     POST /api/anchor (past free tier, x402 armed)

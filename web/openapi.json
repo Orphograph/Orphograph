@@ -47,6 +47,41 @@
         }
       }
     },
+    "/api/anchor/paid": {
+      "post": {
+        "operationId": "anchorFingerprintPaid",
+        "summary": "Anchor one SHA-256 fingerprint through x402 only.",
+        "description": "Paid-only discovery candidate; this contract does not establish production availability or catalog listing. When x402 is armed, a valid unpaid request receives 402 even with a fresh free quota. This lane does not use free quota, Pack credits, or a subscription as payment. The challenge describes this exact resource, https://orphograph.com/api/anchor/paid. This is an anonymous public-receipt lane; account and credit credentials, X-PAYMENT, and private or other unsupported fields are refused. The legacy /api/anchor route is unchanged. A settled payment and a pending Bitcoin proof are distinct outcomes.",
+        "parameters": [
+          {"name": "PAYMENT-SIGNATURE", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Base64 JSON x402 v2 PaymentPayload for the identical body and resource. The initial unpaid request omits it; a discovery-aware client includes the resource and Bazaar extension from the challenge in the paid retry."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/PaidAnchorRequest"},
+              "example": {"hash_hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "client_label": "agent-run-42"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Receipt for a settled payment. PAYMENT-RESPONSE carries the recorded settlement for a delivered receipt; a held payment must retry with the identical authorization and body. Bitcoin attestation is not implied.",
+            "headers": {"PAYMENT-RESPONSE": {"schema": {"type": "string"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaidAnchorResponse"}}}
+          },
+          "400": {"description": "Invalid body, unsupported credentials, or an invalid resource in the paid retry. When a payment is already held, the error carries recovery guidance.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "401": {"description": "An authorization or replay was refused.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "402": {
+            "description": "x402 payment required or declined. For a valid fresh unpaid call, PAYMENT-REQUIRED carries the v2 challenge as base64 JSON, including the exact resource URL and extensions.bazaar.",
+            "headers": {"PAYMENT-REQUIRED": {"schema": {"type": "string"}}},
+            "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/X402PaymentRequired"}, {"$ref": "#/components/schemas/Error"}]}}}
+          },
+          "415": {"description": "POST bodies must be sent as Content-Type: application/json.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "503": {"description": "The paid lane or a dependency is unavailable. If the body reports a settlement transaction, retain it and follow the recovery hint rather than signing a new authorization."}
+        }
+      }
+    },
     "/api/verify/{receipt_id}": {
       "get": {
         "operationId": "verifyReceipt",
@@ -193,6 +228,34 @@
           "x402_settled": {"type": "boolean", "description": "x402-paid anchors only: the payment settled before the anchor ran."},
           "x402_payment_held": {"type": "boolean", "description": "x402-paid anchors only: true when the anchor reached no calendar and the identical request may retry on the money already paid."},
           "x402_replay": {"type": "boolean", "description": "Present (true) only when this answer is an identical retry served the receipt its payment already bought."}
+        }
+      },
+      "PaidAnchorRequest": {
+        "type": "object",
+        "required": ["hash_hex"],
+        "additionalProperties": false,
+        "properties": {
+          "hash_hex": {"$ref": "#/components/schemas/AnchorRequest/properties/hash_hex"},
+          "sha512_hex": {"$ref": "#/components/schemas/AnchorRequest/properties/sha512_hex"},
+          "client_label": {"$ref": "#/components/schemas/AnchorRequest/properties/client_label"},
+          "metadata": {"$ref": "#/components/schemas/AnchorRequest/properties/metadata"}
+        }
+      },
+      "PaidAnchorResponse": {
+        "allOf": [
+          {"$ref": "#/components/schemas/AnchorResponse"},
+          {"type": "object", "required": ["x402_settled", "x402_payment_held"], "properties": {"x402_settled": {"const": true}, "x402_payment_held": {"type": "boolean"}}}
+        ]
+      },
+      "X402PaymentRequired": {
+        "type": "object",
+        "description": "v2 challenge carried in the PAYMENT-REQUIRED header on a valid fresh unpaid call.",
+        "required": ["x402Version", "resource", "accepts", "extensions"],
+        "properties": {
+          "x402Version": {"const": 2},
+          "resource": {"type": "object", "required": ["url"], "properties": {"url": {"const": "https://orphograph.com/api/anchor/paid"}}},
+          "accepts": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["scheme", "network", "asset", "amount", "payTo", "maxTimeoutSeconds"], "properties": {"scheme": {"const": "exact"}, "network": {"type": "string"}, "asset": {"type": "string"}, "amount": {"type": "string", "pattern": "^[0-9]+$"}, "payTo": {"type": "string"}, "maxTimeoutSeconds": {"type": "integer"}, "extra": {"type": "object"}}}},
+          "extensions": {"type": "object", "required": ["bazaar"], "properties": {"bazaar": {"type": "object", "required": ["info", "schema"], "properties": {"info": {"type": "object"}, "schema": {"type": "object"}}}}}
         }
       },
       "VerifyResponse": {

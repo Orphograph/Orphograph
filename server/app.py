@@ -783,6 +783,23 @@ _X402_FIRST_PARTY_UA = ("orphograph-usb/", "orphograph-watch-folder/", "orphogra
 
 
 X402_OPT_IN_HEADER = "X-Orpho-X402"
+_SINGLE_ANCHOR_PATH = "/api/anchor"
+_PAID_ANCHOR_PATH = "/api/anchor/paid"
+_PAID_ANCHOR_FIELDS = frozenset({"hash_hex", "sha512_hex", "client_label", "metadata"})
+
+
+def _anchor_resource_url(path: str) -> str:
+    return os.environ.get("SITE_URL", "https://orphograph.com").rstrip("/") + path
+
+
+def _x402_resource_urls(payment: dict) -> tuple[object, object]:
+    """The v2 resource echo and optional older requirements resource hint."""
+    resource = payment.get("resource")
+    accepted = payment.get("accepted")
+    extra = accepted.get("extra") if isinstance(accepted, dict) else None
+    return (resource.get("url") if isinstance(resource, dict) else None,
+            extra.get("resource") if isinstance(extra, dict) else None)
+
 
 
 def _x402_classic_caller(handler: BaseHTTPRequestHandler) -> bool:
@@ -3600,10 +3617,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/ln/quote":
             self._handle_ln_quote()
             return
-        if self.path != "/api/anchor":
+        if self.path not in (_SINGLE_ANCHOR_PATH, _PAID_ANCHOR_PATH):
             self.send_error(404, "not found")
             return
-        if self._refuse_retired_l402():
+        paid_only = self.path == _PAID_ANCHOR_PATH
+        if not paid_only and self._refuse_retired_l402():
             return
         # Admin toggle: disable anchoring if external services are down
         if ORPHO_DISABLE_ANCHORING:
@@ -3612,6 +3630,20 @@ class Handler(BaseHTTPRequestHandler):
                 "detail": "Calendar service unavailable. Anchoring is temporarily disabled.",
             })
             return
+        if paid_only:
+            if not x402.configured():
+                _json_response(self, 503, {"error": "x402 paid anchors are unavailable"})
+                return
+            # This route is deliberately anonymous and public-only. Reject
+            # even invalid alternate credentials before any credit, session,
+            # subscription or free-tier bookkeeping can happen.
+            if (any(self.headers.get(name) is not None for name in (
+                    "X-Pack-Token", "X-Orpho-Api-Key", "Authorization", x402.X_PAYMENT_HEADER))
+                    or re.search(r"(?:^|;)\s*(?:__Host-)?orpho_sid\s*=",
+                                 self.headers.get("Cookie", ""))):
+                _json_response(self, 400, {
+                    "error": "paid anchor accepts only anonymous x402 v2 requests"})
+                return
         payload = self._anchor_payload(MAX_BODY_BYTES)
         if payload is None:
             return
@@ -3619,6 +3651,20 @@ class Handler(BaseHTTPRequestHandler):
         if error:
             _json_response(self, 400, {"error": error})
             return
+        if paid_only:
+            if payload.keys() - _PAID_ANCHOR_FIELDS:
+                _json_response(self, 400, {
+                    "error": "paid anchor requires a public single digest",
+                    "accepted_fields": sorted(_PAID_ANCHOR_FIELDS)})
+                return
+            if x402.PAYMENT_SIGNATURE_HEADER not in self.headers:
+                required = x402.build_payment_required_body(
+                    _anchor_resource_url(_PAID_ANCHOR_PATH),
+                    error="one public anchor requires x402 payment", paid_only=True)
+                _json_response(self, 402, required, headers=((
+                    x402.PAYMENT_REQUIRED_HEADER,
+                    x402.encode_payment_required_header(required)),))
+                return
         pack_token = self.headers.get("X-Pack-Token", "").strip()
         pack_consumed = False
         pack_remaining = 0
@@ -3669,8 +3715,10 @@ class Handler(BaseHTTPRequestHandler):
         api_key_email = api_keys.email_for_key(api_key) if api_key else None
         api_key_active = bool(api_key_email and _subscription_active_for(api_key_email))
         # Authenticated subscribers bypass the free-tier rate limit.
-        subscriber_email = api_key_email or (self._session_email() if not pack_consumed else None)
-        subscription_active = api_key_active or _subscription_active_for(subscriber_email)
+        subscriber_email = None if paid_only else (
+            api_key_email or (self._session_email() if not pack_consumed else None))
+        subscription_active = False if paid_only else (
+            api_key_active or _subscription_active_for(subscriber_email))
         # Private receipts: subscriber-only feature. Anonymous and pack-only
         # anchors cannot be marked private (no owner_id to gate by).
         #
@@ -3738,8 +3786,27 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if x402_header is not None:
                 _x402_version, x402_payload = x402_header
-                x402_requirements = x402.build_payment_requirements(
-                    f"{os.environ.get('SITE_URL', 'https://orphograph.com').rstrip('/')}/api/anchor")
+                expected_resource = _anchor_resource_url(self.path)
+                x402_requirements = x402.build_payment_requirements(expected_resource)
+                resource_url, extra_url = _x402_resource_urls(x402_payload)
+                if paid_only:
+                    accepted = x402_payload.get("accepted")
+                    # Compare the contract fields before calling the
+                    # facilitator; leave genuine signature verification to it.
+                    core = ("scheme", "network", "asset", "amount", "payTo")
+                    if (_x402_version != 2 or x402_payload.get("x402Version") != 2
+                            or resource_url != expected_resource
+                            or (extra_url is not None and extra_url != expected_resource)
+                            or not isinstance(accepted, dict)
+                            or not isinstance(x402_payload.get("payload"), dict)
+                            or any(accepted.get(k) != x402_requirements[k] for k in core)):
+                        _json_response(self, 400, {
+                            "error": "x402 payment does not match the quoted paid-anchor resource"})
+                        return
+                elif _anchor_resource_url(_PAID_ANCHOR_PATH) in (resource_url, extra_url):
+                    _json_response(self, 400, {
+                        "error": "x402 payment is for the dedicated paid-anchor route"})
+                    return
                 x402_ident = x402.payment_identifier(x402_payload)
                 # Two digests on every charge row. The signed payload's is
                 # public on-chain once settled (EIP-3009 calldata), so it
@@ -3751,7 +3818,11 @@ class Handler(BaseHTTPRequestHandler):
                 # redemption can only make the exact anchor the payer asked
                 # for, filed under whoever it was charged for.
                 x402_digest = x402.payment_digest(x402_payload)
-                x402_request_digest = x402.request_digest(payload)
+                # The authorization nonce remains global across both routes.
+                # Domain-separate new paid requests without invalidating any
+                # legacy held charges or previously issued legacy receipts.
+                x402_request_digest = x402.request_digest(
+                    {"route": _PAID_ANCHOR_PATH, "body": payload} if paid_only else payload)
                 try:
                     x402_state, x402_paid = x402.settlement_state(
                         x402_ident, x402_digest, x402_request_digest)
@@ -3799,8 +3870,14 @@ class Handler(BaseHTTPRequestHandler):
                         **({"receipt_id": bought} if bought else {})})
                     return
                 if x402_state == "unpaid":
+                    # Use the trusted route and our own declaration only at
+                    # the facilitator boundary, after contract and replay
+                    # checks over the original payment and request.
+                    facilitator_payload = (
+                        x402.paid_anchor_facilitator_payload(x402_payload, expected_resource)
+                        if paid_only else x402_payload)
                     try:
-                        verify_result = x402.verify(x402_payload, x402_requirements)
+                        verify_result = x402.verify(facilitator_payload, x402_requirements)
                     except x402.FacilitatorUnavailable as e:
                         if _x402_had_earlier_attempt(x402_ident):
                             _json_response(self, 503, {
@@ -3854,7 +3931,7 @@ class Handler(BaseHTTPRequestHandler):
                     # reason); it counts for nothing and the same payload
                     # may try again.
                     try:
-                        x402_paid = x402.settle(x402_payload, x402_requirements)
+                        x402_paid = x402.settle(facilitator_payload, x402_requirements)
                     except x402.FacilitatorUnavailable as e:
                         # The transfer may or may not have landed. The
                         # attempt is recorded (it counts for nothing as
@@ -3984,6 +4061,11 @@ class Handler(BaseHTTPRequestHandler):
                             "hint": "office-side fault; no anchor was made. The "
                                     "payment is held — resubmit the identical request."})
                         return
+        if paid_only and x402_payload is None:
+            # An empty header is not an unpaid probe; configuration also may
+            # have changed while handling this request. Never fall back.
+            _json_response(self, 400, {"error": "missing x402 v2 payment payload"})
+            return
         # A held redemption is filed under whoever the charge was made for,
         # and its receipt email and webhook go only to that identity when it
         # presents the request itself (or to a notify_email in the paid body)

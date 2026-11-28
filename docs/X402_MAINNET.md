@@ -4,8 +4,11 @@ Status (2026-11-05): **switched.** Production runs x402 on Base mainnet
 (`eip155:8453`) through the CDP facilitator at 1 cent per anchor; `/api/health`
 read back `armed: true, network: eip155:8453, price_atomic: "10000",
 config_problems: 0`, and a test transfer reached the payTo address on Base.
-Coinbase's discovery listing ("Bazaar") still waits for the first settled
-agent payment.
+The test transfer demonstrated the receiving address, not a settled x402
+agent call or Coinbase Bazaar listing. This is a historical configuration
+record, not a current production or listing check. See the
+[paid-only discovery release candidate](X402_AGENT_PAYMENTS.md#paid-only-discovery-route-local-release-candidate)
+for the separate endpoint and its live acceptance gates.
 
 > Superseded 2026-11-05 (kept visible): "Status (2026-11-04): **not switched.**
 > Production runs x402 on Base Sepolia, the test network."
@@ -20,8 +23,9 @@ The public `x402.org` facilitator is testnet-only. The Coinbase Developer Platfo
   risk signals, at verify and again at settle, and declines flagged payments
   (CDP x402 FAQ, read 2026-11-04);
 - indexes the endpoint in its public discovery catalog (the "Bazaar") after a
-  real payment goes through it. The 402 challenge already carries the discovery
-  metadata (`extensions.bazaar`) that the catalog reads.
+  qualifying settled call and metadata screening. A 402 challenge
+  advertises discovery metadata (`extensions.bazaar`), but does not establish
+  that a particular resource is listed.
 
 It authenticates each call with a 120-second JWT signed by an Ed25519 CDP API
 key. `server/cdp_auth.py` produces that JWT with the standard library only.
@@ -60,10 +64,12 @@ from `server/`.
 4. **Check it armed:** `curl -s https://orphograph.com/api/health` shows
    `"x402": {"armed": true, "network": "eip155:8453", "price_atomic": "10000", "asset": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "config_problems": 0}`.
    If it shows `armed: false`, read the reasons on the machine (above).
-5. **Canary payment.** From a separate wallet holding a little USDC on Base,
-   exhaust the free tier and pay one anchor with an x402 client. Expect a 200
-   with `x402_settled: true`; see the transfer on BaseScan. This is also the call
-   that gets the endpoint indexed.
+5. **Canary payment.** Only with separate approval for a live transaction,
+   use a capped payer and an x402 client. The legacy route challenges only
+   after the free tier; the paid-only discovery candidate is tested
+   separately after approved deployment. A paid receipt and the on-chain
+   transfer are settlement evidence, not listing evidence. Confirm any
+   listing for the exact resource URL separately.
 6. **Docs, same day:** change `web/llms.txt`, `web/openapi.json` and
    `docs/X402_AGENT_PAYMENTS.md` from "Base Sepolia, the test network" to Base
    mainnet in one PR. `tests/test_openapi_contract.py` pins this wording.
