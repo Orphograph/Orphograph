@@ -2245,6 +2245,27 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         path = self.path.split("?", 1)[0]
+        if path == "/api/anchor/paid":
+            # Quote only, even if a probe supplied a payment signature.
+            self._paid_anchor_quote()
+            return
+        if path == "/.well-known/x402":
+            _json_response(self, 200, x402.build_paid_anchor_discovery(
+                _anchor_resource_url(_PAID_ANCHOR_PATH), available=self._paid_anchor_available()))
+            return
+        if path == "/.well-known/trustline-merchant.txt":
+            if not self._paid_anchor_available() or not x402_xrpl.discovery_armed():
+                self.send_error(404, "Not found")
+                return
+            body = ("xrpl:" + x402_xrpl.pay_to() + "\n").encode("ascii")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            _security_headers(self)
+            self.end_headers()
+            self.wfile.write(body)
+            return
         # Withdrawn pages. Each was public somewhere (a sitemap entry, the
         # homepage footer, a direct URL), so say Gone rather than Not Found:
         # crawlers drop a 410 and its cached snippet far sooner than a 404.
@@ -3494,6 +3515,58 @@ class Handler(BaseHTTPRequestHandler):
         })
         return None, True
 
+    @staticmethod
+    def _paid_anchor_available() -> bool:
+        return not (ORPHO_DISABLE_ANCHORING or ORPHO_MAINTENANCE_MODE) and x402.configured()
+
+    def _paid_anchor_quote(self) -> None:
+        # Do not interpret these bytes, but drain a small well-framed body to
+        # avoid losing the quote to a TCP reset. A delayed/incomplete,
+        # ambiguous or oversized body is never read indefinitely or handled
+        # as a second request on this connection.
+        self.close_connection = True
+        lengths = self.headers.get_all("Content-Length") or []
+        if (len(lengths) == 1 and re.fullmatch(r"[0-9]{1,10}", lengths[0])
+                and 0 < int(lengths[0]) <= MAX_BODY_BYTES
+                and "Transfer-Encoding" not in self.headers and not self.headers.get("Expect")):
+            old_timeout = self.connection.gettimeout()
+            try:
+                deadline = time.monotonic() + 0.75
+                remaining = int(lengths[0])
+                while remaining:
+                    budget = deadline - time.monotonic()
+                    if budget <= 0:
+                        break
+                    self.connection.settimeout(budget)
+                    try:
+                        part = self.rfile.read1(remaining)
+                    except OSError:
+                        break
+                    if not part:
+                        break
+                    remaining -= len(part)
+            finally:
+                self.connection.settimeout(old_timeout)
+        headers = (("Connection", "close"),)
+        if not self._paid_anchor_available():
+            _json_response(self, 503, {"error": "x402 paid anchors are unavailable"}, headers=headers)
+            return
+        if self.command == "POST" and self._paid_anchor_has_alternate_auth():
+            _json_response(self, 400, {"error": "paid anchor accepts only anonymous x402 v2 requests"},
+                           headers=headers)
+            return
+        required = x402.build_payment_required_body(
+            _anchor_resource_url(_PAID_ANCHOR_PATH), error="one public anchor requires x402 payment",
+            paid_only=True)
+        _json_response(self, 402, required, headers=headers + ((
+            x402.PAYMENT_REQUIRED_HEADER, x402.encode_payment_required_header(required)),))
+
+    def _paid_anchor_has_alternate_auth(self) -> bool:
+        return (any(name in self.headers for name in (
+                "X-Pack-Token", "X-Orpho-Api-Key", "Authorization", x402.X_PAYMENT_HEADER))
+                or any(re.search(r"(?:^|;)\s*(?:__Host-)?orpho_sid\s*=", value)
+                       for value in self.headers.get_all("Cookie", [])))
+
     def do_POST(self):  # noqa: N802
         # BEFORE the content-type gate, deliberately. A retired endpoint that
         # answered 415 to a CORS-simple POST would be saying "wrong type" —
@@ -3516,6 +3589,12 @@ class Handler(BaseHTTPRequestHandler):
         if lightning.LIGHTNING_RETIRED and self.path.split("?", 1)[0] == "/api/ln/quote":
             self._drain_request_body()
             _json_response(self, 410, _LIGHTNING_RETIRED)
+            return
+        # Public anonymous discovery is body-independent. Anything carrying
+        # a v2 payment header takes the original JSON and paid-input gates.
+        if (self.path == "/api/anchor/paid"
+                and x402.PAYMENT_SIGNATURE_HEADER not in self.headers):
+            self._paid_anchor_quote()
             return
         if self._reject_non_json_post():
             return
@@ -3652,10 +3731,7 @@ class Handler(BaseHTTPRequestHandler):
             # This route is deliberately anonymous and public-only. Reject
             # even invalid alternate credentials before any credit, session,
             # subscription or free-tier bookkeeping can happen.
-            if (any(self.headers.get(name) is not None for name in (
-                    "X-Pack-Token", "X-Orpho-Api-Key", "Authorization", x402.X_PAYMENT_HEADER))
-                    or re.search(r"(?:^|;)\s*(?:__Host-)?orpho_sid\s*=",
-                                 self.headers.get("Cookie", ""))):
+            if self._paid_anchor_has_alternate_auth():
                 _json_response(self, 400, {
                     "error": "paid anchor accepts only anonymous x402 v2 requests"})
                 return
@@ -3671,14 +3747,6 @@ class Handler(BaseHTTPRequestHandler):
                 _json_response(self, 400, {
                     "error": "paid anchor requires a public single digest",
                     "accepted_fields": sorted(_PAID_ANCHOR_FIELDS)})
-                return
-            if x402.PAYMENT_SIGNATURE_HEADER not in self.headers:
-                required = x402.build_payment_required_body(
-                    _anchor_resource_url(_PAID_ANCHOR_PATH),
-                    error="one public anchor requires x402 payment", paid_only=True)
-                _json_response(self, 402, required, headers=((
-                    x402.PAYMENT_REQUIRED_HEADER,
-                    x402.encode_payment_required_header(required)),))
                 return
         pack_token = self.headers.get("X-Pack-Token", "").strip()
         pack_consumed = False

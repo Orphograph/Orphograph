@@ -200,5 +200,6 @@ def test_control_same_server_with_good_pay_to_offers_402(tmp_path):
         health, status, headers = _health_and_second_anchor(base)
         assert health == {"armed": True, "network": x402.NETWORK_BASE_SEPOLIA, "config_problems": 0,
                           "price_atomic": "10000", "asset": x402.USDC_BASE_SEPOLIA,
-                          "stripe_record": False, "stripe_pending": 0}, health
+                          "stripe_record": False, "stripe_pending": 0,
+                          "facilitator_host": "127.0.0.1", "cdp_bazaar_facilitator": False}, health
         assert status == 402 and headers.get(x402.PAYMENT_REQUIRED_HEADER), status

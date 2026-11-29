@@ -48,10 +48,23 @@
       }
     },
     "/api/anchor/paid": {
+      "get": {
+        "operationId": "discoverPaidAnchor",
+        "summary": "Get a quote for the paid POST operation without paying.",
+        "description": "Discovery only. A PAYMENT-SIGNATURE header on GET is never processed. The resource remains this URL and the Bazaar operation remains POST.",
+        "responses": {
+          "402": {
+            "description": "The x402 v2 quote. Obtain a fresh quote to receive a current XRPL invoice.",
+            "headers": {"PAYMENT-REQUIRED": {"schema": {"type": "string"}}},
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/X402PaymentRequired"}}}
+          },
+          "503": {"description": "Paid anchoring is not armed or is temporarily unavailable."}
+        }
+      },
       "post": {
         "operationId": "anchorFingerprintPaid",
         "summary": "Anchor one SHA-256 fingerprint through x402 only.",
-        "description": "Paid-only discovery candidate; this contract does not establish production availability or catalog listing. When x402 is armed, a valid unpaid request receives 402 even with a fresh free quota. This lane does not use free quota, Pack credits, or a subscription as payment. The challenge describes this exact resource, https://orphograph.com/api/anchor/paid. This is an anonymous public-receipt lane; account and credit credentials, X-PAYMENT, and private or other unsupported fields are refused. The legacy /api/anchor route is unchanged. A settled payment and a pending Bitcoin proof are distinct outcomes.",
+        "description": "When x402 is armed, an anonymous unsigned request receives 402 before the body is validated, even with a fresh free quota. Before any signed payment is processed, the request must contain a valid JSON body. Publishing this contract does not establish a catalog listing or settlement. This lane does not use free quota, Pack credits, or a subscription as payment. The challenge describes this exact resource, https://orphograph.com/api/anchor/paid. This is an anonymous public-receipt lane; account and credit credentials, X-PAYMENT, and private or other unsupported fields are refused. The legacy /api/anchor route is unchanged. A settled payment and a pending Bitcoin proof are distinct outcomes.",
         "parameters": [
           {"name": "PAYMENT-SIGNATURE", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Base64 JSON x402 v2 PaymentPayload for the identical body and resource. The initial unpaid request omits it; a discovery-aware client includes the resource and Bazaar extension from the challenge in the paid retry."}
         ],
@@ -73,7 +86,7 @@
           "400": {"description": "Invalid body, unsupported credentials, or an invalid resource in the paid retry. When a payment is already held, the error carries recovery guidance.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "401": {"description": "An authorization or replay was refused.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
           "402": {
-            "description": "x402 payment required or declined. For a valid fresh unpaid call, PAYMENT-REQUIRED carries the v2 challenge as base64 JSON, including the exact resource URL and extensions.bazaar.",
+            "description": "x402 payment required or declined. For a fresh anonymous unsigned call, PAYMENT-REQUIRED carries the v2 challenge as base64 JSON, including the exact resource URL and extensions.bazaar.",
             "headers": {"PAYMENT-REQUIRED": {"schema": {"type": "string"}}},
             "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/X402PaymentRequired"}, {"$ref": "#/components/schemas/Error"}]}}}
           },
