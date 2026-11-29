@@ -452,14 +452,20 @@ def _anchor_resource_info(resource_url: str, *, paid_only: bool) -> dict:
     resource = {"url": resource_url, "description": "Anchor a SHA-256 hash to Bitcoin",
                 "mimeType": "application/json"}
     if paid_only:
-        # Optional x402-v2 service metadata is advertised on the dedicated
-        # discovery route only. No changes to facilitator payload handling.
+        # Bazaar indexes ResourceInfo.description and ResourceInfo.tags.
+        # Data/verification are discovery tags, not a marketplace category
+        # override. Keep the standard ResourceInfo shape.
         resource.update({
-            "description": ("Timestamp a SHA-256 hash via OpenTimestamps. Receive a public "
-                            "receipt and .ots proofs. Proof of existence, not authorship; "
-                            "Bitcoin confirmation is not immediate."),
+            "description": (
+                "Verification data for files, datasets, and AI agent outputs. Orphograph "
+                "takes a client-computed SHA-256 hash without a file upload and returns a "
+                "public timestamp receipt and verification URL. OpenTimestamps (.ots) proofs "
+                "are available when a calendar accepts the commitment. Bitcoin confirmation "
+                "is asynchronous. A confirmed proof can establish that matching bytes existed "
+                "by the attested time, not authorship, ownership, or content accuracy."
+            ),
             "serviceName": "Orphograph",
-            "tags": ["opentimestamps", "bitcoin", "timestamp", "proof-of-existence", "agent-receipts"],
+            "tags": ["data", "verification", "opentimestamps", "bitcoin", "proof-of-existence"],
             "iconUrl": "https://orphograph.com/seal-display.png",
         })
     return resource
@@ -505,7 +511,7 @@ def build_paid_anchor_discovery(resource_url: str, *, available: bool) -> dict:
         "url": resource_url, "resource": resource_url, "method": "POST",
         "name": "Public Bitcoin Timestamp Receipt",
         "description": resource["description"], "mimeType": resource["mimeType"],
-        "iconUrl": resource["iconUrl"],
+        "iconUrl": resource["iconUrl"], "tags": resource["tags"],
         "inputSchema": input_schema,
         "outputSchema": {
             "type": "object",

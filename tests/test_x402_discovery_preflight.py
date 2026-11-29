@@ -81,7 +81,16 @@ def test_actual_discovery_endpoints_publish_configured_rails_and_original_png(se
     listing, = catalog["resources"]
     assert listing["url"] == listing["resource"] == required["resource"]["url"]
     assert listing["method"] == "POST" and listing["name"]
-    assert 0 < len(listing["description"]) <= 500
+    resource = required["resource"]
+    description = resource["description"]
+    assert listing["description"] == description
+    assert 0 < len(description) <= 500
+    for term in ("Verification data", "client-computed SHA-256", "public timestamp receipt",
+                 "verification URL", "OpenTimestamps", "Bitcoin confirmation", "not authorship"):
+        assert term in description
+    assert listing["tags"] == resource["tags"] == [
+        "data", "verification", "opentimestamps", "bitcoin", "proof-of-existence"]
+    assert "category" not in resource and "category" not in required["extensions"]["bazaar"]["info"]
     assert listing["accepts"] == normalize(required)["accepts"]
     assert listing["extensions"] == required["extensions"]
     assert "hash_hex" in listing["inputSchema"]["required"]
