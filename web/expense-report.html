@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent expense reports — Orphograph</title>
+<meta name="description" content="Reconcile agent charges with received outputs locally. Seal a batch and share a proof for one call.">
+<link rel="canonical" href="https://orphograph.com/expense-report">
+<link rel="icon" href="/favicon.png?v=8">
+<link rel="stylesheet" href="/css/orpho-tokens.css?v=2"><link rel="stylesheet" href="/css/orpho-primitives.css?v=3">
+<link rel="stylesheet" href="/index.css?v=22"><link rel="stylesheet" href="/expense-report.css?v=1">
+</head><body class="orpho"><header class="orpho-header nav">
+  <a href="/" class="orpho-brand brand">
+    <img class="orpho-brand__mark" src="/seal-display.png?v=8" alt="" width="62" height="62">
+    <span class="orpho-brand__text">
+      <span class="orpho-brand__name">Orphograph</span>
+      <span class="orpho-brand__sub">Empirical Notary</span>
+    </span>
+  </a>
+  <nav class="orpho-nav">
+    <a href="/learn">Method</a>
+      <a href="/writers">Writers</a>
+      <a href="/pricing">Pricing</a>
+      <a href="/about">Office</a>
+      <a href="/signin">Vault</a>
+  </nav>
+</header>
+<main class="expense">
+<h1>Agent expense reports</h1>
+<p>Match billed calls to the responses your gateway received. Seal one batch and share a proof for a single call. The ledger records and response fingerprints stay on your device.</p>
+<section><h2>Reconcile a batch</h2>
+<label for="load">Import gateway JSON</label><input id="load" type="file" accept=".json,application/json">
+<label for="source">Charges and outputs</label><textarea id="source" rows="8" spellcheck="false" placeholder='{"charges":[],"outputs":[]}'></textarea>
+<div class="actions"><button type="button" id="build" class="cta">Reconcile locally</button><button type="button" id="demo">Load sample with a missing response</button></div>
+<p id="status" role="status"></p></section>
+<section id="results" hidden><h2>Reconciliation</h2><p>Billed total · <strong id="totals"></strong></p>
+<div class="scroll"><table><thead><tr><th>Call</th><th>Delivery</th><th>Settlement evidence</th><th>Disclosure</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p>Batch root <code id="root"></code></p><p>Save the report to retain its private salts and proofs. Rebuilding creates a fresh commitment.</p>
+<div class="actions"><button type="button" id="save">Save private report</button><button type="button" id="seal">Anchor batch root</button><a id="receipt" hidden>Open receipt</a></div></section>
+<section><h2>Verify one call</h2><p>Use the root from an independently obtained receipt. The receipt’s Bitcoin attestation can be checked separately with <a href="/verify/">the verifier</a>.</p>
+<label for="proof">Single-call proof</label><input id="proof" type="file" accept=".json,application/json">
+<label for="trusted">Root from receipt</label><input id="trusted" maxlength="64" spellcheck="false" autocomplete="off">
+<button type="button" id="verify">Verify inclusion</button><p id="verdict" role="status"></p></section>
+<section><h2>Integrate a gateway</h2><p>Use Node 22+ and the same <a href="/expense-report.js?v=1" download>expense-report.js</a> module used on this page. From a repository checkout:</p>
+<pre>node tools/expense-report.cjs build input.json &gt; report.json
+node tools/expense-report.cjs verify call-proof.json RECEIPT_ROOT</pre>
+<p>Record each charge with a unique call <code>id</code>, <code>network</code>, <code>asset</code>, decimal-string <code>amount</code> and <code>payTo</code>. Use the units of the asset and keep its issuer when applicable. In a separate <code>outputs</code> list, record each received call ID and <code>sha256</code> of the original response bytes. A downstream report’s digest can be supplied as <code>reportHash</code>. Call <code>await hash(responseBytes)</code> using the module before decoding or rewriting the response.</p>
+<p>Attach optional SHA-256 fingerprints in <code>mandateHash</code>, <code>offerHash</code>, <code>receiptHash</code> and <code>expectedOutput</code>. Keep the original signed AP2 mandates, x402 offers and receipts, responses and verification keys privately. Verify their signatures with the issuing protocol. Matching fingerprints alone do not establish authority or authorship.</p>
+<p>For a direct XRPL mainnet RLUSD payment, supply the charge’s <code>issuer</code>, <code>transaction</code> and quoted <code>invoiceId</code>. Import the XRPL <code>tx</code> lookup result from your trusted ledger source as <code>ledger: [{id, result}]</code>. The comparison checks the supplied validation flag, result, invoice, transaction hash, destination, currency, issuer and delivered value. A shared transaction needs allocation review. Base and other networks can be recorded with externally verified evidence.</p>
+<p>If payment or delivery is uncertain, retain the evidence and reconcile before authorizing another charge. A missing response alone gives no authority to pay twice.</p>
+<p>To buy one anchor for the batch, send only <code>{"hash_hex":"&lt;root&gt;"}</code> to <code>POST /api/anchor/paid</code> with your x402 client. Inspect the live quote for Base USDC or XRPL RLUSD and apply your wallet’s spending policy. <a href="/docs/agents">Agent payment documentation</a>.</p></section>
+<section><h2>Long-term verification</h2><p>Version 1 uses SHA-256 and salted, path-bound Merkle leaves. Keep the original bytes, private report, payment evidence, receipt and timestamp proofs in independent storage. If a hash or signature scheme weakens, verify the old evidence while it is still trustworthy and timestamp a new commitment that includes the old proof. Preserve both versions. A new timestamp cannot establish an earlier date for evidence that was already compromised.</p><p>P versus NP remains open. Even a proof of P ≠ NP would leave the practical security of individual hashes and signatures to their own analysis.</p></section>
+</main><script src="/expense-report.js?v=1" defer></script><script src="/expense-desk.js?v=1" defer></script></body></html>
