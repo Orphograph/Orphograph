@@ -57,6 +57,18 @@
     <a href="/docs/api">API page</a>. This page is about which tool to reach for, when.</p>
   </div>
 
+  <section id="one-job-handoff">
+    <h2>One job, one verifiable handoff</h2>
+    <div class="arch-rule"></div>
+    <ol>
+      <li><strong>Build the evidence bundle locally.</strong> Include the final deliverable, a short run summary, and an expense ledger if the job incurred costs. Remove private data and credentials before sharing any file.</li>
+      <li><strong>Commit the bundle as one root.</strong> Build the folder's Merkle root locally. If the job calls for a timestamp, anchor that exact root and keep the receipt. The root-only path does not send the files or their names.</li>
+      <li><strong>Let the recipient verify one file.</strong> Hand over the file they need, its path within the bundle, and its inclusion proof. The recipient needs an expected root from a separately trusted release record or an independently verified receipt. They can check the one file without receiving the rest of the bundle.</li>
+    </ol>
+    <p><a href="/docs/agent-handoff-example.zip" download>Download the offline handoff example (ZIP)</a>. Unzip it, then follow the commands in <code>README.md</code> to build the sample root and verify one file with Python. All three files are synthetic. The demo costs nothing, uses no network or wallet, and its root is unanchored. A matching proof shows that the exact file bytes at that path are included under the expected root. It does not establish authorship, correctness, payment settlement, or a Bitcoin timestamp.</p>
+    <p><small>Download SHA-256: <code>1230bcd89f6b8141<wbr>476e7b3f2638fcf0<wbr>8a74e3317016a59a<wbr>4ce3a0a94473c248</code></small></p>
+  </section>
+
   <section>
     <h2>Agent expense reports</h2><p>When an agent signs off, the next shift can still check its work. Group 100 calls in a private expense report. At a quoted 0.01 USDC or RLUSD for its root, the office fee averages 0.0001 of that asset per call, before wallet or network fees. One receipt covers the batch. Keep the report to disclose individual calls. Read <code>agent_pricing</code> in <a href="/api/config">the public configuration</a> for the advertised rails and amounts.</p><p><a href="/expense-report">Reconcile a batch, seal its root and verify a single call</a>. Download the gateway module and keep source evidence locally. See the two x402 payment routes below for supported wallets and conditions.</p></section><section>
     <h2>MCP tools by workflow</h2>
