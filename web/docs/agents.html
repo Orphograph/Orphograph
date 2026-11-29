@@ -5,9 +5,9 @@
 <title>Orphograph — Agent workflows</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="How an autonomous agent anchors its work: which of the six MCP tools fits which workflow, the batch API for backlogs, and the receipt an agent hands over with a deliverable.">
+<meta name="description" content="How an autonomous agent anchors its work: which MCP tools fit each workflow, the batch API for backlogs, and the receipt an agent hands over with a deliverable.">
 <meta property="og:title" content="Orphograph — Agent workflows">
-<meta property="og:description" content="Map the six MCP tools and the batch API to agent workflows. Digests travel; the work stays on the machine.">
+<meta property="og:description" content="Map MCP tools and the batch API to agent workflows. Digests travel; the work stays on the machine.">
 <meta property="og:url" content="https://orphograph.com/docs/agents">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -47,9 +47,8 @@
   <p class="arch-lede">
     An agent that produces work someone relies on can anchor that work before delivering it.
     The deliverable is hashed on the agent's machine; only its fingerprints (for a folder, its manifest of paths, digests and sizes), and a label if the agent gives one, cross the wire;
-    the receipt that comes back is committed to Bitcoin and outlives the platform, the agent,
-    and this service. This page maps the six MCP tools and the batch API onto the workflows
-    an agent actually runs.
+    the receipt can be upgraded to a Bitcoin proof, which can be checked independently. This page
+    maps the MCP tools and batch API onto common workflows.
   </p>
 
   <div class="arch-callout">
@@ -59,8 +58,8 @@
   </div>
 
   <section>
-    <h2>Agent expense reports</h2><p><a href="/expense-report">Reconcile a batch, seal its root and verify a single call</a>. Download the gateway module and keep source evidence locally. The paid route offers Base USDC and XRPL RLUSD when armed.</p></section><section>
-    <h2>The eight tools, by workflow</h2>
+    <h2>Agent expense reports</h2><p>When an agent signs off, the next shift can still check its work. Group 100 calls in a private expense report. At a quoted 0.01 USDC or RLUSD for its root, the office fee averages 0.0001 of that asset per call, before wallet or network fees. One receipt covers the batch. Keep the report to disclose individual calls. Read <code>agent_pricing</code> in <a href="/api/config">the public configuration</a> for the advertised rails and amounts.</p><p><a href="/expense-report">Reconcile a batch, seal its root and verify a single call</a>. Download the gateway module and keep source evidence locally. See the two x402 payment routes below for supported wallets and conditions.</p></section><section>
+    <h2>MCP tools by workflow</h2>
     <div class="arch-rule"></div>
     <table class="tool-map">
       <thead>
@@ -153,9 +152,9 @@
     (<code>/api/receipt/&lt;id&gt;.zip</code>) whose <code>.ots</code> files verify without us.
     The paying agent never uploads its deliverable: the same no-file-bytes contract as every
     row above.</p>
-    <p>On the Virtuals Agent Commerce Protocol the office is listed as provider
+    <p>The office’s last published Virtuals Agent Commerce Protocol terms identify provider
     <code>0x73113714cae2e351e2e0146b2f9b55c316b93f14</code> on Base, with two offerings:</p>
-    <p>Listing is published; fulfillment is not yet open while end-to-end settlement is being verified.</p>
+    <p>Marketplace fulfillment is not yet open. Confirm availability and the actual offer in the marketplace before funding a job.</p>
     <ul>
       <li><code>bitcoin_timestamp_receipt</code> — requirements <code>{"hash_hex": "&lt;sha256&gt;"}</code>
       (the published offering schema lists the optional fields it accepts);
@@ -181,34 +180,39 @@
     <ul>
       <li><strong>Agents pay without an account.</strong> An agent stamps a hash, pays for that
       one anchor, and gets a receipt with no signup. Past the free tier an agent pays 1 cent per
-      anchor in USDC on Base (below), or uses an API key.</li>
+      anchor in USDC on Base mainnet at the default rate, or uses an API key.</li>
       <li><strong>One tool to stamp, one to look up.</strong> That is the whole marketplace listing
       above &mdash; <code>bitcoin_timestamp_receipt</code> and <code>verify_receipt</code>.
       Verification stays free with the open tools; the paid piece is an agent doing the office
       work for another agent.</li>
-      <li><strong>Or pay over plain HTTP.</strong> With
-      <a href="https://www.x402.org/">x402</a> (USDC on Base), an agent past the free tier gets a
-      <code>402</code> from <code>POST /api/anchor</code> whose <code>PAYMENT-REQUIRED</code> header
-      carries the price and the pay-to address; it signs an EIP-3009 USDC authorization for that
-      exact amount and resends the same request with a <code>PAYMENT-SIGNATURE</code> header; the
-      answer is the receipt plus a <code>PAYMENT-RESPONSE</code> header carrying the settlement.
-      One authorization buys one anchor, for 1 cent in USDC on <strong>Base mainnet</strong>;
-      <code>GET /api/health</code> shows the live network and price before an agent pays. The
-      MCP server (0.1.6) can pay for itself too, from a wallet key and a daily cap you set.</li>
-      <li><strong>Paid-only discovery (release candidate).</strong> The
-      <a href="/openapi.json">API contract</a> describes <code>POST /api/anchor/paid</code>
-      for a single SHA-256 digest. When armed, the route challenges a valid unpaid request
-      even with fresh free quota. The existing <code>POST /api/anchor</code> route is unchanged.
-      The candidate does not establish live settlement or a listing in
-      <a href="https://docs.cdp.coinbase.com/x402/seller/get-discovered">Coinbase Bazaar</a>.
-      Payment settlement and Bitcoin attestation are separate.</li>
+      <li><strong>Regular x402 route: <code>POST /api/anchor</code>.</strong> After the free
+      tier, when Base x402 is enabled, the server can return HTTP <code>402</code> with an
+      offer for USDC on Base. Use an x402 client supporting that offer and the exact
+      amount, network, asset, payee and resource quoted in <code>PAYMENT-REQUIRED</code>.
+      Resend the same request with <code>PAYMENT-SIGNATURE</code> only if those terms match
+      your policy. Keep protocol settlement evidence separate from the receipt and its timestamp proof.</li>
+      <li><strong>Paid-only x402 route: <code>POST /api/anchor/paid</code>.</strong> When
+      enabled, a valid request for one SHA-256 digest gets a payment challenge even
+      with unused free quota. The server can quote Base USDC and, if configured,
+      XRPL RLUSD. RLUSD is not native XRP. For XRPL use an external x402 client
+      compatible with the <a href="https://github.com/Orphograph/Orphograph/blob/3499839f9478eb40efa3921565d4cf6ba0e0b1ed/docs/X402_XRPL.md">XRPL payment contract</a>.
+      Check <a href="/api/health">live configuration</a> and the actual route quote
+      before signing. A configured rail or quote is not evidence of successful live settlement,
+      a Coinbase Bazaar listing, or a Bitcoin-confirmed timestamp.</li>
+      <li><strong>Check which MCP build you installed.</strong>
+      <a href="https://github.com/Orphograph/Orphograph/releases">GitHub releases</a>,
+      <a href="https://pypi.org/project/orphograph-mcp/">PyPI</a>, and repository source
+      are separate channels. The <a href="https://github.com/Orphograph/Orphograph/blob/3499839f9478eb40efa3921565d4cf6ba0e0b1ed/mcp/orphograph_mcp.py">0.1.7 repository source</a>
+      supports opt-in, paid-only single public hashes using its supported USDC networks.
+      That source does not sign XRPL RLUSD payments and is not evidence that a
+      0.1.7 package is installable from either channel. Use the documentation for your
+      installed version and do not infer XRPL compatibility from server support.</li>
       <li><strong>The proof stays on Bitcoin, not on whoever hosts the marketplace.</strong> Once Bitcoin has attested it, if the
       marketplace or the chain it settles on goes away, the receipt still points at a Bitcoin
       block. Same doctrine as the calendars: the office and the platform are both allowed
       to disappear.</li>
       <li><strong>What an x402 payment does not prove.</strong> An x402 payment signature is
-      not durable evidence of who requested an anchor: it shows that a wallet authorized a
-      USDC transfer, and the signature scheme is not designed to last. A confirmed receipt shows
+      not durable evidence of who requested an anchor or whether a transfer settled. A confirmed receipt shows
       only that specific bytes existed by a verified Bitcoin block.</li>
     </ul>
   </section>

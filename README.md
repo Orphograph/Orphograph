@@ -17,6 +17,10 @@ private receipts, vault, API).
 
 ---
 
+## For agents
+
+Reconcile paid calls with the outputs your gateway received. A private 100-call report needs one public commitment. At a 0.01 USDC or RLUSD quote, the office fee averages 0.0001 per call, before network fees. Keep the report to disclose individual inclusion proofs. The offline gateway can produce a file whose SHA-256 equals the batch root for MCP clients. [Expense report](https://orphograph.com/expense-report) · [Agent payment routes](https://orphograph.com/docs/agents) · [Machine-readable prices in `agent_pricing`](https://orphograph.com/api/config)
+
 ## Quick demo
 
 Four steps a developer can run from a terminal, no signup, no install

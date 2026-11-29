@@ -130,3 +130,7 @@ Only step 2 consults Bitcoin.
 ## Reporting issues
 
 Open an issue at the public repo, or write to `hello@orphograph.com`.
+
+### One public receipt for a private expense report
+
+From a repository checkout, run `node tools/expense-report.cjs mcp-file report.json local-root.bin` on a saved gateway report. Supply the new file to `orphograph_anchor_file`. Its SHA-256 equals the report root. Keep the report and its per-call proofs locally. Read `agent_pricing` at `GET /api/config` before requesting a binding quote. The built-in paying client signs supported Base USDC offers. For XRPL RLUSD, send the root through a compatible external wallet. [Gateway and pricing](https://orphograph.com/expense-report)

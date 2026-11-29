@@ -34,6 +34,24 @@ def _int_env(name: str, default: int) -> int:
         return default
 
 
+def _agent_pricing() -> dict:
+    """Read-only advertised terms. The payment challenge supplies the binding offer."""
+    import x402
+    import x402_xrpl
+
+    routes = []
+    paused = any(os.environ.get(k) == "1" for k in
+                 ("ORPHO_DISABLE_ANCHORING", "ORPHO_MAINTENANCE_MODE"))
+    if not paused and x402.configured():
+        routes.append({"network": x402.network(), "asset": "USDC",
+                       "amount_atomic": x402.price_atomic(), "decimals": 6})
+        if x402_xrpl.armed():
+            routes.append({"network": x402_xrpl.network(), "asset": "RLUSD",
+                           "amount": x402_xrpl.price_value()})
+    return {"unit": "one public SHA-256 commitment", "resource": "/api/anchor/paid",
+            "offers": routes, "local_verification_fee": "0"}
+
+
 def snapshot() -> dict:
     """Return public-safe config for the frontend.
 
@@ -49,6 +67,7 @@ def snapshot() -> dict:
       - Any PII or server-side state
     """
     return {
+        "agent_pricing": _agent_pricing(),
         "stripe": {
             "pack_url": os.environ.get("STRIPE_PACK_URL", "").strip(),
             "pack50_url": os.environ.get("STRIPE_PACK50_URL", "").strip(),
