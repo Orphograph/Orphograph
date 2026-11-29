@@ -37,6 +37,7 @@ from urllib.parse import unquote_plus
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
 import acceptance_hook  # noqa: E402
+import chatgpt_remote  # noqa: E402
 import analytics  # noqa: E402
 import api_keys  # noqa: E402
 import blog  # noqa: E402
@@ -2243,7 +2244,17 @@ class Handler(BaseHTTPRequestHandler):
                 return email
         return self._session_email()
 
+    def _handle_chatgpt_readonly(self) -> None:
+        # POST is transport-only here. Reuse the existing data-write guard
+        # and the same receipt engine; no second listener or payment routing.
+        with request_mode.safe_method():
+            chatgpt_remote.APP.handle(self, engine.verify_receipt, _security_headers,
+                                      maintenance=ORPHO_MAINTENANCE_MODE)
+
     def do_GET(self):  # noqa: N802
+        if self.path.split("?", 1)[0] == "/chatgpt/mcp":
+            self._handle_chatgpt_readonly()
+            return
         path = self.path.split("?", 1)[0]
         if path == "/api/anchor/paid":
             # Quote only, even if a probe supplied a payment signature.
@@ -3568,6 +3579,9 @@ class Handler(BaseHTTPRequestHandler):
                        for value in self.headers.get_all("Cookie", [])))
 
     def do_POST(self):  # noqa: N802
+        if self.path.split("?", 1)[0] == "/chatgpt/mcp":
+            self._handle_chatgpt_readonly()
+            return
         # BEFORE the content-type gate, deliberately. A retired endpoint that
         # answered 415 to a CORS-simple POST would be saying "wrong type" —
         # i.e. "send the right one and I will serve you". There is nothing
@@ -5021,6 +5035,9 @@ class Handler(BaseHTTPRequestHandler):
         Same defect class as HEAD: a blanket 501 told every preflight and
         capability probe that this server implements nothing.
         """
+        if self.path.split("?", 1)[0] == "/chatgpt/mcp":
+            self._handle_chatgpt_readonly()
+            return
         path = self.path.split("?", 1)[0]
         if path == "/api/event":
             self._event_method_not_allowed()
@@ -5032,6 +5049,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_PUT(self):  # noqa: N802
+        if self.path.split("?", 1)[0] == "/chatgpt/mcp":
+            self._handle_chatgpt_readonly()
+            return
         path = self.path.split("?", 1)[0]
         if path == "/api/event":
             self._event_method_not_allowed()
@@ -5039,6 +5059,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('PUT')")
 
     def do_DELETE(self):  # noqa: N802
+        if self.path.split("?", 1)[0] == "/chatgpt/mcp":
+            self._handle_chatgpt_readonly()
+            return
         path = self.path.split("?", 1)[0]
         if path == "/api/event":
             self._event_method_not_allowed()
@@ -5046,6 +5069,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('DELETE')")
 
     def do_PATCH(self):  # noqa: N802
+        if self.path.split("?", 1)[0] == "/chatgpt/mcp":
+            self._handle_chatgpt_readonly()
+            return
         path = self.path.split("?", 1)[0]
         if path == "/api/event":
             self._event_method_not_allowed()
