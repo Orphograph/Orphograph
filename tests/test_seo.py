@@ -108,6 +108,7 @@ EXPECTED_URLS = [
     "https://orphograph.com/writers",
     "https://orphograph.com/what-is-this",
     "https://orphograph.com/anchor-output",
+    "https://orphograph.com/expense-report",
     "https://orphograph.com/method",
     "https://orphograph.com/docs/quickstart",
     "https://orphograph.com/docs/install",
