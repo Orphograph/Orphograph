@@ -12,6 +12,10 @@ primary_region = 'iad'
   HOST = '0.0.0.0'
   MIN_CALENDARS_OK = '3'
   ORPHO_DATA_DIR = '/app/data'
+  # Expose only the two public, read-only receipt tools for custom ChatGPT testing.
+  # An override of ORPHO_CHATGPT_MCP=0 disables the route; no payment or OAuth tools.
+  ORPHO_CHATGPT_MCP = '1'
+  ORPHO_CHATGPT_MCP_HOST = 'orphograph.com'
   # homepage: fraction of new human visitors served the dark /v2 document at
   # '/' (sticky cookie, bots excluded for SEO stability). '1.0' = dark is the
   # canonical homepage for humans; '0' reverts everyone to cream; '0.5' = A/B.
