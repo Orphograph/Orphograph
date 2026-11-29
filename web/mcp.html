@@ -48,6 +48,20 @@
     The Orphograph MCP server is a single-file Python program, MIT-licensed, with no third-party dependencies. It is hosted within the user's own Claude Desktop, Claude Code, or Cursor environment; it is never hosted on Orphograph's servers. The server exposes eight tools to the assistant. When the assistant invokes <code class="inline">anchor_file</code>, the file is read locally, its SHA-256 and SHA-512 fingerprints are computed in the local process, and only those fingerprints, with a label if one is given, are transmitted to the office. The file itself does not cross the wire.
   </p>
 
+  <section class="mcp-section" id="chatgpt-custom">
+    <h2>ChatGPT custom connection</h2>
+    <div class="mcp-rule"></div>
+    <p>The custom connection at <code class="inline">https://orphograph.com/chatgpt/mcp</code>
+      checks the office's record for a public receipt and compares a SHA-256 digest
+      you computed locally. It does not create a receipt, take payment, access a
+      private vault, or independently verify Bitcoin.</p>
+    <p>In a supported ChatGPT workspace, open Plugins and add a custom MCP
+      server with that URL and no authentication. This is a manual connection,
+      not a public ChatGPT directory listing. Provide only public receipt IDs
+      and digests you are comfortable sharing in ChatGPT. Do not upload the
+      underlying file, keys, or account information.</p>
+  </section>
+
   <section class="mcp-section">
     <h2>Install</h2>
     <div class="mcp-rule"></div>
