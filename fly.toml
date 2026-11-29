@@ -16,6 +16,9 @@ primary_region = 'iad'
   # An override of ORPHO_CHATGPT_MCP=0 disables the route; no payment or OAuth tools.
   ORPHO_CHATGPT_MCP = '1'
   ORPHO_CHATGPT_MCP_HOST = 'orphograph.com'
+  # AgentPeering A2A v0.3 pilot: only public receipt lookups, never payment or anchoring.
+  # Set ORPHO_A2A_ENABLED=0 to turn off both discovery and JSON-RPC.
+  ORPHO_A2A_ENABLED = '1'
   # homepage: fraction of new human visitors served the dark /v2 document at
   # '/' (sticky cookie, bots excluded for SEO stability). '1.0' = dark is the
   # canonical homepage for humans; '0' reverts everyone to cream; '0.5' = A/B.

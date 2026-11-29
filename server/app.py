@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
 import acceptance_hook  # noqa: E402
 import chatgpt_remote  # noqa: E402
+import a2a_remote  # noqa: E402
 import analytics  # noqa: E402
 import api_keys  # noqa: E402
 import blog  # noqa: E402
@@ -2251,7 +2252,17 @@ class Handler(BaseHTTPRequestHandler):
             chatgpt_remote.APP.handle(self, engine.verify_receipt, _security_headers,
                                       maintenance=ORPHO_MAINTENANCE_MODE)
 
+    def _handle_a2a_public(self) -> bool:
+        if self.path.split("?", 1)[0] not in a2a_remote.PATHS:
+            return False
+        with request_mode.safe_method():
+            a2a_remote.APP.handle(self, lambda rid: engine.verify_receipt(rid, public_only=True),
+                                  _security_headers, maintenance=ORPHO_MAINTENANCE_MODE)
+        return True
+
     def do_GET(self):  # noqa: N802
+        if self._handle_a2a_public():
+            return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
             return
@@ -3579,6 +3590,8 @@ class Handler(BaseHTTPRequestHandler):
                        for value in self.headers.get_all("Cookie", [])))
 
     def do_POST(self):  # noqa: N802
+        if self._handle_a2a_public():
+            return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
             return
@@ -5030,6 +5043,8 @@ class Handler(BaseHTTPRequestHandler):
             self.__dict__.pop("end_headers", None)
 
     def do_OPTIONS(self):  # noqa: N802
+        if self._handle_a2a_public():
+            return
         """Advertise the methods we implement rather than claiming none.
 
         Same defect class as HEAD: a blanket 501 told every preflight and
@@ -5049,6 +5064,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_PUT(self):  # noqa: N802
+        if self._handle_a2a_public():
+            return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
             return
@@ -5059,6 +5076,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('PUT')")
 
     def do_DELETE(self):  # noqa: N802
+        if self._handle_a2a_public():
+            return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
             return
@@ -5069,6 +5088,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('DELETE')")
 
     def do_PATCH(self):  # noqa: N802
+        if self._handle_a2a_public():
+            return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
             return
