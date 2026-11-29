@@ -314,6 +314,26 @@ def request(base: str, path: str, method: str = "GET", body: bytes | None = None
                          f"--- server output ---\n{_tail(log_path)}") from e
 
 
+@contextlib.contextmanager
+def raw_connection(base: str, *, timeout: float = 15):
+    """Open a shared fixture's actual TCP connection for wire-level tests.
+
+    Use request() for normal HTTP. Raw clients are for tests that must control
+    framing, half-written bodies, or how requests arrive on one connection.
+    """
+    from urllib.parse import urlsplit
+
+    address = urlsplit(base)
+    try:
+        if address.scheme != "http" or address.hostname != "127.0.0.1" or base not in _LOG_BY_BASE:
+            raise ValueError("raw_connection requires a loopback server started by _srv.spin")
+        with socket.create_connection((address.hostname, address.port), timeout=timeout) as conn:
+            yield conn
+    except OSError as e:
+        raise ServerGone(f"{base} raw connection failed ({e!r})\n"
+                         f"--- server output ---\n{_tail(_LOG_BY_BASE[base])}") from e
+
+
 def raw_request(base: str, target: str, method: str = "GET", *,
                 line: str | None = None, headers: str = "", body: bytes = b"",
                 timeout: float = 15) -> bytes:
@@ -327,28 +347,17 @@ def raw_request(base: str, target: str, method: str = "GET", *,
     out as that one byte, which urllib refuses to send. `body`, if any, goes
     after the headers with its Content-Length. A server that has stopped
     answering raises ServerGone with its output, like request()."""
-    import socket
     from urllib.parse import urlparse
     u = urlparse(base)
     first = line if line is not None else f"{method} {target} HTTP/1.1"
     chunks = []
-    try:
-        with socket.create_connection((u.hostname, u.port), timeout=timeout) as s:
-            length = f"Content-Length: {len(body)}\r\n" if body else ""
-            s.sendall(f"{first}\r\nHost: {u.netloc}\r\n{headers}{length}"
-                      "User-Agent: uptime-check/1.0\r\nConnection: close\r\n\r\n"
-                      .encode("latin-1") + body)
-            while True:
-                chunk = s.recv(65536)
-                if not chunk:
-                    break
-                chunks.append(chunk)
-    except OSError as e:
-        log_path = _LOG_BY_BASE.get(base)
-        if log_path is None:
-            raise
-        raise ServerGone(f"{first!r} to {base} got no answer ({e!r})\n"
-                         f"--- server output ---\n{_tail(log_path)}") from e
+    with raw_connection(base, timeout=timeout) as s:
+        length = f"Content-Length: {len(body)}\r\n" if body else ""
+        s.sendall(f"{first}\r\nHost: {u.netloc}\r\n{headers}{length}"
+                  "User-Agent: uptime-check/1.0\r\nConnection: close\r\n\r\n"
+                  .encode("latin-1") + body)
+        while chunk := s.recv(65536):
+            chunks.append(chunk)
     return b"".join(chunks)
 
 
@@ -362,17 +371,13 @@ def stalled_request(base: str, target: str, method: str = "POST", *,
     so the server's handler thread sits in its body read the whole time: what
     a slow upload looks like. Leaving the block closes the socket, and the
     handler then reads end-of-file."""
-    import socket
     from urllib.parse import urlparse
     u = urlparse(base)
-    s = socket.create_connection((u.hostname, u.port), timeout=15)
-    try:
+    with raw_connection(base) as s:
         s.sendall(f"{method} {target} HTTP/1.1\r\nHost: {u.netloc}\r\n"
                   f"Content-Type: {content_type}\r\nContent-Length: {declared_length}\r\n"
                   "User-Agent: uptime-check/1.0\r\n\r\n".encode("latin-1") + sent)
         yield
-    finally:
-        s.close()
 
 
 def jsonl_rows(path: str | os.PathLike) -> list:
