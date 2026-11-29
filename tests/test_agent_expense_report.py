@@ -70,3 +70,21 @@ def test_payment_snapshot_and_ambiguities(tmp_path):
     assert record()["settlement"] == "shared-transaction-review"
     inputs["charges"].append(c)
     run_cli(tmp_path, "build", inputs, ok=False)
+
+
+def test_mcp_file_hashes_to_the_saved_root_and_preserves_existing_files(tmp_path):
+    for count in (1, 3, 100):
+        report = json.loads(run_cli(tmp_path, "build", {
+            "charges": [charge(i) for i in range(count)], "outputs": []}))
+        target = tmp_path / f"root-{count}.bin"
+        run_cli(tmp_path, "mcp-file", report, str(target))
+        assert hashlib.sha256(target.read_bytes()).hexdigest() == report["root"]
+        target.write_bytes(b"existing")
+        run_cli(tmp_path, "mcp-file", report, str(target), ok=False)
+        assert target.read_bytes() == b"existing"
+    fresh = tmp_path / "rejected.bin"
+    report["root"] = "0" * 64
+    run_cli(tmp_path, "mcp-file", report, str(fresh), ok=False)
+    run_cli(tmp_path, "mcp-file", {}, str(fresh), ok=False)
+    run_cli(tmp_path, "mcp-file", report, ok=False)
+    assert not fresh.exists()

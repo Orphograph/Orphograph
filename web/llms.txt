@@ -33,18 +33,19 @@ X-Pack-Token header.
 - POST https://orphograph.com/api/ln/quote: retired, answers 410 Gone. Lightning
   (L402) payments are retired, and an anchor request carrying an L402 header
   answers 410 too. Pay by card: https://orphograph.com/pricing
-- x402 pay-per-anchor for agents (1 cent in USDC on Base mainnet; GET
-  /api/health shows the live network and price): past the free tier POST /api/anchor answers 402 with a PAYMENT-REQUIRED
-  header; resend the same request with PAYMENT-SIGNATURE (or the legacy X-PAYMENT
-  header name; the payload is x402 v2 either way) carrying a signed EIP-3009
-  authorization for that exact amount. One authorization = one anchor. A retry
-  is safe: the identical request resent answers 200 with the same receipt
-  (x402_replay: true), with no second charge or anchor.
-- POST https://orphograph.com/api/anchor/paid — paid-only discovery candidate
-  for one fingerprint. When armed, a valid unpaid request gets an x402 v2
-  402 even with fresh free quota. The challenge resource is this exact URL;
-  the legacy /api/anchor route is unchanged. The candidate specification
-  does not establish live settlement or a Bazaar listing.
+- x402 pay-per-anchor on Base mainnet: the default is 1 cent in USDC.
+  POST https://orphograph.com/api/anchor uses free quota before offering payment when enabled. Use the exact quoted amount, network,
+  asset, payee and resource from PAYMENT-REQUIRED. Only resend the same
+  request with PAYMENT-SIGNATURE if these match local payment policy.
+- POST https://orphograph.com/api/anchor/paid — paid-only for a single public
+  SHA-256 fingerprint. When enabled, HTTP 402 can quote Base USDC plus
+  XRPL RLUSD if configured; RLUSD is not XRP. An external compatible x402
+  client is required to pay on XRPL. The 0.1.7 MCP repository source opts in
+  to paid-only single-hash requests using supported USDC networks; it does
+  not sign XRPL. Repository source, GitHub releases and PyPI availability
+  are separate. Check GET /api/health and the actual 402 quote.
+  Configuration and discovery metadata do not establish a Bazaar listing,
+  completed live settlement or Bitcoin confirmation.
 - POST https://orphograph.com/api/anchor_folder — anchor a folder manifest: an
   RFC 6962 Merkle root plus a {leaves} list of relative paths and per-file digests
 - GET https://orphograph.com/api/verify/<receipt_id> — receipt status from the
@@ -108,3 +109,5 @@ proof, and the open-source verifier are sufficient.
 - It is tamper-evident, not tamper-proof: alterations are detectable, not prevented.
 
 Agent expense reports: https://orphograph.com/expense-report — local gateway reconciliation, batch roots and selective inclusion proofs.
+
+Read-only agent prices: https://orphograph.com/api/config (agent_pricing). One direct paid root can cover a private batch. The offline expense gateway exports an exact-root file for orphograph_anchor_file.

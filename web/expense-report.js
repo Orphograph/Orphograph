@@ -53,11 +53,13 @@ const ExpenseReport = (() => {
       typeof delivered.value === "string" && decimal(delivered.value) === decimal(charge.amount);
     return matches ? "matches-supplied-ledger-record" : "mismatch";
   }
-  const pair = (left, right) => hash(new Uint8Array([1, ...bytes(left), ...bytes(right)]));
-  async function leaf(record) {
+  const pairBytes = (left, right) => new Uint8Array([1, ...bytes(left), ...bytes(right)]);
+  const pair = (left, right) => hash(pairBytes(left, right));
+  async function leafBytes(record) {
     const path = encoder.encode(version + "/" + record.id);
-    return hash(new Uint8Array([0, ...path, 0, ...bytes(await hash(encoder.encode(canonical(record))))]));
+    return new Uint8Array([0, ...path, 0, ...bytes(await hash(encoder.encode(canonical(record))))]);
   }
+  const leaf = async record => hash(await leafBytes(record));
   async function build(input) {
     fields(input, ["charges","outputs","ledger"]);
     const charges = index(input.charges, ["id","network","asset","issuer","amount","payTo","invoiceId","transaction",
@@ -130,18 +132,28 @@ const ExpenseReport = (() => {
     });
     return {version,root,proofs,billed};
   }
-  async function verify(proof, trustedRoot) {
-    requireValue(typeof trustedRoot === "string" && digestPattern.test(trustedRoot), "Supply the 64-character root from the independent receipt");
+  async function rootInput(proof) {
     requireValue(obj(proof?.record) && proof.record.version === version && typeof proof.record.id === "string" &&
       idPattern.test(proof.record.id) && Array.isArray(proof.siblings) && proof.siblings.length <= 32, "Invalid proof");
-    let h = await leaf(proof.record);
+    let input = await leafBytes(proof.record);
     for (const s of proof.siblings) {
       requireValue(Array.isArray(s) && s.length === 2 && ["left","right"].includes(s[0]) &&
         typeof s[1] === "string" && digestPattern.test(s[1]), "Invalid proof sibling");
-      h = s[0] === "left" ? await pair(s[1],h) : await pair(h,s[1]);
+      const child = await hash(input);
+      input = s[0] === "left" ? pairBytes(s[1], child) : pairBytes(child, s[1]);
     }
-    return h === trustedRoot;
+    return input;
   }
-  return {build, verify, hash};
+  async function verify(proof, trustedRoot) {
+    requireValue(typeof trustedRoot === "string" && digestPattern.test(trustedRoot), "Supply the 64-character root from the independent receipt");
+    return await hash(await rootInput(proof)) === trustedRoot;
+  }
+  async function mcpFile(report) {
+    requireValue(report?.version === version && Array.isArray(report.proofs) && report.proofs.length > 0, "Expected a saved expense report");
+    const input = await rootInput(report.proofs[0]);
+    requireValue(await hash(input) === report.root, "Proof does not match the saved report root");
+    return input;
+  }
+  return {build, verify, hash, mcpFile};
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = ExpenseReport;
