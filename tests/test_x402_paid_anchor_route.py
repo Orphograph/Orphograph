@@ -104,7 +104,11 @@ def test_paid_route_never_consumes_pack_and_rejects_other_auth(paid_server, tmp_
         {"hash_hex": HASH_A, "notify_email": "receiver@example.test"},
         {"hash_hex": HASH_A, "sha512_hex": "wrong"},
     ):
+        # An unsigned request is intentionally a body-independent probe.
         s, _, b = _post(paid_server, PAID, body)
+        assert s == 402, b
+        # Signed input must still be validated ahead of any facilitator step.
+        s, _, b = _post(paid_server, PAID, body, _header(_paid_payload(_quote(paid_server))))
         assert s == 400, b
     assert credits.LEDGER_PATH.read_bytes() == before
     assert credits.balance(token) == 1

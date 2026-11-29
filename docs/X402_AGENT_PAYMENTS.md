@@ -42,6 +42,18 @@ fails closed rather than creating a free receipt.
 | **First live settlement (separate owner approval)** | Make one capped call with an approved payer through the CDP facilitator. The signed payment payload must include the exact resource object and `extensions.bazaar` from the challenge. Record HTTP result, receipt ID, payment amount/network, settlement transaction and facilitator Bazaar status, never a signing key or raw payment authorization. Check the settlement on Base. |
 | **Independent discovery and proof** | Search the Bazaar for the exact paid URL and separately check the receipt's OpenTimestamps proof against Bitcoin once attested. A pending receipt is not Bitcoin-chain evidence; a facilitator status of `processing` is not proof of listing. |
 
+For discovery, an unsigned anonymous POST to the paid-only path returns the
+quote before inspecting the JSON body, even for a bodyless or invalid-JSON
+probe. The GET/HEAD of that same path also returns the quote for **POST** and
+never processes payment. Supplying a payment signature on POST still requires
+a valid request before verification or settlement; alternate account or Pack
+credentials are refused. A fresh quote has a fresh XRPL invoice. The
+`/.well-known/x402` catalog describes available rails but does not assign an
+invoice; use the 402's terms to pay. If XRPL has no existing installation
+identity, read-only discovery omits that rail instead of creating a key.
+`/.well-known/trustline-merchant.txt` lists the configured XRPL payout address
+only when the paid lane is available and the XRPL invoice rail is ready.
+
 Coinbase's [Get discovered (Bazaar)](https://docs.cdp.coinbase.com/x402/seller/get-discovered)
 guide describes the public 402 validation, metadata screening, and first
 settled call that makes a resource eligible for indexing. Settlement,

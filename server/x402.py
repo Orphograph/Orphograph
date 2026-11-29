@@ -97,6 +97,7 @@ PAYMENT_REQUIRED_HEADER = "PAYMENT-REQUIRED"      # v2, set on the 402 response
 PAYMENT_RESPONSE_HEADER = "PAYMENT-RESPONSE"      # v2, set on the paid 200
 X_PAYMENT_HEADER = "X-PAYMENT"                    # v1, legacy — still widely
 X_PAYMENT_RESPONSE_HEADER = "X-PAYMENT-RESPONSE"  # v1, legacy — sent by tooling
+CDP_BAZAAR_FACILITATOR_URL = "https://api.cdp.coinbase.com/platform/v2/x402"
 DEFAULT_FACILITATOR_URL = "https://x402.org/facilitator"  # free, public, testnet-only
 
 SCHEME = "exact"
@@ -323,6 +324,21 @@ def facilitator_url() -> str:
     return os.environ.get("ORPHO_X402_FACILITATOR_URL", DEFAULT_FACILITATOR_URL).rstrip("/")
 
 
+
+def base_facilitator_discovery_status() -> dict:
+    """Public readiness publishes only a hostname and an exact CDP-base match."""
+    url = facilitator_url()
+    try:
+        host = urllib.parse.urlsplit(url).hostname
+    except (ValueError, UnicodeError):
+        host = None
+    # Reject urlsplit's permissive handling of malformed names before exposing
+    # anything from the operator-provided URL.
+    if not host or not re.fullmatch(r"[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?", host):
+        host = None
+    return {"facilitator_host": host,
+            "cdp_bazaar_facilitator": url == CDP_BAZAAR_FACILITATOR_URL}
+
 def pay_to() -> str:
     return os.environ.get("ORPHO_X402_PAY_TO_ADDRESS", "").strip()
 
@@ -404,7 +420,8 @@ def bazaar_extension(resource_url: str) -> dict:
                 "receipt_id": "AbCdEf123456", "hash_hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
                 "created_at": "2026-11-04T18:00:00+00:00", "calendars_ok": 5, "calendars_total": 5,
                 "receipt_url": f"{site}/r/AbCdEf123456",
-                "verify_url": f"{site}/api/verify/AbCdEf123456"}},
+                "verify_url": (f"{site}/api/receipt/AbCdEf123456" if resource_url.endswith("/api/anchor/paid")
+                               else f"{site}/api/verify/AbCdEf123456")}},
         },
         "schema": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -443,7 +460,7 @@ def _anchor_resource_info(resource_url: str, *, paid_only: bool) -> dict:
                             "Bitcoin confirmation is not immediate."),
             "serviceName": "Orphograph",
             "tags": ["opentimestamps", "bitcoin", "timestamp", "proof-of-existence", "agent-receipts"],
-            "iconUrl": "https://orphograph.com/apple-touch-icon-180.png",
+            "iconUrl": "https://orphograph.com/seal-display.png",
         })
     return resource
 
@@ -456,8 +473,9 @@ def build_payment_required_body(resource_url: str, *, error: str | None = None,
         # Optional second accept, RLUSD on XRPL (server/x402_xrpl.py). On by
         # default with clean config (kill switch ORPHO_X402_XRPL=0); paid route only.
         import x402_xrpl
-        if x402_xrpl.armed():
-            accepts.append(x402_xrpl.challenge_requirements())
+        xrpl_accept = x402_xrpl.discovery_challenge_requirements()
+        if xrpl_accept is not None:
+            accepts.append(xrpl_accept)
     return {
         "x402Version": 2,
         "error": error,
@@ -465,6 +483,45 @@ def build_payment_required_body(resource_url: str, *, error: str | None = None,
         "accepts": accepts,
         "extensions": bazaar_extension(resource_url),
     }
+
+
+def build_paid_anchor_discovery(resource_url: str, *, available: bool) -> dict:
+    """XRPL AI Hub catalog; quote-dependent invoice IDs are not catalog terms."""
+    manifest = {"x402Version": 2, "kind": "resource-server",
+                "name": "Orphograph", "resources": []}
+    if not available:
+        return manifest
+    import x402_xrpl
+    resource = _anchor_resource_info(resource_url, paid_only=True)
+    extension = bazaar_extension(resource_url)
+    accepts = [build_payment_requirements(resource_url)]
+    if x402_xrpl.discovery_armed():
+        details = x402_xrpl.build_requirements("")
+        del details["extra"]["invoiceId"]
+        accepts.append(details)
+    input_schema = extension["bazaar"]["schema"]["properties"]["input"]["properties"]["body"].copy()
+    input_schema["additionalProperties"] = False
+    manifest["resources"].append({
+        "url": resource_url, "resource": resource_url, "method": "POST",
+        "name": "Public Bitcoin Timestamp Receipt",
+        "description": resource["description"], "mimeType": resource["mimeType"],
+        "iconUrl": resource["iconUrl"],
+        "inputSchema": input_schema,
+        "outputSchema": {
+            "type": "object",
+            "required": ["receipt_id", "hash_hex", "created_at", "receipt_url", "verify_url"],
+            "properties": {
+                "receipt_id": {"type": "string"}, "hash_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+                "created_at": {"type": "string", "format": "date-time"},
+                "calendars_ok": {"type": "integer", "minimum": 0},
+                "calendars_total": {"type": "integer", "minimum": 0},
+                "receipt_url": {"type": "string", "format": "uri"},
+                "verify_url": {"type": "string", "format": "uri"},
+            },
+        },
+        "accepts": accepts, "extensions": extension,
+    })
+    return manifest
 
 
 # ── matching a payment to the quote (finding D3) ────────────────────────────
