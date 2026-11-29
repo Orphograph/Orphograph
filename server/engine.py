@@ -1023,20 +1023,30 @@ def _sanitize_metadata(metadata: dict | None) -> dict | None:
     return out or None
 
 
-def verify_receipt(receipt_id: str) -> dict:
+def verify_receipt(receipt_id: str, *, public_only=False) -> dict:
     """Verify a receipt: check .ots magic + recover hash from .ots, return status."""
     receipt_dir = RECEIPTS_DIR / receipt_id
     receipt_file = receipt_dir / "receipt.json"
+    missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
     if not receipt_file.exists():
-        return {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
+        return missing
     try:
         record = json.loads(receipt_file.read_text())
+        # Check privacy before opening proofs. Old public receipts (including
+        # the stock sample) predate the flag; never accept a flagless receipt
+        # with an owner or an account identity.
+        if public_only and (type(record) is not dict
+                           or record.get("private", False) is not False
+                           or ("private" not in record and (record.get("owner_id") is not None
+                                                           or record.get("account_id") is not None))):
+            return missing
         recorded_hex = record["hash_hex"]
         if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
             raise ValueError("malformed hash in receipt")
         expected_hash = bytes.fromhex(recorded_hex)
     except (json.JSONDecodeError, KeyError, ValueError, OSError):
-        return {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"}
+        return (missing if public_only else
+                {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
 
     ots_files = sorted(receipt_dir.glob("*.ots"))
     checks = []
