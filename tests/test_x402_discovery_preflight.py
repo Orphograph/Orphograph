@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import base64
-from http.client import HTTPConnection
 from contextlib import contextmanager
 import json
-import socket
 import time
 from urllib.parse import urlsplit
 
@@ -22,17 +20,6 @@ _MANIFEST = "/.well-known/x402"
 _TRUST = "/.well-known/trustline-merchant.txt"
 
 
-def http(base, path, verb="GET", data=None, hdr=None):
-    addr = urlsplit(base)
-    with_close = HTTPConnection(addr.hostname, addr.port, timeout=5)
-    try:
-        with_close.request(verb, path, body=data, headers=hdr or {})
-        r = with_close.getresponse()
-        return r.status, dict(r.getheaders()), r.read()
-    finally:
-        with_close.close()
-
-
 @pytest.fixture
 def server(tmp_path):
     # Isolated mock, with an explicit existing installation identity.
@@ -41,7 +28,7 @@ def server(tmp_path):
 
 
 def quote(base, verb="GET", data=None, hdr=None):
-    status, headers, body = http(base, PAID, verb, data, hdr)
+    status, body, headers = _srv.request(base, PAID, verb, data, hdr)
     assert status == 402
     decoded = json.loads(base64.b64decode(headers[x402.PAYMENT_REQUIRED_HEADER], validate=True))
     if verb != "HEAD":
@@ -86,7 +73,7 @@ def test_unsigned_post_get_and_head_share_terms_but_not_invoices(server, tmp_pat
 
 def test_actual_discovery_endpoints_publish_configured_rails_and_original_png(server):
     required = quote(server)
-    status, hdr, raw = http(server,_MANIFEST)
+    status, raw, hdr = _srv.request(server, _MANIFEST)
     assert status == 200 and hdr["Content-Type"].startswith("application/json")
     assert hdr["Cache-Control"] == "no-store"
     catalog = json.loads(raw)
@@ -101,13 +88,13 @@ def test_actual_discovery_endpoints_publish_configured_rails_and_original_png(se
     assert "verify_url" in listing["outputSchema"]["required"]
     assert required["extensions"]["bazaar"]["info"]["output"]["example"]["verify_url"].startswith(
         "https://orphograph.example.test/api/receipt/")
-    status, headers, doc = http(server,_TRUST)
+    status, doc, headers = _srv.request(server, _TRUST)
     assert status == 200 and headers["Content-Type"].startswith("text/plain")
     assert doc == ("xrpl:"+_xrpl_accept(required)["payTo"]+"\n").encode("ascii")
     assert XRPL_ON["ORPHO_HMAC_SECRET"].encode() not in raw+doc
     icon = urlsplit(listing["iconUrl"])
     assert icon.scheme == "https" and icon.netloc == "orphograph.com"
-    status, hdr, raw = http(server,icon.path)
+    status, raw, hdr = _srv.request(server, icon.path)
     assert status == 200 and hdr["Content-Type"] == "image/png" and raw.startswith(b"\x89PNG\r\n\x1a\n")
 
 
@@ -121,17 +108,17 @@ def test_discovery_never_advertises_inactive_lanes(tmp_path, mode):
     else: env["ORPHO_HMAC_SECRET"] = ""
     with contextmanager(_srv.server_processes)(
             tmp_path, stub_calendars=True, egress_guard=True, **env) as base:
-        status, _, body = http(base,_MANIFEST)
+        status, body, _ = _srv.request(base, _MANIFEST)
         assert status == 200
         resources = json.loads(body)["resources"]
-        assert http(base,_TRUST)[0] == 404
+        assert _srv.request(base, _TRUST)[0] == 404
         if mode in {"xrpl_off","no_identity"}:
             assert [a["network"] for a in resources[0]["accepts"]] == ["eip155:84532"]
             assert [a["network"] for a in quote(base)["accepts"]] == ["eip155:84532"]
             assert [a["network"] for a in quote(base,"POST")["accepts"]] == ["eip155:84532"]
         else:
             assert resources == []
-            assert http(base,PAID)[0] == http(base,PAID,"POST")[0] == 503
+            assert _srv.request(base, PAID)[0] == _srv.request(base, PAID, "POST")[0] == 503
     if mode == "no_identity":
         assert not (tmp_path/".hmac_secret").exists()
 
@@ -141,14 +128,13 @@ def test_signed_body_validation_precedes_any_attempt(server,tmp_path):
     sig = base64.b64encode(json.dumps(payload).encode()).decode()
     headers={"Content-Type":"application/json",x402.PAYMENT_SIGNATURE_HEADER:sig}
     for body in (None, b"garbage", b"{}",b'{"hash_hex":"wrong"}'):
-        assert http(server, PAID, "POST", body, headers)[0] == 400
-    assert http(server, PAID, "POST", b"{}", {**headers,"Content-Type":"text/plain"})[0] == 415
+        assert _srv.request(server, PAID, "POST", body, headers)[0] == 400
+    assert _srv.request(server, PAID, "POST", b"{}", {**headers,"Content-Type":"text/plain"})[0] == 415
     assert _ledger_rows(tmp_path)==[]
 
 
 def test_quote_closes_after_single_response_with_ordinary_pipeline(server):
-    addr=urlsplit(server)
-    with socket.create_connection((addr.hostname,addr.port),timeout=3) as conn:
+    with _srv.raw_connection(server, timeout=3) as conn:
         conn.sendall(("POST " + PAID + " HTTP/1.1\r\nHost: localhost\r\n"
                       "Connection: keep-alive\r\nContent-Length: 3\r\n\r\nbad"
                       "GET /api/health HTTP/1.1\r\nHost: localhost\r\n\r\n").encode())
@@ -162,8 +148,7 @@ def test_quote_closes_after_single_response_with_ordinary_pipeline(server):
 def test_partial_body_wait_has_absolute_deadline(server):
     import threading
 
-    addr=urlsplit(server)
-    with socket.create_connection((addr.hostname,addr.port),timeout=3) as conn:
+    with _srv.raw_connection(server, timeout=3) as conn:
         conn.sendall(("POST " + PAID + " HTTP/1.1\r\nHost: localhost\r\n"
                       "Content-Length: 20\r\n\r\n").encode())
         stop=threading.Event()
@@ -175,7 +160,9 @@ def test_partial_body_wait_has_absolute_deadline(server):
         worker=threading.Thread(target=drip)
         worker.start()
         t0=time.monotonic()
-        try: line=conn.makefile("rb").readline()
+        try:
+            with conn.makefile("rb") as wire:
+                line = wire.readline()
         finally:
             stop.set()
             worker.join(timeout=1)

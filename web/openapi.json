@@ -54,7 +54,7 @@
         "description": "Discovery only. A PAYMENT-SIGNATURE header on GET is never processed. The resource remains this URL and the Bazaar operation remains POST.",
         "responses": {
           "402": {
-            "description": "The x402 v2 quote. Obtain a fresh quote to receive a current XRPL invoice.",
+            "description": "The x402 v2 quote. Obtain a fresh quote for each new purchase; invoice-based payment options require a current invoice.",
             "headers": {"PAYMENT-REQUIRED": {"schema": {"type": "string"}}},
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/X402PaymentRequired"}}}
           },
