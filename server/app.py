@@ -1086,6 +1086,7 @@ def _build_sitemap() -> str:
         ("/writers", "0.7"),
         ("/what-is-this", "0.6"),
         ("/anchor-output", "0.6"),
+        ("/expense-report", "0.6"),
         ("/verify-js", "0.7"),
         ("/check", "0.7"),
         ("/lp/prove-photo-pre-ai", "0.7"),
