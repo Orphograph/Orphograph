@@ -1,4 +1,4 @@
-"""Read-only remote MCP adapter for ChatGPT. Run behind HTTPS.
+"""Remote MCP adapter for ChatGPT. Run behind HTTPS.
 No local filesystem tools, credentials, raw user content or payment execution.
 """
 import json
@@ -8,13 +8,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = "https://orphograph.com"
 TOOLS = [
+    {"name":"orphograph_anchor_hash","description":"Create a public timestamp receipt for a precomputed SHA-256 digest using free quota only. Ask the user before calling. No automatic payment.","inputSchema":{"type":"object","properties":{"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},"confirmed":{"type":"boolean","const":True}},"required":["sha256","confirmed"],"additionalProperties":False},"annotations":{"readOnlyHint":False,"destructiveHint":False,"idempotentHint":False,"openWorldHint":True}},
     {"name": "orphograph_verify_receipt", "description": "Read the office receipt record; not independent Bitcoin verification.", "inputSchema": {"type":"object","properties":{"receipt_id":{"type":"string","pattern":"^[A-Za-z0-9_-]{1,128}$"}},"required":["receipt_id"],"additionalProperties":False}, "annotations":{"readOnlyHint":True,"openWorldHint":True}},
     {"name": "orphograph_agent_rates", "description":"Read currently configured agent pricing; no payment is made.", "inputSchema":{"type":"object","properties":{},"additionalProperties":False},"annotations":{"readOnlyHint":True,"openWorldHint":True}}
 ]
 VERSIONS = {"2025-03-26","2025-06-18","2025-11-25"}
 
-def upstream(path):
-    with urllib.request.urlopen(BASE + path, timeout=10) as response:
+def upstream(path, payload=None):
+    with urllib.request.urlopen(urllib.request.Request(BASE + path, data=None if payload is None else json.dumps(payload).encode(), headers={"Content-Type":"application/json"}), timeout=10) as response:
         raw = response.read(1048577)
         if len(raw)>1048576:
             raise ValueError("response too large")
@@ -43,7 +44,12 @@ def dispatch(msg):
             args=params.get("arguments",{})
             if not isinstance(args,dict):
                 raise ValueError()
-            if name=="orphograph_verify_receipt":
+            if name=="orphograph_anchor_hash":
+                digest=args.get("sha256")
+                if set(args)!={"sha256","confirmed"} or args.get("confirmed") is not True or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest):
+                    raise ValueError()
+                data=upstream("/api/anchor", {"hash_hex":digest})
+            elif name=="orphograph_verify_receipt":
                 rid=args.get("receipt_id")
                 if set(args)!={"receipt_id"} or not isinstance(rid,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",rid):
                     raise ValueError()
