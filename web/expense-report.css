@@ -1,0 +1,12 @@
+.expense {width:min(90%,52rem);margin:3rem auto 5rem;color:var(--ink,#352e25)}
+.expense section {padding:1.4rem 0;border-top:1px solid #cbbda7}
+.expense h1 {font-size:clamp(2.3rem,6vw,4rem)}
+.expense p {line-height:1.55}
+.expense label {display:block;font-weight:600;margin:.85rem 0 .35rem}
+.expense textarea,.expense input:not([type=file]) {width:100%;box-sizing:border-box;padding:.75rem;border:1px solid #ab9b85;border-radius:.35rem}
+.expense code,.expense pre {overflow-wrap:anywhere}
+.expense pre,.expense .scroll {overflow:auto}
+.expense button {cursor:pointer;border:1px solid #a69883;border-radius:.35rem;padding:.55rem .8rem;font:inherit;margin:.35rem .35rem .35rem 0}
+.expense button:disabled {opacity:.6}
+.expense td,.expense th {text-align:left;padding:.5rem;border-bottom:1px solid #cbbeaa}
+.expense .actions {display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}

@@ -106,3 +106,5 @@ proof, and the open-source verifier are sufficient.
 - It performs no AI-versus-human detection of any kind.
 - It is not court admissibility and not legal advice; Orphograph is not a notary.
 - It is tamper-evident, not tamper-proof: alterations are detectable, not prevented.
+
+Agent expense reports: https://orphograph.com/expense-report — local gateway reconciliation, batch roots and selective inclusion proofs.

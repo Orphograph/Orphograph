@@ -199,6 +199,18 @@
     "version": "1",
     "sha256": "41102d84abc2e47933c239acce6516152fd03b68e33a2d4041b1c9e16419062c"
   },
+  "/expense-desk.js": {
+    "version": "1",
+    "sha256": "2074e43c30d8ce4b045db7a50dbab2b19ae84ae0fcbcc3baf28a40d15b86a518"
+  },
+  "/expense-report.css": {
+    "version": "1",
+    "sha256": "153bbc70f505ccfd93d3cc63dc77bd9582e39a6f983eac7d73dcdeb938f5e05b"
+  },
+  "/expense-report.js": {
+    "version": "1",
+    "sha256": "fc62f75d89c99d7ed8433a126f8a610b51991f15bcba503339f7983998b32f89"
+  },
   "/experience.css": {
     "version": "1",
     "sha256": "938244ba8367fbb7fb09f8dd7b1d02c0311e9a5bca10befa7472c7a06f8f8039"
