@@ -2,7 +2,10 @@
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 CLI = ROOT / "tools/expense-report.cjs"
@@ -23,6 +26,36 @@ def charge(i):
                 issuer=ISSUER, payTo="merchant")
 
 
+def assert_single_disclosure(proof, expected_charge):
+    # Opaque entropy and sibling hashes can contain the character sequence of a
+    # neighboring charge ID (e.g. "c098"). Assert the disclosure schema and
+    # exactly which charge is visible, not a substring of the serialization.
+    assert set(proof) == {"record", "siblings"}
+    record = dict(proof["record"])
+    assert re.fullmatch("[0-9a-f]{32}", record.pop("salt"))
+    assert record == dict(version="orphograph-expense-v1", id=expected_charge["id"],
+                          charge=expected_charge, output=None, ledgerHash=None,
+                          settlement="unknown", delivery="missing-response")
+    assert isinstance(proof["siblings"], list) and proof["siblings"]
+    for side, digest in proof["siblings"]:
+        assert side in {"left", "right"}
+        assert re.fullmatch("[0-9a-f]{64}", digest)
+
+
+def test_disclosure_oracle_accepts_digest_collision_but_not_neighbor_record():
+    owned = charge(99)
+    proof = dict(record=dict(version="orphograph-expense-v1", id=owned["id"],
+                              salt="0" * 32, charge=owned, output=None,
+                              ledgerHash=None, settlement="unknown",
+                              delivery="missing-response"),
+                 siblings=[["left", "c098" + "0" * 60]])
+    assert_single_disclosure(proof, owned)
+    with pytest.raises(AssertionError):
+        assert_single_disclosure(dict(proof, neighbor=charge(98)), owned)
+    with pytest.raises(AssertionError):
+        assert_single_disclosure(dict(proof, record=dict(proof["record"], charge=charge(98))), owned)
+
+
 def test_gateway_private_batch_and_disclosure(tmp_path):
     charges = [charge(i) for i in range(100)]
     rows = [dict(id=c["id"], sha256="a"*64) for c in charges[:-1]]
@@ -31,7 +64,7 @@ def test_gateway_private_batch_and_disclosure(tmp_path):
     proofs = report["proofs"]
     assert [p["record"]["id"] for p in proofs if p["record"]["delivery"] == "missing-response"] == ["c099"]
     p = proofs[-1]
-    assert "c098" not in json.dumps(p)
+    assert_single_disclosure(p, charges[-1])
     assert run_cli(tmp_path, "verify", p, report["root"])
     # Independent Python implementation checks the version, canonical bytes and sibling directions.
     record = p["record"]
