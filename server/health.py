@@ -80,7 +80,7 @@ def _x402_state() -> dict:
             "asset": x402.asset() if armed else None,
             "config_problems": len(x402.config_problems()),
             "stripe_record": x402.stripe_record_enabled(),
-            "stripe_pending": pending}
+            "stripe_pending": pending, **x402.base_facilitator_discovery_status()}
 
 def _x402_extensions_state() -> dict:
     """Finding D2: the last EXTENSION-RESPONSES outcome per x402 extension

@@ -14,6 +14,8 @@ cannot report a problem is not evidence that there is none.
 from __future__ import annotations
 
 import ast
+import base64
+from contextlib import contextmanager
 import copy
 import importlib.util
 import json
@@ -27,6 +29,9 @@ import _srv
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC_PATH = ROOT / "web" / "openapi.json"
+PAID_PATH = "/api/anchor/paid"
+MOCK_X402_OFF = {"ORPHO_X402_BACKEND": "mock", "ORPHO_X402_ALLOW_MOCK": "0",
+                 "ORPHO_X402_XRPL": "0"}
 
 # Words a proof-of-existence contract must not put in an agent's mouth.
 FORBIDDEN = ("authorship", "admissib", "tamper-proof", "legally binding",
@@ -133,9 +138,14 @@ def _required_query(op: dict) -> str:
     return ("?" + "&".join(pairs)) if pairs else ""
 
 
-def check_paths(spec: dict, base: str, rid: str, rids: dict | None = None) -> list[str]:
-    """Every documented GET path answers 200 on the real server, called the
-    way the contract documents it (required query parameters included).
+def check_paths(spec: dict, base: str, rid: str, rids: dict | None = None, *,
+                paid_status: int) -> list[str]:
+    """Every documented GET answers the expected status on the real server.
+
+    Ordinary resource reads must return 200. The paid quote is the exception:
+    callers pin its expected 402 or 503 to the fixture's explicit arm state.
+    A response also must be documented on that exact paid operation.
+
     `rids` names the receipt a path needs when the single-anchor `rid` is
     the wrong kind for it (a folder receipt for /api/verify_folder)."""
     out = []
@@ -145,8 +155,11 @@ def check_paths(spec: dict, base: str, rid: str, rids: dict | None = None) -> li
         target = (path.replace("{receipt_id}", (rids or {}).get(path, rid))
                   + _required_query(ops["get"]))
         code, _, _ = _srv.request(base, target, timeout=15)
-        if code != 200:
-            out.append(f"GET {path} -> {code}")
+        expected = paid_status if path == PAID_PATH else 200
+        if code != expected:
+            out.append(f"GET {path} -> {code} (expected {expected})")
+        if path == PAID_PATH and str(expected) not in ops["get"].get("responses", {}):
+            out.append(f"GET {path} does not document {expected}")
     return out
 
 
@@ -154,7 +167,8 @@ class TestOpenapiContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._tmp = tempfile.TemporaryDirectory()
-        bases, procs, logs = _srv.spin(Path(cls._tmp.name), stub_calendars=True)
+        bases, procs, logs = _srv.spin(
+            Path(cls._tmp.name), stub_calendars=True, egress_guard=True, **MOCK_X402_OFF)
         _srv.wait_ready(bases, procs, logs)
         cls._handle, cls.base = (procs, logs), bases[0]
         code, raw, headers = _srv.request(cls.base, "/openapi.json", timeout=15)
@@ -221,7 +235,32 @@ class TestOpenapiContract(unittest.TestCase):
         self.assertEqual(code, 400, "sha256 is documented as required")
 
     def test_every_documented_get_path_answers(self):
-        self.assertEqual(check_paths(self.spec, self.base, self.rid, self.rids), [])
+        self.assertEqual(check_paths(self.spec, self.base, self.rid, self.rids, paid_status=503), [])
+
+    def test_paid_get_contract_distinguishes_unarmed_and_armed_quote(self):
+        paid_spec = {"paths": {PAID_PATH: self.spec["paths"][PAID_PATH]}}
+        code, _, headers = _srv.request(self.base, PAID_PATH)
+        self.assertEqual(code, 503)
+        self.assertNotIn("PAYMENT-REQUIRED", headers)
+
+        mocked = {**MOCK_X402_OFF, "ORPHO_X402_ALLOW_MOCK": "1",
+                  "ORPHO_X402_PAY_TO_ADDRESS": "0x" + "1" * 40,
+                  "ORPHO_X402_NETWORK": "eip155:84532", "SITE_URL": "https://orphograph.com"}
+        with tempfile.TemporaryDirectory() as data_dir:
+            with contextmanager(_srv.server_processes)(
+                    Path(data_dir), stub_calendars=True, egress_guard=True, **mocked) as base:
+                self.assertEqual(check_paths(paid_spec, base, self.rid, paid_status=402), [])
+                code, raw, headers = _srv.request(base, PAID_PATH)
+                self.assertEqual(code, 402)
+                self.assertIn("PAYMENT-REQUIRED",
+                              paid_spec["paths"][PAID_PATH]["get"]["responses"]["402"]["headers"])
+                raw_header = base64.b64decode(headers["PAYMENT-REQUIRED"], validate=True)
+                challenge = json.loads(raw)
+                self.assertEqual(json.loads(raw_header), challenge)
+                self.assertEqual(check_required(self.spec, "X402PaymentRequired", challenge), [])
+                self.assertEqual(challenge["resource"]["url"], "https://orphograph.com" + PAID_PATH)
+                self.assertEqual(challenge["extensions"]["bazaar"]["info"]["input"]["method"], "POST")
+            self.assertFalse((Path(data_dir) / "stub_egress_blocked.jsonl").exists())
 
     # -- folders: POST /api/anchor_folder, GET /api/verify_folder/{id}
     def test_documented_folder_example_anchors(self):
@@ -344,9 +383,16 @@ class TestOpenapiContract(unittest.TestCase):
 
         bad = copy.deepcopy(self.spec)
         bad["paths"]["/api/not-a-route"] = {"get": {}}
-        self.assertTrue(check_paths(bad, self.base, self.rid, self.rids))
+        self.assertTrue(check_paths(bad, self.base, self.rid, self.rids, paid_status=503))
+
+        bad = copy.deepcopy(self.spec)
+        del bad["paths"][PAID_PATH]["get"]["responses"]["503"]
+        self.assertIn(f"GET {PAID_PATH} does not document 503",
+                      check_paths(bad, self.base, self.rid, self.rids, paid_status=503))
+        self.assertIn(f"GET {PAID_PATH} -> 503 (expected 402)",
+                      check_paths(self.spec, self.base, self.rid, self.rids, paid_status=402))
         # The folder route called with a single anchor's id is not a 200.
-        self.assertTrue(check_paths(self.spec, self.base, self.rid))
+        self.assertTrue(check_paths(self.spec, self.base, self.rid, paid_status=503))
 
         bad = copy.deepcopy(self.spec)
         _schema(bad, "FolderAnchorRequest")["properties"]["invented_field"] = {"type": "string"}
@@ -369,7 +415,7 @@ class TestOpenapiContract(unittest.TestCase):
         bad = copy.deepcopy(self.spec)
         for prm in bad["paths"]["/api/verify_output/{receipt_id}"]["get"]["parameters"]:
             prm.pop("example", None)
-        self.assertTrue(check_paths(bad, self.base, self.rid))
+        self.assertTrue(check_paths(bad, self.base, self.rid, paid_status=503))
 
         bad = copy.deepcopy(self.spec)
         _schema(bad, "VerifyOutputResponse")["required"].append("not_sent_by_server")

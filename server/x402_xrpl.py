@@ -45,6 +45,7 @@ Stdlib only.
 from __future__ import annotations
 
 import decimal
+import hashlib
 import hmac
 import os
 import re
@@ -177,10 +178,11 @@ def _mac(ts_hex: str, rand_hex: str) -> str:
     return auth.keyed_hex(_INVOICE_LABEL, ts_hex + rand_hex)[:16]
 
 
-def mint_invoice_id(now: float | None = None) -> str:
+def mint_invoice_id(now: float | None = None, *, key: bytes | None = None) -> str:
     ts_hex = f"{int(time.time() if now is None else now) & 0xFFFFFFFF:08x}"
     rand_hex = secrets.token_hex(4)
-    mac = _mac(ts_hex, rand_hex)
+    mac = (_mac(ts_hex, rand_hex) if key is None else
+           hmac.new(key, _INVOICE_LABEL + (ts_hex + rand_hex).encode(), hashlib.sha256).hexdigest()[:16])
     return f"{ts_hex}-{rand_hex[:4]}-{rand_hex[4:]}-{mac[:4]}-{mac[4:]}"
 
 
@@ -223,6 +225,24 @@ def challenge_requirements() -> dict:
     return build_requirements(mint_invoice_id())
 
 
+
+def discovery_armed() -> bool:
+    """Advertise only when an installation can mint invoices without writes."""
+    if not armed():
+        return False
+    import auth
+    return bool(auth.existing_hmac_secret())
+
+
+def discovery_challenge_requirements() -> dict | None:
+    """Mint a payable quote with the existing identity; GET/HEAD must not create it."""
+    if not armed():
+        return None
+    import auth
+    key = auth.existing_hmac_secret()
+    return build_requirements(mint_invoice_id(key=key)) if key else None
+
+
 def requirements_for(accepted) -> dict | None:
     """Our requirements for the invoice a buyer's `accepted` names, or None
     when it names no invoice this server minted (expiry is checked
@@ -237,7 +257,7 @@ def requirements_for(accepted) -> dict | None:
 
 def health_state() -> dict:
     """Public /api/health view: on or off, never an address or a reason."""
-    on = armed()
+    on = discovery_armed()
     fac_host = urllib.parse.urlsplit(facilitator_url()).hostname if on else None
     return {"enabled": enabled(), "armed": on, "network": network() if on else None,
             "facilitator_host": fac_host, "config_problems": len(config_problems())}
