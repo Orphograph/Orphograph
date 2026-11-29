@@ -55,9 +55,15 @@ identity, read-only discovery omits that rail instead of creating a key.
 only when the paid lane is available and the XRPL invoice rail is ready.
 
 Coinbase's [Get discovered (Bazaar)](https://docs.cdp.coinbase.com/x402/seller/get-discovered)
-guide describes the public 402 validation, metadata screening, and first
-settled call that makes a resource eligible for indexing. Settlement,
-indexing, ranking, and continued listing are not assured by these changes.
+guide describes the public 402 validation, metadata screening, and a
+settled call that makes a resource eligible for indexing. The paid route
+describes its public timestamp receipts in x402 `resource.description` and
+advertises `data` and `verification` in `resource.tags`. These are seller
+discovery hints, not a way to set an Agentic.Market category. The seller
+manifest mirrors them. The validator can check deployed metadata without
+paying; it does not update the public index. A subsequent legitimate
+settlement through the CDP facilitator can trigger discovery again.
+Indexing, categorization, ranking, and continued listing are not assured.
 
 The companion MCP client keeps legacy routing by default. When
 `ORPHO_X402_PAID_ONLY=1` is enabled, a configured payer with a daily cap
