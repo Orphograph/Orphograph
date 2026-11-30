@@ -127,20 +127,20 @@
 <h2 id="rate-limits">Rate limits</h2>
 <table class="api-table">
   <thead>
-    <tr><th>Tier</th><th>Per-IP anchors</th><th>Batch size</th><th>Notes</th></tr>
+    <tr><th>Tier</th><th>IP-based allowance</th><th>Batch size</th><th>Notes</th></tr>
   </thead>
   <tbody>
     <tr>
       <td>Free</td>
       <td>3 / 24h / truncated IP</td>
-      <td>—</td>
-      <td>Token bucket; refills continuously at ~3/86400 tokens/sec. Hit it and you get <code>429</code>.</td>
+      <td>Up to 50 hashes per <code>/api/anchor/batch</code> call</td>
+      <td>Single anchors and batches share the allowance. A batch with at least one valid item uses one slot, not one per hash. The allowance refills continuously; an exhausted allowance returns <code>429</code>.</td>
     </tr>
     <tr>
       <td>Writer Pack ($5) or Pack of Two Hundred ($20), one-shot</td>
       <td>No IP limit</td>
-      <td>—</td>
-      <td>One credit consumed per receipt. Pack credits never expire.</td>
+      <td>Up to 50 hashes per <code>/api/anchor/batch</code> call</td>
+      <td>Pack credits apply per item, not per batch. Pack credits never expire.</td>
     </tr>
     <tr>
       <td>Standing Order ($9/mo)</td>
@@ -347,7 +347,8 @@ def anchor(path):
   </p>
 
   <h3>Auth</h3>
-  <p>Same model as <code>/api/anchor</code>. Pack tokens consume one credit per item; the rate limit applies once to the whole batch on the free tier. One difference: a batch sent with an <code>X-Pack-Token</code> that has no credits left, or does not exist, is answered <code>402</code> and nothing is charged. It does not fall back to the free tier, so a pack holder's batch never spends the free allowance by accident.</p>
+  <p>No credentials are required for an anonymous batch. A batch of 1 to 50 items with at least one valid item uses one slot from the same free allowance as <code>POST /api/anchor</code>. A batch containing only invalid items uses no slot. If the allowance is exhausted, a batch with a valid item returns <code>429</code> with <code>Retry-After</code> before submitting any item.</p>
+  <p>Pack tokens consume one credit per item. If a pack token is invalid or exhausted and there is no active Standing Order entitlement, the server returns <code>402</code> without using the free allowance. Active Standing Order credentials bypass the free limit.</p>
 
   <h3>Request</h3>
 <pre>POST /api/anchor/batch
