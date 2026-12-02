@@ -53,6 +53,39 @@
         }
       }
     },
+    "/api/anchor/batch": {
+      "post": {
+        "operationId": "anchorFingerprintBatch",
+        "security": [],
+        "summary": "Anchor up to 50 SHA-256 fingerprints in one request.",
+        "description": "No credentials are required. An anonymous batch with at least one valid item uses one slot from the same free allowance as POST /api/anchor: three slots per IP prefix, with one slot refilling about every eight hours. An all-invalid batch uses no slot. Each valid item is attempted independently and can receive its own receipt; this is not a single Merkle commitment. Active Standing Order credentials bypass the free limit. Pack tokens consume one credit per submitted item while credits remain. This route does not offer x402.",
+        "parameters": [
+          {"name": "X-Pack-Token", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Optional Pack claim code. If no active Standing Order applies, available credits are used per item."},
+          {"name": "X-Orpho-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Optional key for an active Standing Order subscription."}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/BatchAnchorRequest"},
+              "example": {"hashes": [{"hash_hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}, {"hash_hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "client_label": "second-item"}]}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch processed, possibly with per-item errors. Top-level ok does not mean that every item succeeded. Calendar acceptance is not Bitcoin confirmation.",
+            "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BatchAnchorResponse"}}}
+          },
+          "400": {"description": "Invalid JSON body, body size, or hashes array; no work was submitted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "402": {"description": "Supplied Pack token is invalid or exhausted, with no active Standing Order. The anonymous allowance was not used; this is not an x402 challenge.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "410": {"description": "The supplied L402 credential belongs to the retired Lightning payment lane.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "415": {"description": "Send a JSON body with Content-Type: application/json.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "429": {"description": "Free allowance exhausted; no items were submitted.", "headers": {"Retry-After": {"schema": {"type": "integer", "minimum": 1}, "description": "Seconds until a slot is available."}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+          "503": {"description": "Anchoring is temporarily unavailable.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}
+        }
+      }
+    },
     "/api/anchor/paid": {
       "get": {
         "operationId": "discoverPaidAnchor",
@@ -256,6 +289,73 @@
           "x402_settled": {"type": "boolean", "description": "x402-paid anchors only: the payment settled before the anchor ran."},
           "x402_payment_held": {"type": "boolean", "description": "x402-paid anchors only: true when the anchor reached no calendar and the identical request may retry on the money already paid."},
           "x402_replay": {"type": "boolean", "description": "Present (true) only when this answer is an identical retry served the receipt its payment already bought."}
+        }
+      },
+      "BatchAnchorRequest": {
+        "type": "object",
+        "description": "Send only fingerprints and optional labels, not file contents. Maximum body size is 64 KiB.",
+        "required": ["hashes"],
+        "properties": {
+          "hashes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "required": ["hash_hex"],
+              "properties": {
+                "hash_hex": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 digest in 64 lowercase hexadecimal characters."},
+                "sha512_hex": {"type": ["string", "null"], "pattern": "^[0-9a-f]{128}$", "description": "Optional SHA-512 digest of the same content; stored with the receipt."},
+                "client_label": {"type": ["string", "null"], "description": "Optional receipt label; shortened to 200 characters. Do not include confidential data."}
+              }
+            }
+          }
+        }
+      },
+      "BatchAnchorResponse": {
+        "type": "object",
+        "required": ["ok", "submitted", "succeeded", "failed", "results"],
+        "properties": {
+          "ok": {"const": true},
+          "submitted": {"type": "integer", "minimum": 1, "maximum": 50},
+          "succeeded": {"type": "integer", "minimum": 0, "maximum": 50},
+          "failed": {"type": "integer", "minimum": 0, "maximum": 50},
+          "results": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {"oneOf": [{"$ref": "#/components/schemas/BatchAnchorSuccess"}, {"$ref": "#/components/schemas/BatchAnchorFailure"}]}
+          }
+        }
+      },
+      "BatchAnchorSuccess": {
+        "type": "object",
+        "required": ["index", "ok", "receipt_id", "created_at", "client_label", "calendars_ok", "calendars_total", "calendars_distinct_ok", "calendars_distinct_total", "low_redundancy", "credit_refunded", "receipt_url", "badge_url"],
+        "properties": {
+          "index": {"type": "integer", "minimum": 0, "maximum": 49},
+          "ok": {"const": true},
+          "receipt_id": {"type": "string"},
+          "created_at": {"type": "string"},
+          "client_label": {"type": ["string", "null"]},
+          "calendars_ok": {"type": "integer", "minimum": 0},
+          "calendars_total": {"type": "integer", "minimum": 0},
+          "calendars_distinct_ok": {"type": "integer", "minimum": 0},
+          "calendars_distinct_total": {"type": "integer", "minimum": 0},
+          "low_redundancy": {"type": "boolean"},
+          "credit_refunded": {"type": "boolean"},
+          "receipt_url": {"type": "string", "format": "uri"},
+          "badge_url": {"type": "string", "format": "uri"}
+        }
+      },
+      "BatchAnchorFailure": {
+        "type": "object",
+        "required": ["index", "ok", "error"],
+        "properties": {
+          "index": {"type": "integer", "minimum": 0, "maximum": 49},
+          "ok": {"const": false},
+          "error": {"type": "string"},
+          "credit_refunded": {"type": "boolean"},
+          "client_label": {"type": ["string", "null"]}
         }
       },
       "PaidAnchorRequest": {
