@@ -5,6 +5,11 @@
     "version": "1.0.0",
     "summary": "Anchor a SHA-256 fingerprint to Bitcoin through OpenTimestamps and get a verifiable receipt.",
     "description": "A receipt proves WHEN a fingerprint existed: that a file or hash existed at a point in time. It does not establish who made it, who owns it, or that it is original, and it is not a notarisation or legal advice. File contents never reach the server: the client computes the SHA-256 and sends only the fingerprint. Verification is free and needs no account. This document covers the single-fingerprint lane an agent uses most and folder (agent-run) anchors; lineage is described in https://orphograph.com/llms.txt.",
+    "contact": {
+      "name": "Orphograph",
+      "email": "hello@orphograph.com",
+      "url": "https://orphograph.com"
+    },
     "license": {
       "name": "MIT (open-source verifier and MCP server)",
       "url": "https://github.com/Orphograph/Orphograph/blob/master/LICENSE"
