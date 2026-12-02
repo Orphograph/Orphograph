@@ -22,6 +22,7 @@
     "/api/anchor": {
       "post": {
         "operationId": "anchorFingerprint",
+        "security": [],
         "summary": "Anchor one SHA-256 fingerprint.",
         "description": "Free tier: three anchors per 24 hours per client, no account. Past it, send a Pack claim code (X-Pack-Token), a Standing Order API key (X-Orpho-Api-Key), or pay for this one anchor with x402. x402 runs on Base mainnet (eip155:8453) in USDC: one anchor costs 1 cent (amount 10000, USDC has 6 decimals), and GET /api/health shows the live x402.network and x402.price_atomic before you pay. One x402 authorization buys one anchor. Retrying is safe: resending the identical request (same signed authorization, same body) after it bought its anchor answers 200 with that same receipt, x402_replay: true and the original PAYMENT-RESPONSE header; nothing is anchored or charged again. The same authorization with any other body is refused with 401 and names no receipt.",
         "parameters": [
@@ -68,6 +69,7 @@
       },
       "post": {
         "operationId": "anchorFingerprintPaid",
+        "x-payment-info": {"protocols": [{"x402": {}}], "price": {"mode": "fixed", "currency": "USD", "amount": "0.01"}},
         "summary": "Anchor one SHA-256 fingerprint through x402 only.",
         "description": "When x402 is armed, an anonymous unsigned request receives 402 before the body is validated, even with a fresh free quota. Before any signed payment is processed, the request must contain a valid JSON body. Publishing this contract does not establish a catalog listing or settlement. This lane does not use free quota, Pack credits, or a subscription as payment. The challenge describes this exact resource, https://orphograph.com/api/anchor/paid. This is an anonymous public-receipt lane; account and credit credentials, X-PAYMENT, and private or other unsupported fields are refused. The legacy /api/anchor route is unchanged. A settled payment and a pending Bitcoin proof are distinct outcomes.",
         "parameters": [
@@ -103,6 +105,7 @@
     "/api/verify/{receipt_id}": {
       "get": {
         "operationId": "verifyReceipt",
+        "security": [],
         "summary": "Receipt status from the office's record (free, no account).",
         "description": "Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
@@ -115,6 +118,7 @@
     "/api/verify_output/{receipt_id}": {
       "get": {
         "operationId": "verifyOutput",
+        "security": [],
         "summary": "Check an output you received against a receipt (free, no account).",
         "description": "Send the SHA-256 of the output, computed by you. For a single anchor, match is true when it equals the anchored hash. For a folder or agent-run anchor, match is true when it equals one leaf's file digest; the answer then carries an inclusion proof for that leaf (RFC 6962 node hashing, the same proof /api/inclusion_proof serves) that you can recompute to anchored_hash_sha256 offline. When the receipt's paths are not visible to you, path_visible is false and the path is withheld; the proof starts from leaf_hex. A mismatch is still a 200 with match false. Shows this exact output existed by the anchor time. It does not show who produced it or that it is correct.",
         "parameters": [
@@ -131,6 +135,7 @@
     "/api/anchor_folder": {
       "post": {
         "operationId": "anchorFolder",
+        "security": [],
         "summary": "Anchor a folder or an agent run: one Merkle root over many file digests.",
         "description": "The client builds an orphograph-merkle-v1-rfc6962 manifest (one leaf per file: its relative path and SHA-256, computed by the client) and sends only the manifest; file contents never reach the server. The server re-derives every leaf and the root from the manifest and refuses one whose root does not follow from its leaves, then anchors the root exactly like /api/anchor. An agent run is the same call with leaf paths step-000001, step-000002, ... (one leaf per step output). Free tier, Pack and Standing Order apply as on /api/anchor; x402 is not accepted on this path. The body is either {manifest, ...options} or the raw manifest as the top-level object. Paths are shown only to the receipt's owner unless paths_public is true.",
         "parameters": [
@@ -159,6 +164,7 @@
     "/api/verify_folder/{receipt_id}": {
       "get": {
         "operationId": "verifyFolder",
+        "security": [],
         "summary": "A folder or agent-run receipt with its stored manifest (free, no account).",
         "description": "Returns the receipt record and the manifest it anchored. With the manifest, anyone can recompute each leaf and the root offline and check the root against the receipt's .ots files. Leaf paths are withheld (paths_redacted: true) from everyone but the owner unless the receipt was anchored with paths_public; leaf digests, sizes and order are always shown.",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
@@ -172,6 +178,7 @@
     "/api/receipt/{receipt_id}": {
       "get": {
         "operationId": "getReceipt",
+        "security": [],
         "summary": "The receipt record (same body as /api/verify/{receipt_id}).",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
@@ -183,6 +190,7 @@
     "/r/{receipt_id}": {
       "get": {
         "operationId": "receiptPage",
+        "security": [],
         "summary": "Human-readable receipt page (HTML).",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {"200": {"description": "HTML page.", "content": {"text/html": {}}}, "404": {"description": "No receipt with that id."}}
@@ -191,6 +199,7 @@
     "/api/stats": {
       "get": {
         "operationId": "getStats",
+        "security": [],
         "summary": "Public anchor counts and calendar status.",
         "description": "Aggregate counts only: no receipt ids, labels, paths or accounts.",
         "responses": {"200": {"description": "Counts.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StatsResponse"}}}}}
@@ -199,6 +208,7 @@
     "/llms.txt": {
       "get": {
         "operationId": "getLlmsTxt",
+        "security": [],
         "summary": "Plain-text summary of the service for AI readers.",
         "responses": {"200": {"description": "text/plain", "content": {"text/plain": {}}}}
       }
