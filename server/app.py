@@ -3883,6 +3883,7 @@ class Handler(BaseHTTPRequestHandler):
         x402_paid = None   # the SettleResponse this anchor is paid by
         x402_state = None
         x402_charge_owner = ""   # owner_id recorded with the charge (held redemption)
+        x402_recipient_recovery = False
         x402_on_xrpl = False     # paid with the optional XRPL accept (x402_xrpl.py)
         # Only an ARMED rail reads the header. Unarmed (production until the
         # founder sets a pay-to address) the header is ignored and every path
@@ -3934,12 +3935,52 @@ class Handler(BaseHTTPRequestHandler):
                             or not x402.resource_url_matches(resource_url, expected_resource)
                             or not x402.resource_url_matches(extra_url, expected_resource)
                             or not isinstance(accepted, dict)
-                            or not isinstance(x402_payload.get("payload"), dict)
-                            or not x402.accepted_matches(accepted, x402_requirements,
-                                                         x402_bind_extra)):
+                            or not isinstance(x402_payload.get("payload"), dict)):
                         _json_response(self, 400, {
                             "error": "x402 payment does not match the quoted paid-anchor resource"})
                         return
+                    if not x402.accepted_matches(accepted, x402_requirements,
+                                                 x402_bind_extra):
+                        # Only exact, already-settled Base requests can
+                        # recover after a recipient change. Never send old
+                        # terms to the facilitator or accept new old-payee
+                        # payments. Keep the original route and body binding.
+                        authorization = x402_payload["payload"].get("authorization")
+                        signed_to = (authorization.get("to")
+                                     if isinstance(authorization, dict) else None)
+                        base_recipient_changed = (
+                            not x402_on_xrpl
+                            and x402_requirements.get("network") == "eip155:8453"
+                            and isinstance(signed_to, str)
+                            and signed_to.lower() != x402_requirements["payTo"].lower()
+                            and x402.accepted_matches(
+                                accepted, {**x402_requirements, "payTo": signed_to},
+                                x402_bind_extra))
+                        previous_state = None
+                        if base_recipient_changed:
+                            try:
+                                previous_state, _ = x402.settlement_state(
+                                    x402.payment_identifier(x402_payload),
+                                    x402.payment_digest(x402_payload),
+                                    x402.request_digest(
+                                        {"route": _PAID_ANCHOR_PATH, "body": payload}))
+                            except x402.ClaimSetUnavailable:
+                                _json_response(self, 503, {
+                                    "error": "cannot read x402 settlement state",
+                                    "hint": "Nothing was submitted by this retry. Do not sign "
+                                            "a fresh authorization if the earlier outcome is uncertain."})
+                                return
+                        if previous_state not in ("held", "delivered"):
+                            _json_response(self, 400, {
+                                "error": "x402 payment does not match the quoted paid-anchor resource",
+                                **({"hint": "If you already submitted this payment, contact support "
+                                            "before signing a new authorization."}
+                                   if base_recipient_changed else {})})
+                            return
+                        # Hold a process-local marker so a subsequent
+                        # state lookup cannot send this old authorization
+                        # to the facilitator, even if the ledger regresses.
+                        x402_recipient_recovery = True
                 elif any(hint is not None and x402.resource_url_matches(
                         hint, _anchor_resource_url(_PAID_ANCHOR_PATH))
                          for hint in (resource_url, extra_url)):
@@ -3974,6 +4015,12 @@ class Handler(BaseHTTPRequestHandler):
                                 "payment records right now. This request moved "
                                 "no money and made no anchor; resubmit the "
                                 "identical request shortly."})
+                    return
+                if x402_recipient_recovery and x402_state not in ("held", "delivered"):
+                    _json_response(self, 503, {
+                        "error": "cannot confirm previously settled x402 payment",
+                        "hint": "Nothing was submitted by this retry. Contact support before "
+                                "signing a fresh authorization."})
                     return
                 if x402_state == "delivered":
                     # Safe retry: the identical request (same signed payload,
