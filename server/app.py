@@ -3247,6 +3247,13 @@ class Handler(BaseHTTPRequestHandler):
         # shipped. Two pages describing one product drift apart, so this is a
         # redirect rather than a second page — same reasoning as the private-
         # path rule below: one canonical set of claim wording, never two.
+        if path in ("/contact", "/contact.html"):
+            self.send_response(301)
+            self.send_header("Location", "/support")
+            self.send_header("Content-Length", "0")
+            _security_headers(self)
+            self.end_headers()
+            return
         if path in ("/docs/mcp", "/docs/mcp.html"):
             self.send_response(301)
             self.send_header("Location", "/mcp")
