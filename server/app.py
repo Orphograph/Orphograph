@@ -777,26 +777,18 @@ def _x402_had_earlier_attempt(ident: str) -> bool:
         return True   # unknown history reads as the careful case
 
 
-def _x402_refund_owed_body(tx, network: str, *, recorded: bool) -> dict:
-    """Buyer-facing body for a broadcast that did not deliver an anchor.
-
-    No payer address. The transaction id is the customer's proof. A repeat
-    of the identical request is told the same state and is not settled again.
+def _x402_refund_review_body(tx, network: str, *, recorded: bool) -> dict:
+    """An explicit facilitator failure tied to the original broadcast.
+    The office must reconcile the actual transfer before making refunds.
     """
-    if recorded:
-        hint = ("The transfer was broadcast and this call did not deliver an anchor. "
-                "A refund-owed state is recorded for this payment. Resubmitting this "
-                "identical request does not settle again and does not create an anchor. "
-                "Do not sign a fresh authorization until this transaction is resolved; "
-                "contact support with the transaction id.")
-    else:
-        hint = ("The transfer was broadcast and this call did not deliver an anchor. "
-                "The office could not write the refund-owed record. Keep the transaction "
-                "id and contact support with it. Do not sign a fresh authorization "
-                "until this transaction is resolved.")
+    hint = ("The facilitator reported a failure for this broadcast. No anchor was made. "
+            "The actual transfer and any refund need office review. "
+            "Contact support with the transaction id before signing a fresh authorization.")
+    if not recorded:
+        hint += " The office could not write the review record; keep the transaction id."
     return {
-        "error": "x402 settlement unresolved after broadcast",
-        "x402_refund_owed": True,
+        "error": "x402 settlement requires office review",
+        "x402_refund_review": True,
         "x402_transaction": tx,
         "x402_network": network,
         "hint": hint,
@@ -4123,9 +4115,9 @@ class Handler(BaseHTTPRequestHandler):
                                     "a fresh authorization."})
                         return
                     if x402_refund is not None:
-                        # Identical retry of a recorded refund-owed payment.
-                        # Do not call the facilitator: that can broadcast again.
-                        _json_response(self, 503, _x402_refund_owed_body(
+                        # Identical retry of a broadcast flagged for office review.
+                        # Do not call the facilitator again.
+                        _json_response(self, 503, _x402_refund_review_body(
                             x402_refund.get("tx_hash"),
                             x402_refund.get("network") or x402_requirements["network"],
                             recorded=True))
@@ -4194,6 +4186,30 @@ class Handler(BaseHTTPRequestHandler):
                                     "support with its transaction id first."})
                         return
                     x402_payer = verify_result.get("payer")
+                    pending_recorded = x402_pending is not None
+                    recorded_pending_tx = (x402_pending or {}).get("tx_hash")
+
+                    def remember_pending(result: dict) -> bool:
+                        nonlocal pending_recorded, recorded_pending_tx
+                        tx = result.get("transaction")
+                        if pending_recorded and recorded_pending_tx == tx:
+                            return True
+                        try:
+                            x402.record_attempt(
+                                ident=x402_ident, digest=x402_digest,
+                                amount_atomic=x402_requirements["amount"],
+                                asset_addr=x402_requirements["asset"],
+                                network_id=x402_requirements["network"],
+                                payer=result.get("payer") or x402_payer,
+                                request_digest=x402_request_digest, tx_hash=tx,
+                                reason=x402.SETTLEMENT_PENDING)
+                        except OSError as e:
+                            sys.stderr.write(f"[x402] pending attempt row not written: {e}\n")
+                            return False
+                        recorded_pending_tx = tx
+                        pending_recorded = True
+                        return True
+
                     # Settle NOW. A facilitator that does not answer leaves
                     # the on-chain outcome unknown: an audit-only attempt
                     # row is written (settled=false; it never counts as a
@@ -4202,7 +4218,9 @@ class Handler(BaseHTTPRequestHandler):
                     # reason); it counts for nothing and the same payload
                     # may try again.
                     try:
-                        x402_paid = x402.settle(facilitator_payload, x402_requirements)
+                        x402_paid = x402.settle(
+                            facilitator_payload, x402_requirements, pending=x402_pending,
+                            remember_pending=remember_pending)
                     except x402.FacilitatorUnavailable as e:
                         # The transfer may or may not have landed. The
                         # attempt is recorded (it counts for nothing as
@@ -4256,7 +4274,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "transfer to the pay-to address before signing a "
                                     "fresh authorization."})
                         return
-                    broadcast_unresolved = bool(x402_paid.pop("refundOwed", False)) if isinstance(x402_paid, dict) else False
+                    refund_review = x402_paid.pop("refundReview", False)
                     if x402.is_settlement_pending(x402_paid):
                         # Finding D1: settlement_pending is NON-terminal (x402
                         # v2 spec section 9; CDP settlement-pending guide). The
@@ -4268,18 +4286,15 @@ class Handler(BaseHTTPRequestHandler):
                         # once it confirms. Never a 402 (that asks for a new
                         # payment, which can charge twice) and never a 502.
                         pending_tx = x402_paid.get("transaction")
-                        try:
-                            x402.record_attempt(
-                                ident=x402_ident, digest=x402_digest,
-                                amount_atomic=x402_requirements["amount"],
-                                asset_addr=x402_requirements["asset"],
-                                network_id=x402_requirements["network"],
-                                payer=x402_paid.get("payer") or x402_payer,
-                                request_digest=x402_request_digest,
-                                tx_hash=pending_tx if isinstance(pending_tx, str) else None,
-                                reason=x402.SETTLEMENT_PENDING)
-                        except OSError as e2:
-                            sys.stderr.write(f"[x402] pending attempt row not written: {e2}\n")
+                        if not remember_pending(x402_paid):
+                            _json_response(self, 503, {
+                                "error": "x402 settlement pending but could not be recorded",
+                                "x402_settlement_pending": True,
+                                "x402_transaction": pending_tx,
+                                "x402_network": x402_requirements["network"],
+                                "hint": "No anchor was made. Keep the transaction id and contact "
+                                        "support before resubmitting or signing a fresh authorization."})
+                            return
                         _json_response(self, 503, {
                             "error": "x402 settlement pending",
                             "x402_settlement_pending": True,
@@ -4290,18 +4305,16 @@ class Handler(BaseHTTPRequestHandler):
                                     "not seen yet. No anchor was made. Resubmit the "
                                     "identical request (same payment payload, same body) "
                                     "after the retry delay; it is delivered once the "
-                                    "transfer confirms. Do not sign a fresh "
+                                    "transfer confirms. If it remains unresolved, contact support "
+                                    "with the transaction id. Do not sign a fresh "
                                     "authorization while this transaction is pending."},
                             headers=(("Retry-After", str(_X402_PENDING_RETRY_SEC)),))
                         return
-                    if not x402_paid.get("success") and (broadcast_unresolved or x402_pending is not None):
-                        # The facilitator broadcast this payment and the retry
-                        # did not confirm it. Do not tell the buyer that nothing
-                        # moved, and do not ask for a second authorization.
+                    if refund_review and not x402_paid.get("success"):
+                        # This failure names the original broadcast, but is
+                        # not proof that funds moved or a refund is owed.
                         tx = x402_paid.get("transaction")
-                        if not isinstance(tx, str) or not tx:
-                            tx = (x402_pending or {}).get("tx_hash")
-                        network_id = x402_paid.get("network") or x402_requirements["network"]
+                        network_id = x402_requirements["network"]
                         recorded = True
                         try:
                             x402.record_settlement(
@@ -4315,8 +4328,8 @@ class Handler(BaseHTTPRequestHandler):
                                 digest=x402_digest, request_digest=x402_request_digest)
                         except OSError as e2:
                             recorded = False
-                            sys.stderr.write(f"[x402] refund-owed row not written: {e2}\n")
-                        _json_response(self, 503, _x402_refund_owed_body(
+                            sys.stderr.write(f"[x402] refund-review row not written: {e2}\n")
+                        _json_response(self, 503, _x402_refund_review_body(
                             tx if isinstance(tx, str) else None, network_id, recorded=recorded))
                         return
                     try:
