@@ -23,9 +23,17 @@ jobs:
         with:
           python-version: '3.12'
       - name: Diff public listings against the price catalog
-        run: python3 tools/check_published_prices.py --report /tmp/price-report.md
+        id: price_check
+        run: |
+          code=0
+          python3 tools/check_published_prices.py --report /tmp/price-report.md || code=$?
+          case "$code" in
+            0) echo "verified_drift=false" >> "$GITHUB_OUTPUT" ;;
+            10) echo "verified_drift=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
       - name: Open an issue when a listing disagrees
-        if: failure()
+        if: success() && steps.price_check.outputs.verified_drift == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -15,10 +15,10 @@ def note(catalog: dict) -> str:
     direct = f"{cents / 100:.2f}"
     return (
         f"Direct x402 is {direct} {asset} on Base for one public commitment. "
-        f"The last published ACP price is {acp['bitcoin_timestamp_receipt']} {asset} "
+        f"Historical ACP terms were {acp['bitcoin_timestamp_receipt']} {asset} "
         f"for a managed timestamp job and {acp['verify_receipt']} {asset} for a managed check. "
-        "ACP adds escrow and marketplace fees. "
-        "The direct x402 price does not include that escrow or those marketplace fees. "
-        "The live quote is binding. "
+        "ACP uses escrow; verify current offers, availability and fees separately. "
+        "Direct x402 does not include marketplace escrow. "
+        "Use the live x402 quote for that route. "
         "Bitcoin, Base, XRPL, and Ed25519 are not post-quantum."
     )

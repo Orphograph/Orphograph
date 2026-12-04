@@ -26,7 +26,8 @@ def test_config_note_matches_the_generator_sentence():
     assert text == public_config.snapshot()["price_note"]
     assert "Direct x402 is 0.01 USDC" in text
     assert "0.50 USDC" in text
-    assert "ACP adds escrow and marketplace fees" in text
+    assert "Historical ACP terms were 0.50 USDC" in text
+    assert "verify current offers, availability and fees separately" in text
     assert "not post-quantum" in text
     assert "quantum-proof" not in text
 
@@ -37,20 +38,63 @@ def test_generated_docs_contain_the_note():
         assert note in (ROOT / rel).read_text(encoding="utf-8"), rel
 
 
-def test_listing_judge_flags_only_a_parsed_disagreement():
-    mod = _load("check_published_prices", ROOT / "tools/check_published_prices.py")
-    match = mod.judge_text(CATALOG, price_note.note(CATALOG))
-    assert match == {"status": "verified", "drift": False, "detail": "parsed prices match the catalog"}
-    drifted = mod.judge_text(CATALOG, "Direct x402 is 0.50 USDC on Base for one public commitment.")
-    assert drifted["drift"] is True and drifted["status"] == "verified"
-    missing = mod.judge_text(CATALOG, "no prices on this page")
-    assert missing["drift"] is False and missing["status"] == "unverified"
-    bazaar = mod.judge_bazaar(CATALOG, {"resources": [{"accepts": [
-        {"network": "eip155:8453", "amount": "10000"},
-        {"network": "xrpl:0", "amount": "0.01", "payTo": "rNotIncluded"},
-    ]}]})
-    assert bazaar["drift"] is False and "rNotIncluded" not in bazaar["detail"]
-    wrong = mod.judge_bazaar(CATALOG, {"resources": [{"accepts": [
-        {"network": "eip155:8453", "amount": "500000"}]}]})
-    assert wrong["drift"] is True
-    assert "0x" not in mod.scrub("paid 0x" + "ab" * 20)
+def test_price_check_is_source_specific_and_fails_closed():
+    from datetime import datetime, timezone
+    from urllib.error import HTTPError
+
+    m = _load("check_published_prices", ROOT / "tools/check_published_prices.py")
+    now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+    fresh = "2026-12-04T11:00:00Z"
+    amount = {"scheme": "exact", "network": m.BASE, "asset": m.USDC, "amount": "10000"}
+    bazaar = {
+        "resource": m.ROUTE, "type": "http", "x402Version": 2, "lastUpdated": fresh,
+        "extensions": {"bazaar": {"info": {"input": {"method": "POST"}}}},
+        "accepts": [
+            amount,
+            {**amount, "network": "eip155:1", "amount": "10000000"},
+            {**amount, "asset": "not-usdc", "amount": "20000"},
+        ],
+    }
+    search = {"data": [{"slug": "fixture", "base_url": m.ORIGIN}], "meta": {"total_pages": 1}}
+    directory = {"data": {"slug": "fixture", "base_url": m.ORIGIN, "endpoints": [{
+        "method": "POST", "path": "/api/anchor/paid", "is_active": True, "last_seen_at": fresh,
+        "pricing": [{"scheme": "exact", "network_caip2": m.BASE, "asset_address": m.USDC, "price": "20000",
+                     "pay_to": "NEVER PRINT @owner https://untrusted.example"}],
+    }]}}
+    by_url = {
+        m.BAZAAR: {"items": [{**bazaar,"resource": m.ROUTE + "-fake"}, bazaar]},
+        m.X402_SEARCH: search,
+        m.X402_INDEX + "/fixture": directory,
+    }
+    wanted = m.expected(CATALOG)
+    found = m.observe(by_url.__getitem__, now, wanted)
+    assert found == {"Coinbase Bazaar": ("match", 10000), "x402 List": ("drift", 20000)}
+    text = m.report(found, wanted)
+    assert "verified drift" in text and "verified match" in text
+    assert "NEVER PRINT" not in text and "@owner" not in text and "untrusted.example" not in text
+    assert "fixture" not in text and "Historical" not in text  # No raw payload or exact seller data.
+    directory["data"]["endpoints"][0]["pricing"][0]["price"] = "x\n@owner"
+    assert m.observe(by_url.__getitem__, now, wanted)["x402 List"] == ("unconfirmed", None)
+    by_url[m.BAZAAR] = {"items": [{**bazaar, "lastUpdated": "2026-11-01T00:00:00Z"}]}
+    assert m.observe(by_url.__getitem__, now, wanted)["Coinbase Bazaar"] == ("unconfirmed", None)
+    assert m.bazaar_amount({"items": [{**bazaar,"extensions":{}}]}, now) is None
+    assert m.bazaar_amount({"items": [bazaar,bazaar]}, now) is None
+    assert m.bazaar_amount({"items": [{**bazaar,"accepts":[amount,amount]}]}, now) is None
+    assert m.bazaar_amount({"items": [{**bazaar,"accepts":[{**amount,"scheme":"upto"}]}]}, now) is None
+
+    def error(url):
+        raise HTTPError(url, 402, "malicious remote reason @owner", {}, None)
+
+    unavailable = m.observe(error, now, wanted)
+    assert all(state == "source_error" for state, _ in unavailable.values())
+    assert "malicious" not in m.report(unavailable, wanted)
+    unsupported = m.observe(lambda _: {"unexpected": []}, now, wanted)
+    assert all(state == "shape_error" for state, _ in unsupported.values())
+
+
+def test_issue_step_only_runs_for_reserved_drift_status():
+    source = (ROOT / ".github/workflows/price-listing-drift.yml").read_text()
+    assert "10) echo \"verified_drift=true\"" in source
+    assert "*) exit \"$code\" ;;" in source
+    assert "if: success() && steps.price_check.outputs.verified_drift == 'true'" in source
+    assert "if: failure()" not in source
