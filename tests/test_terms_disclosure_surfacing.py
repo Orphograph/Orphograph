@@ -28,13 +28,13 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 TERMS = (WEB / "terms.html").read_text()
 PRICING = (WEB / "pricing.html").read_text()
-CONFIG = (ROOT / "server" / "public_config.py").read_text()
+import json
+
+CATALOG = json.loads((ROOT / "server/prices.json").read_text(encoding="utf-8"))
 
 
 def _default(env_name: str) -> int:
-    m = re.search(r'_int_env\("%s",\s*(\d+)\)' % env_name, CONFIG)
-    assert m, f"{env_name} default not found in public_config.py"
-    return int(m.group(1))
+    return CATALOG["card_defaults"][env_name]
 
 
 class TestTermsCoverTheCatalog(unittest.TestCase):

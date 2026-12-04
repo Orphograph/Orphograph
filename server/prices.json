@@ -1,0 +1,16 @@
+{
+  "card_defaults": {
+    "PACK_PRICE_USD": 5,
+    "PACK_CREDIT_COUNT": 25,
+    "PACK50_PRICE_USD": 20,
+    "PACK50_CREDIT_COUNT": 200,
+    "PERSONAL_MONTHLY_USD": 9
+  },
+  "x402_default_cents": 1,
+  "acp_last_published": {
+    "asset": "USDC",
+    "bitcoin_timestamp_receipt": "0.50",
+    "verify_receipt": "0.25",
+    "fulfillment_open": false
+  }
+}

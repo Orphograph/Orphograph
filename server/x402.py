@@ -350,7 +350,9 @@ def pay_to() -> str:
 # Verification is never charged. 1 cent is the floor this rail can express
 # (USDC atomic units are derived from cents) and stays above the CDP
 # facilitator's own $0.001 per on-chain settlement after its free tier.
-DEFAULT_PRICE_CENTS = 1
+DEFAULT_PRICE_CENTS = json.loads(
+    Path(__file__).with_name("prices.json").read_text(encoding="utf-8")
+)["x402_default_cents"]
 
 
 def price_problem() -> str | None:
