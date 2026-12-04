@@ -9,6 +9,7 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import urlencode
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = ROOT / "server/prices.json"
@@ -16,7 +17,9 @@ ROUTE = "https://orphograph.com/api/anchor/paid"
 ORIGIN = "https://orphograph.com"
 BASE = "eip155:8453"
 USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
-BAZAAR = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/resources?limit=100"
+BAZAAR = "https://api.cdp.coinbase.com/platform/v2/x402/discovery/search?" + urlencode({
+    "urlSubstring": ROUTE, "network": BASE, "asset": USDC, "scheme": "exact",
+})
 X402_INDEX = "https://x402-list.com/api/v1/services"
 X402_SEARCH = X402_INDEX + "?q=orphograph&per_page=25"
 DRIFT_EXIT = 10
@@ -95,9 +98,12 @@ def _bazaar_method(resource):
 
 
 def bazaar_amount(payload, now):
-    items = payload.get("items")
-    if not isinstance(items, list):
-        raise ValueError("unsupported Coinbase list")
+    items = payload.get("resources")
+    if (payload.get("x402Version") != 2 or not isinstance(items, list)
+            or type(payload.get("partialResults")) is not bool):
+        raise ValueError("unsupported Coinbase search")
+    if payload["partialResults"]:
+        return None  # An incomplete search can hide another exact row.
     exact = [row for row in items if isinstance(row, dict)
              and row.get("resource") == ROUTE and row.get("type") == "http"
              and row.get("x402Version") == 2 and _bazaar_method(row) == "POST"]

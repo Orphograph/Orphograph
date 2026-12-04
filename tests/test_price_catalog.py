@@ -41,6 +41,7 @@ def test_generated_docs_contain_the_note():
 def test_price_check_is_source_specific_and_fails_closed():
     from datetime import datetime, timezone
     from urllib.error import HTTPError
+    from urllib.parse import parse_qs, urlsplit
 
     m = _load("check_published_prices", ROOT / "tools/check_published_prices.py")
     now = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
@@ -61,8 +62,17 @@ def test_price_check_is_source_specific_and_fails_closed():
         "pricing": [{"scheme": "exact", "network_caip2": m.BASE, "asset_address": m.USDC, "price": "20000",
                      "pay_to": "NEVER PRINT @owner https://untrusted.example"}],
     }]}}
+    def results(*rows, partial=False):
+        return {"resources": list(rows), "x402Version": 2, "partialResults": partial}
+
+    query = urlsplit(m.BAZAAR)
+    assert query.path.endswith("/discovery/search")
+    assert parse_qs(query.query) == {
+        "urlSubstring": [m.ROUTE], "network": [m.BASE],
+        "asset": [m.USDC], "scheme": ["exact"],
+    }
     by_url = {
-        m.BAZAAR: {"items": [{**bazaar,"resource": m.ROUTE + "-fake"}, bazaar]},
+        m.BAZAAR: results({**bazaar, "resource": m.ROUTE + "-fake"}, bazaar),
         m.X402_SEARCH: search,
         m.X402_INDEX + "/fixture": directory,
     }
@@ -75,12 +85,14 @@ def test_price_check_is_source_specific_and_fails_closed():
     assert "fixture" not in text and "Historical" not in text  # No raw payload or exact seller data.
     directory["data"]["endpoints"][0]["pricing"][0]["price"] = "x\n@owner"
     assert m.observe(by_url.__getitem__, now, wanted)["x402 List"] == ("unconfirmed", None)
-    by_url[m.BAZAAR] = {"items": [{**bazaar, "lastUpdated": "2026-11-01T00:00:00Z"}]}
+    by_url[m.BAZAAR] = results(bazaar, partial=True)
     assert m.observe(by_url.__getitem__, now, wanted)["Coinbase Bazaar"] == ("unconfirmed", None)
-    assert m.bazaar_amount({"items": [{**bazaar,"extensions":{}}]}, now) is None
-    assert m.bazaar_amount({"items": [bazaar,bazaar]}, now) is None
-    assert m.bazaar_amount({"items": [{**bazaar,"accepts":[amount,amount]}]}, now) is None
-    assert m.bazaar_amount({"items": [{**bazaar,"accepts":[{**amount,"scheme":"upto"}]}]}, now) is None
+    by_url[m.BAZAAR] = results({**bazaar, "lastUpdated": "2026-11-01T00:00:00Z"})
+    assert m.observe(by_url.__getitem__, now, wanted)["Coinbase Bazaar"] == ("unconfirmed", None)
+    assert m.bazaar_amount(results({**bazaar, "extensions": {}}), now) is None
+    assert m.bazaar_amount(results(bazaar, bazaar), now) is None
+    assert m.bazaar_amount(results({**bazaar, "accepts": [amount, amount]}), now) is None
+    assert m.bazaar_amount(results({**bazaar, "accepts": [{**amount, "scheme": "upto"}]}), now) is None
 
     def error(url):
         raise HTTPError(url, 402, "malicious remote reason @owner", {}, None)
