@@ -5,8 +5,11 @@ import html
 import json
 from pathlib import Path
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "server"))
+import price_note  # noqa: E402
 
 
 def replace(doc, key, content):
@@ -18,10 +21,11 @@ def replace(doc, key, content):
     return rendered
 
 
-def generate(catalog, readme, docs):
+def generate(catalog, readme, docs, root_readme):
     c = catalog["card_defaults"]
     a = catalog["acp_last_published"]
     price = Decimal(catalog["x402_default_cents"]) / 100
+    explanation = price_note.note(catalog)
     table = f"""
 | Tier | Cap | Price |
 |---|---|---|
@@ -31,17 +35,15 @@ def generate(catalog, readme, docs):
 | Standing Order | Active monthly subscription | ${c['PERSONAL_MONTHLY_USD']} / month |
 | Direct x402 | One public commitment per paid call | {price:.2f} USDC on Base by default |
 
-The direct x402 quote supplies the binding price. The last published Virtuals
-ACP terms were {a['bitcoin_timestamp_receipt']} {a['asset']} for a managed timestamp
-job and {a['verify_receipt']} {a['asset']} for a managed check. The marketplace
-job uses escrow and returns a deliverable; do not assume availability or a fee
-breakdown. Verify current ACP terms separately.
+{explanation}
 
 """
     readme = replace(readme, "package-prices", table)
     for key, offer in (("acp-timestamp", "bitcoin_timestamp_receipt"), ("acp-verify", "verify_receipt")):
         docs = replace(docs, key, f"Last published price {html.escape(a[offer])} {html.escape(a['asset'])}.")
-    return readme, docs
+    docs = replace(docs, "price-note", html.escape(explanation))
+    root_readme = replace(root_readme, "price-note", "\n" + explanation + "\n")
+    return readme, docs, root_readme
 
 
 def main():
@@ -49,7 +51,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args()
     catalog = json.loads((ROOT / "server/prices.json").read_text(encoding="utf-8"))
-    paths = [ROOT / "mcp/README.md", ROOT / "web/docs/agents.html"]
+    paths = [ROOT / "mcp/README.md", ROOT / "web/docs/agents.html", ROOT / "README.md"]
     original = [path.read_text(encoding="utf-8") for path in paths]
     rendered = generate(catalog, *original)
     if list(rendered) == original:

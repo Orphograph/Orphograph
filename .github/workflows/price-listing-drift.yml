@@ -1,0 +1,45 @@
+# Weekly read-only diff of public price listings against server/prices.json.
+# Opens one issue when a parsed price disagrees. It does not deploy, spend,
+# or change a pay-to address. No github.event text is interpolated into a shell.
+name: price-listing-drift
+
+on:
+  schedule:
+    - cron: '17 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Diff public listings against the price catalog
+        id: price_check
+        run: |
+          code=0
+          python3 tools/check_published_prices.py --report /tmp/price-report.md || code=$?
+          case "$code" in
+            0) echo "verified_drift=false" >> "$GITHUB_OUTPUT" ;;
+            10) echo "verified_drift=true" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - name: Open an issue when a listing disagrees
+        if: success() && steps.price_check.outputs.verified_drift == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "Price listing drift in:title" --json number --jq 'length')
+          if [ "$open" = "0" ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Price listing drift" --body-file /tmp/price-report.md
+          else
+            echo "An open price-listing drift issue already exists."
+          fi
