@@ -3314,6 +3314,26 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body_bytes)
             return
+        if path == "/openapi.json":
+            # Byte-identical to the file unless the Base rail is offered.
+            # Then one field, from pay_to(), is added. The file itself never
+            # stores a pay-to address; deploy configuration does.
+            raw = (WEB_DIR / "openapi.json").read_bytes()
+            offered = not (ORPHO_DISABLE_ANCHORING or ORPHO_MAINTENANCE_MODE) and x402.configured()
+            if not offered:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "public, max-age=3600")
+                _security_headers(self)
+                self.end_headers()
+                if not self._is_head():
+                    self.wfile.write(raw)
+                return
+            spec = json.loads(raw)
+            spec.setdefault("info", {})["x-base-pay-to"] = x402.pay_to()
+            _json_response(self, 200, spec)
+            return
         _serve_static(self, path)
 
     # Third-party callers we do not control. Both verify a provider signature
