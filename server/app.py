@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
 import acceptance_hook  # noqa: E402
 import chatgpt_remote  # noqa: E402
+import hosted_mcp  # noqa: E402
 import a2a_remote  # noqa: E402
 import analytics  # noqa: E402
 import api_keys  # noqa: E402
@@ -626,6 +627,8 @@ class _HeadBodySuppressor:
 
 
 def _security_headers(handler: BaseHTTPRequestHandler) -> None:
+    if (getattr(handler, "path", "") or "").split("?", 1)[0] == hosted_mcp.ROUTE:
+        handler.send_header("Vary", hosted_mcp.VARY)
     handler.send_header("X-Content-Type-Options", "nosniff")
     handler.send_header("X-Frame-Options", "DENY")
     handler.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -2278,7 +2281,19 @@ class Handler(BaseHTTPRequestHandler):
                                   _security_headers, maintenance=ORPHO_MAINTENANCE_MODE)
         return True
 
+    def _handle_hosted_mcp(self) -> bool:
+        if self.path.split("?", 1)[0] != hosted_mcp.ROUTE:
+            return False
+        if self.command in ("GET", "HEAD") and not hosted_mcp.is_transport_get(self.headers):
+            return False
+        with request_mode.safe_method():
+            hosted_mcp.APP.handle(self, engine.verify_bounded_public_receipt, _security_headers,
+                                  maintenance=ORPHO_MAINTENANCE_MODE)
+        return True
+
     def do_GET(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -3639,6 +3654,8 @@ class Handler(BaseHTTPRequestHandler):
                        for value in self.headers.get_all("Cookie", [])))
 
     def do_POST(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -5206,6 +5223,8 @@ class Handler(BaseHTTPRequestHandler):
             self.__dict__.pop("end_headers", None)
 
     def do_OPTIONS(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         """Advertise the methods we implement rather than claiming none.
@@ -5227,6 +5246,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_PUT(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -5239,6 +5260,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('PUT')")
 
     def do_DELETE(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -5251,6 +5274,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('DELETE')")
 
     def do_PATCH(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
