@@ -1,0 +1,234 @@
+# Draft only. Not in the Orphograph/Orphograph repo until a PR is opened
+# and merged. Do not put tokens or passwords in this file.
+#
+# Intended path: .github/workflows/publish-pypi.yml
+# Trusted Publishing (OIDC) to PyPI for:
+#   - orphograph-mcp  (MCP server; x402 lives here)
+#   - orphograph      (Python SDK; no x402)
+#
+# Triggers:
+#   - workflow_dispatch with package + target_ref (use this for the first
+#     publish of already-tagged mcp-v0.1.6; a past GitHub release will not
+#     re-fire on: release)
+#   - release published with tag mcp-vX.Y.Z or sdk-vX.Y.Z
+#
+# Required once, before the first run:
+#   1. GitHub environment named `pypi` with a required reviewer
+#   2. PyPI trusted publishers on both projects, all four fields:
+#        Owner:           Orphograph
+#        Repository name: Orphograph
+#        Workflow name:   publish-pypi.yml
+#        Environment:     pypi
+
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      package:
+        description: "Which package to publish"
+        required: true
+        type: choice
+        options:
+          - orphograph-mcp
+          - orphograph
+        default: orphograph-mcp
+      target_ref:
+        description: "Git tag, master, or commit SHA to build (example: mcp-v0.1.6)"
+        required: true
+        type: string
+        default: mcp-v0.1.6
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pypi-publish-${{ github.event.inputs.package || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      package: ${{ steps.resolve.outputs.package }}
+      target_ref: ${{ steps.resolve.outputs.target_ref }}
+      package_dir: ${{ steps.resolve.outputs.package_dir }}
+    steps:
+      - name: Resolve package and ref
+        id: resolve
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PACKAGE: ${{ inputs.package }}
+          INPUT_REF: ${{ inputs.target_ref }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+
+          event = os.environ["EVENT_NAME"]
+          if event == "workflow_dispatch":
+              package = (os.environ.get("INPUT_PACKAGE") or "").strip()
+              target = (os.environ.get("INPUT_REF") or "").strip()
+          elif event == "release":
+              tag = (os.environ.get("REF_NAME") or "").strip()
+              if tag.startswith("mcp-v"):
+                  package = "orphograph-mcp"
+              elif tag.startswith("sdk-v"):
+                  package = "orphograph"
+              else:
+                  print(
+                      "Unsupported release tag "
+                      f"{tag!r}; use mcp-vX.Y.Z or sdk-vX.Y.Z"
+                  )
+                  sys.exit(1)
+              target = tag
+          else:
+              print(f"unsupported event {event!r}")
+              sys.exit(1)
+
+          if package not in {"orphograph-mcp", "orphograph"}:
+              print(f"package must be orphograph-mcp or orphograph, not {package!r}")
+              sys.exit(1)
+
+          # Only tags, master, or a hex SHA. Refuse anything that could be
+          # interpolated unsafely later (paths, flags, shell metacharacters).
+          ok = bool(
+              re.fullmatch(r"(?:mcp-v|sdk-v)\d+\.\d+\.\d+", target)
+              or target == "master"
+              or re.fullmatch(r"[0-9a-f]{7,40}", target)
+          )
+          if not ok:
+              print(f"refused target_ref {target!r}")
+              sys.exit(1)
+
+          if package == "orphograph-mcp" and target.startswith("sdk-v"):
+              print("orphograph-mcp must be built from an mcp-v* tag, master, or SHA")
+              sys.exit(1)
+          if package == "orphograph" and target.startswith("mcp-v"):
+              print("orphograph must be built from an sdk-v* tag, master, or SHA")
+              sys.exit(1)
+
+          package_dir = "mcp" if package == "orphograph-mcp" else "sdk-python"
+          out = os.environ["GITHUB_OUTPUT"]
+          with open(out, "a", encoding="utf-8") as fh:
+              fh.write(f"package={package}\n")
+              fh.write(f"target_ref={target}\n")
+              fh.write(f"package_dir={package_dir}\n")
+          print(f"package={package} target_ref={target} package_dir={package_dir}")
+          PY
+
+  build:
+    needs: plan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.target_ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Confirm pyproject version matches a version tag
+        env:
+          TARGET_REF: ${{ needs.plan.outputs.target_ref }}
+          PACKAGE: ${{ needs.plan.outputs.package }}
+          PACKAGE_DIR: ${{ needs.plan.outputs.package_dir }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import sys
+          from pathlib import Path
+
+          try:
+              import tomllib
+          except ImportError:
+              import tomli as tomllib
+
+          target = os.environ["TARGET_REF"]
+          package = os.environ["PACKAGE"]
+          package_dir = Path(os.environ["PACKAGE_DIR"])
+          project = tomllib.loads((package_dir / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+          name = project["name"]
+          version = project["version"]
+          if name != package:
+              print(f"pyproject name {name!r} != requested package {package!r}")
+              sys.exit(1)
+          m = re.fullmatch(r"(?:mcp-v|sdk-v)(\d+\.\d+\.\d+)", target)
+          if m and m.group(1) != version:
+              print(f"tag {target} does not match pyproject version {version}")
+              sys.exit(1)
+          print(f"{name} {version} from {target}")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version={version}\n")
+          PY
+
+      - name: Build wheel and sdist
+        env:
+          PACKAGE_DIR: ${{ needs.plan.outputs.package_dir }}
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install "build==1.3.0" "twine==6.2.0"
+          python3 -m build --outdir dist --sdist --wheel "$PACKAGE_DIR"
+          python3 -m twine check --strict dist/*
+
+      - name: Inspect MCP artifacts when publishing orphograph-mcp
+        if: needs.plan.outputs.package == 'orphograph-mcp'
+        env:
+          PACKAGE_DIR: ${{ needs.plan.outputs.package_dir }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import sys
+          from pathlib import Path
+
+          # Prefer the repo helper when the checked-out ref has it
+          # (present on master and on mcp-v0.1.6+). Fall back to a
+          # name/version identity check if the file is absent.
+          helper = Path("tools/check_mcp_publish_artifacts.py")
+          pyproject = Path(os.environ["PACKAGE_DIR"]) / "pyproject.toml"
+          text = pyproject.read_text(encoding="utf-8")
+          version = None
+          for line in text.splitlines():
+              if line.startswith("version = "):
+                  version = line.split("=", 1)[1].strip().strip('"')
+                  break
+          if not version:
+              print("could not read version")
+              sys.exit(1)
+          if helper.is_file():
+              os.execv(sys.executable, [sys.executable, str(helper), "dist", version])
+          print("tools/check_mcp_publish_artifacts.py not in this ref; skipping extra inspect")
+          PY
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/${{ needs.plan.outputs.package }}/
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/
