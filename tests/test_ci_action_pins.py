@@ -36,12 +36,14 @@ WORKFLOW_RAW = "\n".join(WORKFLOW_TEXT.values())
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"}
 
 # First major of each official action whose runtime is node24. Verified from
-# each tag's action.yml `using:` line (upload-artifact v5 is still node20).
+# each tag's action.yml `using:` line (upload-artifact v5 is still node20;
+# download-artifact v6 is still node20).
 NODE24_FLOOR = {
     "actions/checkout": 5,
     "actions/setup-python": 6,
     "actions/setup-node": 5,
     "actions/upload-artifact": 6,
+    "actions/download-artifact": 7,
 }
 
 # SHA → (action, version). The ledger that ties a 40-hex pin to the release
@@ -52,6 +54,8 @@ KNOWN_SHAS = {
     "3d3c42e5aac5ba805825da76410c181273ba90b1": ("actions/checkout", "v7.0.1"),
     "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": ("actions/setup-python", "v7.1.0"),
     "949feb2413d6458794dcd2491c4babbbce0c15c1": ("actions/setup-node", "v7.1.0"),
+    "cf430e030ddbb5b0abf93d22962f4752f3646cd9": ("actions/upload-artifact", "v7.0.2"),
+    "9000827ccba6bdab643e8b6fd33ac0654aef8333": ("actions/download-artifact", "v8.0.2"),
 }
 
 USES = re.compile(r"^(?P<action>[^@\s'\"]+)@(?P<ref>[^\s'\"]+)$")
@@ -270,7 +274,11 @@ class NegativeControls(unittest.TestCase):
         self.assertEqual(violations(["actions/upload-artifact@v6"]), [])
 
     def test_unknown_actions_name_fails_closed(self):
-        self.assertEqual(len(violations(["actions/cache@v3", "actions/download-artifact@v9"])), 2)
+        self.assertEqual(len(violations(["actions/cache@v3", "actions/github-script@v8"])), 2)
+
+    def test_download_artifact_v6_is_still_node20(self):
+        self.assertEqual(len(violations(["actions/download-artifact@v6"])), 1)
+        self.assertEqual(violations(["actions/download-artifact@v7"]), [])
 
     def test_branch_ref_fails(self):
         self.assertEqual(len(violations(["actions/checkout@main"])), 1)
