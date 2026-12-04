@@ -104,13 +104,22 @@ See [paid-only discovery route notes](../docs/X402_AGENT_PAYMENTS.md#paid-only-d
 
 ## Tiers and limits
 
+<!-- package-prices:start -->
 | Tier | Cap | Price |
 |---|---|---|
 | Free | 3 anchors / 24h | $0 |
-| Writer Pack | 25 anchors, never expires | $5 one-time |
-| Pack of Two Hundred | 200 anchors, never expires | $20 one-time |
-| Standing Order | Unrestricted anchoring | $9 / month |
-| Agents (x402) | Past the free tier, per anchor | 1 cent in USDC on Base |
+| Writer Pack | 25 anchors | $5 one-time |
+| Pack of Two Hundred | 200 anchors | $20 one-time |
+| Standing Order | Active monthly subscription | $9 / month |
+| Direct x402 | One public commitment per paid call | 0.01 USDC on Base by default |
+
+The direct x402 quote supplies the binding price. The last published Virtuals
+ACP terms were 0.50 USDC for a managed timestamp
+job and 0.25 USDC for a managed check. The marketplace
+job uses escrow and returns a deliverable; do not assume availability or a fee
+breakdown. Verify current ACP terms separately.
+
+<!-- package-prices:end -->
 
 ## Verification
 

@@ -63,6 +63,12 @@ jobs:
         run: |
           npm ci --prefix zk-provenance/snark --no-audit --no-fund
           echo "$PWD/zk-provenance/snark/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Check paid reference and roadmap freshness
+        run: python3 tools/check_public_discovery_docs.py
+      - name: Check generated price copy
+        run: python3 tools/generate_price_copy.py
+      - name: Check matching MCP source versions
+        run: python3 tools/check_mcp_release.py
       - name: Compile check every server module
         run: python3 -m py_compile server/*.py
       - name: Run pytest (same command as the deploy gate)

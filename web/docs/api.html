@@ -64,6 +64,7 @@
   <h2>Endpoints</h2>
   <ol>
     <li><a href="#post-api-anchor"><code>POST /api/anchor</code></a> — anchor a hash</li>
+    <li><a href="#post-api-anchor-paid"><code>POST /api/anchor/paid</code></a> — paid x402 anchor</li>
     <li><a href="#get-api-receipt"><code>GET /api/receipt/&lt;id&gt;</code></a> — fetch a receipt</li>
     <li><a href="#get-api-verify"><code>GET /api/verify/&lt;id&gt;</code></a> — verify a receipt</li>
     <li><a href="#get-api-health"><code>GET /api/health</code></a> — public health snapshot</li>
@@ -77,6 +78,16 @@
     <li><a href="#privacy-toggle"><code>POST /api/me/receipt/&lt;id&gt;/privacy</code></a> — toggle receipt privacy</li>
   </ol>
 </nav>
+
+<h2 id="post-api-anchor-paid">POST /api/anchor/paid</h2>
+<!-- paid-route:start -->
+<p><code>GET /api/anchor/paid</code>: Discovery only. A PAYMENT-SIGNATURE header on GET is never processed. The resource remains this URL and the Bazaar operation remains POST.</p>
+<p><code>POST /api/anchor/paid</code>: When x402 is armed, an anonymous unsigned request receives 402 before the body is validated, even with a fresh free quota. Before any signed payment is processed, the request must contain a valid JSON body. Publishing this contract does not establish a catalog listing or settlement. This lane does not use free quota, Pack credits, or a subscription as payment. The challenge describes this exact resource, https://orphograph.com/api/anchor/paid. This is an anonymous public-receipt lane; account and credit credentials, X-PAYMENT, and private or other unsupported fields are refused. The legacy /api/anchor route is unchanged. A settled payment and a pending Bitcoin proof are distinct outcomes.</p>
+<!-- paid-route:end -->
+<p>Read the <a href="/openapi.json">OpenAPI schema</a> for request and response fields
+and the <a href="/docs/agents">agent guide</a> for payment and receipt handling.
+Before authorizing payment, check the exact network, asset, amount, recipient,
+and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
 
 <h2 id="authentication">Authentication</h2>
 <p>
