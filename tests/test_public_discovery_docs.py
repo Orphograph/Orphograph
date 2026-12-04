@@ -31,6 +31,32 @@ def test_roadmap_warning_threshold_and_invalid_dates():
     assert "invalid" in guard.roadmap_warning("", date(2026, 12, 3))
 
 
+PUBLIC_ROUTES = (
+    "/api/config",
+    "/api/health",
+    "/.well-known/x402",
+    "/llms.txt",
+    "/api/anchor/paid",
+)
+
+
+def test_ci_fails_closed_when_a_public_route_is_undocumented():
+    doc = (ROOT / "web/docs/api.html").read_text(encoding="utf-8")
+    spec = json.loads((ROOT / "web/openapi.json").read_text(encoding="utf-8"))
+    workflow = (ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+    assert "python3 tools/check_public_discovery_docs.py" in workflow
+    missing = []
+    for path in spec["paths"]:
+        needle = path.split("{", 1)[0]
+        if needle not in doc and path not in doc:
+            missing.append(path)
+    for path in PUBLIC_ROUTES:
+        if path not in doc:
+            missing.append(path)
+    assert missing == []
+    assert "POST /api/anchor/paid" in doc
+
+
 def test_static_and_served_robots_share_narrow_public_exceptions(tmp_path):
     with contextmanager(_srv.server_processes)(tmp_path, stub_calendars=True, egress_guard=True) as base:
         status, body, _ = _srv.request(base, "/robots.txt")
