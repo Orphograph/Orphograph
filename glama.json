@@ -1,4 +1,10 @@
 {
   "$schema": "https://glama.ai/mcp/schemas/server.json",
-  "maintainers": ["Orphograph"]
+  "maintainers": ["Orphograph"],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://orphograph.com/mcp"
+    }
+  ]
 }

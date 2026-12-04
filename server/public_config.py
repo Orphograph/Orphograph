@@ -15,6 +15,8 @@ import os
 import sys
 from pathlib import Path
 
+import price_note
+
 _PRICE_CATALOG = json.loads(Path(__file__).with_name("prices.json").read_text(encoding="utf-8"))
 _CARD_DEFAULTS = _PRICE_CATALOG["card_defaults"]
 
@@ -53,8 +55,12 @@ def _agent_pricing() -> dict:
         if x402_xrpl.discovery_armed():
             routes.append({"network": x402_xrpl.network(), "asset": "RLUSD",
                            "amount": x402_xrpl.price_value()})
+    # Same function the discovery document and payment quote use. Empty
+    # when the Base rail is not offered, so a paused server does not advertise
+    # an address it will not settle. XRPL stays on its own offer.
+    base_pay_to = x402.pay_to() if routes and routes[0].get("asset") == "USDC" else ""
     return {"unit": "one public SHA-256 commitment", "resource": "/api/anchor/paid",
-            "offers": routes, "local_verification_fee": "0"}
+            "offers": routes, "base_pay_to": base_pay_to, "local_verification_fee": "0"}
 
 
 def snapshot() -> dict:
@@ -74,6 +80,7 @@ def snapshot() -> dict:
     return {
         "agent_pricing": _agent_pricing(),
         "acp_last_published": dict(_PRICE_CATALOG["acp_last_published"]),
+        "price_note": price_note.note(_PRICE_CATALOG),
         "stripe": {
             "pack_url": os.environ.get("STRIPE_PACK_URL", "").strip(),
             "pack50_url": os.environ.get("STRIPE_PACK50_URL", "").strip(),
