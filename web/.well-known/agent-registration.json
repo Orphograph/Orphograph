@@ -1,7 +1,7 @@
 {
   "type": "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
   "name": "Orphograph",
-  "description": "Orphograph anchors a SHA-256 fingerprint the client computes. The file is not uploaded. OpenTimestamps calendars can commit that digest to Bitcoin. A confirmed Bitcoin proof can show that the same bytes were committed by a time. It does not show authorship, ownership, or that the content is true. Bitcoin, Base, XRPL, and Ed25519 are not post-quantum. Direct x402, when that rail is offered, is a one-cent USDC quote on Base for one public commitment. A last-published ACP marketplace job is a different product: it adds escrow and marketplace fees.",
+  "description": "Orphograph anchors a SHA-256 fingerprint the client computes. The file is not uploaded. OpenTimestamps calendars can commit that digest to Bitcoin. A confirmed Bitcoin proof can show that the same bytes were committed by a time. It does not show authorship, ownership, or that the content is true. Bitcoin, Base, XRPL, and Ed25519 are not post-quantum. The hosted MCP endpoint only looks up public receipts and compares SHA-256 digests. For one public commitment, request a live quote at https://orphograph.com/api/anchor/paid. A managed ACP job uses a separate marketplace escrow workflow; check current terms and availability in the marketplace.",
   "image": "https://orphograph.com/seal-display.png",
   "services": [
     {

@@ -33,7 +33,9 @@ def test_registration_describes_orphograph_on_the_identity_registry():
     text = json.dumps(doc)
     assert "not post-quantum" in doc["description"]
     assert "quantum-proof" not in text
-    assert "escrow and marketplace fees" in doc["description"]
+    assert "only looks up public receipts" in doc["description"]
+    assert "https://orphograph.com/api/anchor/paid" in doc["description"]
+    assert "separate marketplace escrow workflow" in doc["description"]
     endpoints = {row["name"]: row["endpoint"] for row in doc["services"]}
     assert endpoints["web"] == "https://orphograph.com/"
     assert endpoints["email"] == "hello@orphograph.com"
