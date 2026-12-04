@@ -45,7 +45,7 @@
   <p class="mcp-eyebrow">Model Context Protocol</p>
   <h1 class="mcp-h1">An office at the coding assistant's elbow.</h1>
   <p class="mcp-lede">
-    The Orphograph MCP server is a single-file Python program, MIT-licensed, with no third-party dependencies. It is hosted within the user's own Claude Desktop, Claude Code, or Cursor environment; it is never hosted on Orphograph's servers. The server exposes eight tools to the assistant. When the assistant invokes <code class="inline">anchor_file</code>, the file is read locally, its SHA-256 and SHA-512 fingerprints are computed in the local process, and only those fingerprints, with a label if one is given, are transmitted to the office. The file itself does not cross the wire.
+    The Orphograph MCP server is a single-file Python program, MIT-licensed, with no third-party dependencies. It is hosted within the user's own Claude Desktop, Claude Code, or Cursor environment; it is never hosted on Orphograph's servers. The available tools depend on the release you install. When the assistant invokes <code class="inline">anchor_file</code>, the file is read locally, its SHA-256 and SHA-512 fingerprints are computed in the local process, and only those fingerprints, with a label if one is given, are transmitted to the office. The file itself does not cross the wire.
   </p>
 
   <section class="mcp-section" id="chatgpt-custom">
@@ -65,10 +65,15 @@
   <section class="mcp-section">
     <h2>Install</h2>
     <div class="mcp-rule"></div>
-    <h3>The fastest path</h3>
+    <h3>Install for local use</h3>
     <p>
       The server is published on PyPI as <code class="inline">orphograph-mcp</code>. Installed, it provides an
       <code class="inline">orphograph-mcp</code> command that any MCP host can run directly, with no path to type.
+    </p>
+    <p>
+      Check your installed version before using x402. Versions earlier than 0.1.6 do not support payment.
+      For a released payment-capable bundle, use <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6">MCP 0.1.6 on GitHub</a> with a compatible MCPB host.
+      Installing or connecting the server does not enable payments by itself; see the <a href="/docs/agents">agent payment guide</a>.
     </p>
 <pre><code>pip install orphograph-mcp
 claude mcp add orphograph -- orphograph-mcp</code></pre>
@@ -76,7 +81,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
       Cursor users may add the same server in one step:
       <a class="mcp-deeplink" href="cursor://anysphere.cursor-deeplink/mcp/install?name=orphograph&amp;config=eyJjb21tYW5kIjoib3JwaG9ncmFwaC1tY3AifQ==">Add Orphograph to Cursor</a>
       (the link carries the configuration <code class="inline">{"command":"orphograph-mcp"}</code> and nothing else).
-      The hand-edited configurations below are equivalent and remain the reference.
+      The link uses the command already installed on your machine; it does not install or upgrade the package.
     </p>
     <p>
       Running from a checkout instead of the package, the server is registered with the host application via a configuration entry whose command is <code class="inline">python3</code> plus the path to the script; with the package installed, the command is simply <code class="inline">orphograph-mcp</code> with no arguments. The same shape of entry applies to each host.
@@ -121,7 +126,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </section>
 
   <section class="mcp-section">
-    <h2>The eight tools</h2>
+    <h2>Tool reference for MCPB 0.1.6</h2>
     <div class="mcp-rule"></div>
     <p>
       Each tool is registered with the host on startup and made available to the assistant. The file is read locally for the anchor operation; the script never transmits the file body to any external endpoint.
