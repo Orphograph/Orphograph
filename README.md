@@ -19,7 +19,11 @@ private receipts, vault, API).
 
 ## For agents
 
-Reconcile paid calls with the outputs your gateway received. A private 100-call report needs one public commitment. At a 0.01 USDC or RLUSD quote, the office fee averages 0.0001 per call, before network fees. Keep the report to disclose individual inclusion proofs. The offline gateway can produce a file whose SHA-256 equals the batch root for MCP clients. [Expense report](https://orphograph.com/expense-report) · [Agent payment routes](https://orphograph.com/docs/agents) · [Machine-readable prices in `agent_pricing`](https://orphograph.com/api/config)
+Reconcile paid calls with the outputs your gateway received. A private 100-call report needs one public commitment. The office fee is the direct quote below, or the same figure in RLUSD when that rail is offered, before network fees. Divided across the calls in the report, the average is that quote over the call count. Keep the report to disclose individual inclusion proofs. The offline gateway can produce a file whose SHA-256 equals the batch root for MCP clients. [Expense report](https://orphograph.com/expense-report) · [Agent payment routes](https://orphograph.com/docs/agents) · [Machine-readable prices in `agent_pricing`](https://orphograph.com/api/config)
+
+<!-- price-note:start -->
+Direct x402 is 0.01 USDC on Base for one public commitment. The last published ACP price is 0.50 USDC for a managed timestamp job and 0.25 USDC for a managed check. ACP adds escrow and marketplace fees. The direct x402 price does not include that escrow or those marketplace fees. The live quote is binding. Bitcoin, Base, XRPL, and Ed25519 are not post-quantum.
+<!-- price-note:end -->
 
 ## Quick demo
 

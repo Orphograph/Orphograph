@@ -15,6 +15,8 @@ import os
 import sys
 from pathlib import Path
 
+import price_note
+
 _PRICE_CATALOG = json.loads(Path(__file__).with_name("prices.json").read_text(encoding="utf-8"))
 _CARD_DEFAULTS = _PRICE_CATALOG["card_defaults"]
 
@@ -74,6 +76,7 @@ def snapshot() -> dict:
     return {
         "agent_pricing": _agent_pricing(),
         "acp_last_published": dict(_PRICE_CATALOG["acp_last_published"]),
+        "price_note": price_note.note(_PRICE_CATALOG),
         "stripe": {
             "pack_url": os.environ.get("STRIPE_PACK_URL", "").strip(),
             "pack50_url": os.environ.get("STRIPE_PACK50_URL", "").strip(),
