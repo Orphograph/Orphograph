@@ -627,6 +627,8 @@ class _HeadBodySuppressor:
 
 
 def _security_headers(handler: BaseHTTPRequestHandler) -> None:
+    if (getattr(handler, "path", "") or "").split("?", 1)[0] == hosted_mcp.ROUTE:
+        handler.send_header("Vary", hosted_mcp.VARY)
     handler.send_header("X-Content-Type-Options", "nosniff")
     handler.send_header("X-Frame-Options", "DENY")
     handler.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
@@ -2261,7 +2263,19 @@ class Handler(BaseHTTPRequestHandler):
                                   _security_headers, maintenance=ORPHO_MAINTENANCE_MODE)
         return True
 
+    def _handle_hosted_mcp(self) -> bool:
+        if self.path.split("?", 1)[0] != hosted_mcp.ROUTE:
+            return False
+        if self.command in ("GET", "HEAD") and not hosted_mcp.is_transport_get(self.headers):
+            return False
+        with request_mode.safe_method():
+            hosted_mcp.APP.handle(self, engine.verify_bounded_public_receipt, _security_headers,
+                                  maintenance=ORPHO_MAINTENANCE_MODE)
+        return True
+
     def do_GET(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -3595,19 +3609,12 @@ class Handler(BaseHTTPRequestHandler):
                        for value in self.headers.get_all("Cookie", [])))
 
     def do_POST(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
-            return
-        if self.path.split("?", 1)[0] == hosted_mcp.ROUTE:
-            # POST is the Streamable HTTP MCP endpoint. GET /mcp stays the page.
-            if not hosted_mcp.enabled():
-                self._drain_request_body()
-                self.send_error(404, "Not found")
-                return
-            hosted_mcp.APP.handle(self, engine.verify_receipt, _security_headers,
-                                  maintenance=ORPHO_MAINTENANCE_MODE)
             return
         # BEFORE the content-type gate, deliberately. A retired endpoint that
         # answered 415 to a CORS-simple POST would be saying "wrong type" —
@@ -5104,6 +5111,8 @@ class Handler(BaseHTTPRequestHandler):
             self.__dict__.pop("end_headers", None)
 
     def do_OPTIONS(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         """Advertise the methods we implement rather than claiming none.
@@ -5125,6 +5134,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_PUT(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -5137,6 +5148,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('PUT')")
 
     def do_DELETE(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
@@ -5149,6 +5162,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(501, "Unsupported method ('DELETE')")
 
     def do_PATCH(self):  # noqa: N802
+        if self._handle_hosted_mcp():
+            return
         if self._handle_a2a_public():
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":

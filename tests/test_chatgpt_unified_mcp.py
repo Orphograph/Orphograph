@@ -72,7 +72,7 @@ class UnifiedTests(unittest.TestCase):
                                 ({"ORPHO_CHATGPT_MCP": "1", "ORPHO_CHATGPT_MCP_HOST": HOST}, 200)]:
             with self.subTest(flags=flags), tempfile.TemporaryDirectory() as location:
                 with service(Path(location), flags) as (port, client, data):
-                    code, headers, content = request(port, client, "GET", "/mcp")
+                    code, headers, content = request(port, client, "GET", "/mcp", human_page=True)
                     if flags.get("ORPHO_MAINTENANCE_MODE") != "1":
                         self.assertEqual(code, 200)
                         self.assertIn("text/html", headers["Content-Type"])
