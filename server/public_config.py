@@ -50,7 +50,7 @@ def _agent_pricing() -> dict:
     if not paused and x402.configured():
         routes.append({"network": x402.network(), "asset": "USDC",
                        "amount_atomic": x402.price_atomic(), "decimals": 6})
-        if x402_xrpl.armed():
+        if x402_xrpl.discovery_armed():
             routes.append({"network": x402_xrpl.network(), "asset": "RLUSD",
                            "amount": x402_xrpl.price_value()})
     return {"unit": "one public SHA-256 commitment", "resource": "/api/anchor/paid",

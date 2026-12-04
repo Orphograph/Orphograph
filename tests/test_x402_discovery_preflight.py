@@ -132,6 +132,25 @@ def test_discovery_never_advertises_inactive_lanes(tmp_path, mode):
         assert not (tmp_path/".hmac_secret").exists()
 
 
+@pytest.mark.parametrize("identity", [False, True])
+def test_rate_card_and_discovery_agree_without_creating_identity(tmp_path, identity):
+    env = dict(XRPL_ON, ORPHO_HMAC_SECRET=XRPL_ON["ORPHO_HMAC_SECRET"] if identity else "")
+    expected = ["eip155:84532", "xrpl:0"] if identity else ["eip155:84532"]
+    with contextmanager(_srv.server_processes)(
+            tmp_path, stub_calendars=True, egress_guard=True, **env) as base:
+        status, raw, _ = _srv.request(base, "/api/config")
+        assert status == 200
+        offers = json.loads(raw)["agent_pricing"]["offers"]
+        status, raw, _ = _srv.request(base, _MANIFEST)
+        assert status == 200
+        listing, = json.loads(raw)["resources"]
+        for rails in (offers, listing["accepts"], quote(base)["accepts"]):
+            assert [rail["network"] for rail in rails] == expected
+        assert not (tmp_path / ".hmac_secret").exists()
+        assert _ledger_rows(tmp_path) == []
+    assert not (tmp_path / "stub_egress_blocked.jsonl").exists()
+
+
 def test_signed_body_validation_precedes_any_attempt(server,tmp_path):
     payload = _signed_payload(nonce="0x" + "55"*32)
     sig = base64.b64encode(json.dumps(payload).encode()).decode()
