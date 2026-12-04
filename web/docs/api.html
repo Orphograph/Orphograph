@@ -73,6 +73,10 @@
     <li><a href="#get-api-receipt-zip"><code>GET /api/receipt/&lt;id&gt;.zip</code></a> — download receipt + .ots files as ZIP</li>
     <li><a href="#get-api-receipt-summary"><code>GET /api/receipt/&lt;id&gt;/summary</code></a> — human-readable receipt with disclaimers</li>
     <li><a href="#get-api-config"><code>GET /api/config</code></a> — public config (Stripe URLs, pricing, toggles)</li>
+    <li><a href="#other-public-routes"><code>GET /api/verify_output/&lt;id&gt;</code></a> — compare a SHA-256 with a receipt</li>
+    <li><a href="#other-public-routes"><code>GET /api/verify_folder/&lt;id&gt;</code></a> — folder or agent-run manifest</li>
+    <li><a href="#other-public-routes"><code>GET /.well-known/x402</code></a> — paid-route discovery</li>
+    <li><a href="#other-public-routes"><code>GET /llms.txt</code></a> — short guide for agents</li>
     <li><a href="#vault"><code>GET /api/me/anchors</code></a> — subscriber receipt vault (filterable)</li>
     <li><a href="#vault"><code>GET /api/me/anchors.zip</code></a> — bulk-download all receipts as ZIP</li>
     <li><a href="#privacy-toggle"><code>POST /api/me/receipt/&lt;id&gt;/privacy</code></a> — toggle receipt privacy</li>
@@ -877,6 +881,14 @@ print(f"{health['counts']['receipts_on_disk']} receipts, uptime {health['uptime_
     <tr><td>2026-05-07</td><td>0.1</td><td>Initial Pack token + API key auth model.</td></tr>
   </tbody>
 </table>
+
+<h2 id="other-public-routes">Other public routes</h2>
+<p><code>GET /api/verify_output/&lt;id&gt;</code> takes a <code>sha256</code> query parameter, the SHA-256 you computed. <code>match</code> is true when that digest is the anchored hash or a leaf of a folder or agent-run receipt. A mismatch is still HTTP 200 with <code>match: false</code>. The answer does not show who produced the output or that the output is correct.</p>
+<p><code>GET /api/verify_folder/&lt;id&gt;</code> returns a folder or agent-run receipt and the manifest it anchored. Leaf paths are withheld unless the receipt was anchored with paths public. Leaf digests stay visible so the root can be recomputed. A single-fingerprint receipt is a 400 here; use <code>GET /api/verify/&lt;id&gt;</code>.</p>
+<p><code>POST /api/anchor_folder</code> accepts a client-built manifest of paths and SHA-256 digests, not file bytes, and anchors one Merkle root. It does not accept x402.</p>
+<p><code>GET /.well-known/x402</code> is the discovery document for <code>POST /api/anchor/paid</code>. It lists a resource only while that rail is offered. The Base pay-to in it is the deployment setting, the same value <code>GET /api/config</code> and the served OpenAPI document report while the rail is offered.</p>
+<p><code>GET /llms.txt</code> is a plain-text guide for agents. It is not a second API.</p>
+<p><code>GET /api/config</code> and <code>GET /api/health</code> stay allowed in <code>robots.txt</code> together with <code>/.well-known/x402</code> and <code>/llms.txt</code>. Bitcoin, Base, XRPL, and Ed25519 are not post-quantum.</p>
 
 <h2 id="contact">Contact</h2>
 <p>
