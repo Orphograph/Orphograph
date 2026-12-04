@@ -11,8 +11,8 @@ machine.
 `mcp-name: io.github.Orphograph/orphograph`
 
 - **License:** MIT
-- **Dependencies:** Python ≥ 3.9 standard library only. Also on PyPI as `orphograph-mcp` 0.1.1.
-- **Lines of code:** ~310, single file.
+- **Dependencies:** Python ≥ 3.9 standard library only. See [PyPI release history](https://pypi.org/project/orphograph-mcp/#history) for published package versions.
+- **Implementation:** Single Python file. x402 requires 0.1.6 or later; see the [released MCPB](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6) for a payment-capable bundle.
 - **Protocol:** MCP 2024-11-05 over stdio.
 
 ## Install
