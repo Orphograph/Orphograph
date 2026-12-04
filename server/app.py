@@ -777,6 +777,32 @@ def _x402_had_earlier_attempt(ident: str) -> bool:
         return True   # unknown history reads as the careful case
 
 
+def _x402_refund_owed_body(tx, network: str, *, recorded: bool) -> dict:
+    """Buyer-facing body for a broadcast that did not deliver an anchor.
+
+    No payer address. The transaction id is the customer's proof. A repeat
+    of the identical request is told the same state and is not settled again.
+    """
+    if recorded:
+        hint = ("The transfer was broadcast and this call did not deliver an anchor. "
+                "A refund-owed state is recorded for this payment. Resubmitting this "
+                "identical request does not settle again and does not create an anchor. "
+                "Do not sign a fresh authorization until this transaction is resolved; "
+                "contact support with the transaction id.")
+    else:
+        hint = ("The transfer was broadcast and this call did not deliver an anchor. "
+                "The office could not write the refund-owed record. Keep the transaction "
+                "id and contact support with it. Do not sign a fresh authorization "
+                "until this transaction is resolved.")
+    return {
+        "error": "x402 settlement unresolved after broadcast",
+        "x402_refund_owed": True,
+        "x402_transaction": tx,
+        "x402_network": network,
+        "hint": hint,
+    }
+
+
 # Callers that get the classic 429 past the free tier even with x402 armed.
 # Our own pages: a browser marks its fetches Sec-Fetch-Site: same-origin, and
 # one that sends no Fetch Metadata still sends Origin on a POST (the reference
@@ -4084,6 +4110,26 @@ class Handler(BaseHTTPRequestHandler):
                                     "the identical request shortly and do not sign "
                                     "a fresh authorization."})
                         return
+                    try:
+                        x402_refund = x402.refund_owed_record(
+                            x402_ident, x402_digest, x402_request_digest)
+                    except x402.ClaimSetUnavailable as e:
+                        sys.stderr.write(f"[x402] settlement state unreadable: {e}\n")
+                        _json_response(self, 503, {
+                            "error": "cannot read x402 settlement state",
+                            "detail": "the payment ledger is unreadable",
+                            "hint": "office-side fault: no anchor was made; resubmit "
+                                    "the identical request shortly and do not sign "
+                                    "a fresh authorization."})
+                        return
+                    if x402_refund is not None:
+                        # Identical retry of a recorded refund-owed payment.
+                        # Do not call the facilitator: that can broadcast again.
+                        _json_response(self, 503, _x402_refund_owed_body(
+                            x402_refund.get("tx_hash"),
+                            x402_refund.get("network") or x402_requirements["network"],
+                            recorded=True))
+                        return
                     if (x402_on_xrpl and x402_pending is None and x402_xrpl.invoice_problem(
                             x402_requirements["extra"]["invoiceId"])):
                         # A fresh payment on an XRPL invoice past its window:
@@ -4210,6 +4256,7 @@ class Handler(BaseHTTPRequestHandler):
                                     "transfer to the pay-to address before signing a "
                                     "fresh authorization."})
                         return
+                    broadcast_unresolved = bool(x402_paid.pop("refundOwed", False)) if isinstance(x402_paid, dict) else False
                     if x402.is_settlement_pending(x402_paid):
                         # Finding D1: settlement_pending is NON-terminal (x402
                         # v2 spec section 9; CDP settlement-pending guide). The
@@ -4246,6 +4293,31 @@ class Handler(BaseHTTPRequestHandler):
                                     "transfer confirms. Do not sign a fresh "
                                     "authorization while this transaction is pending."},
                             headers=(("Retry-After", str(_X402_PENDING_RETRY_SEC)),))
+                        return
+                    if not x402_paid.get("success") and (broadcast_unresolved or x402_pending is not None):
+                        # The facilitator broadcast this payment and the retry
+                        # did not confirm it. Do not tell the buyer that nothing
+                        # moved, and do not ask for a second authorization.
+                        tx = x402_paid.get("transaction")
+                        if not isinstance(tx, str) or not tx:
+                            tx = (x402_pending or {}).get("tx_hash")
+                        network_id = x402_paid.get("network") or x402_requirements["network"]
+                        recorded = True
+                        try:
+                            x402.record_settlement(
+                                ident=x402_ident, receipt_id="",
+                                amount_atomic=x402_requirements["amount"],
+                                asset_addr=x402_requirements["asset"],
+                                network_id=x402_requirements["network"],
+                                tx_hash=tx if isinstance(tx, str) else None,
+                                payer=x402_paid.get("payer") or x402_payer,
+                                settled=False, reason=x402.REFUND_OWED,
+                                digest=x402_digest, request_digest=x402_request_digest)
+                        except OSError as e2:
+                            recorded = False
+                            sys.stderr.write(f"[x402] refund-owed row not written: {e2}\n")
+                        _json_response(self, 503, _x402_refund_owed_body(
+                            tx if isinstance(tx, str) else None, network_id, recorded=recorded))
                         return
                     try:
                         x402.record_settlement(

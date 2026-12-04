@@ -59,6 +59,10 @@ def _pending_rows(tmp_path):
     return [r for r in _ledger_rows(tmp_path) if r.get("reason") == x402.SETTLEMENT_PENDING]
 
 
+def _refund_rows(tmp_path):
+    return [r for r in _ledger_rows(tmp_path) if r.get("reason") == x402.REFUND_OWED]
+
+
 def test_pending_once_is_resent_and_delivered_in_one_request(server, tmp_path):
     quote = _quote(server)
     h = _paid_header(quote, nonce="0x" + "71" * 32, outcome="settle_pending_once")
@@ -123,6 +127,40 @@ def test_pending_payload_with_a_different_body_is_not_resent(server, tmp_path):
     assert s == 402, b
     assert b.get("x402_earlier_attempt") is True
     assert _settled_rows(tmp_path) == []
+
+
+def test_pending_then_failed_records_refund_owed_and_retry_is_idempotent(server, tmp_path):
+    quote = _quote(server)
+    h = _paid_header(quote, nonce="0x" + "77" * 32, outcome="settle_pending_then_fail")
+    s, _hd, b = _post(server, PAID, {"hash_hex": HASH_A}, h)
+    assert s == 503, b
+    assert b["x402_refund_owed"] is True
+    assert b["x402_transaction"].startswith("0xmockpending")
+    assert "moved no money" not in b["hint"]
+    assert "fresh authorization" in b["hint"]
+    assert len(_refund_rows(tmp_path)) == 1
+    assert _refund_rows(tmp_path)[0]["settled"] is False
+    assert _refund_rows(tmp_path)[0]["tx_hash"] == b["x402_transaction"]
+    assert _settled_rows(tmp_path) == []
+    assert not _receipts_on_disk_for(tmp_path, HASH_A)
+    # Identical retries report the same recorded state and do not settle again.
+    for _ in range(2):
+        s2, _hd2, b2 = _post(server, PAID, {"hash_hex": HASH_A}, h)
+        assert s2 == 503 and b2["x402_refund_owed"] is True
+        assert b2["x402_transaction"] == b["x402_transaction"]
+    assert len(_refund_rows(tmp_path)) == 1
+    assert _settled_rows(tmp_path) == []
+    assert not _receipts_on_disk_for(tmp_path, HASH_A)
+
+
+def test_plain_settle_failure_is_not_refund_owed(server, tmp_path):
+    quote = _quote(server)
+    h = _paid_header(quote, nonce="0x" + "78" * 32, outcome="settle_fail")
+    s, _hd, b = _post(server, PAID, {"hash_hex": HASH_A}, h)
+    assert s == 402, b
+    assert b.get("x402_refund_owed") is not True
+    assert _refund_rows(tmp_path) == []
+    assert not _receipts_on_disk_for(tmp_path, HASH_A)
 
 
 def test_legacy_route_pending_is_also_503_not_502(server, tmp_path):
@@ -205,6 +243,23 @@ def test_pending_then_success_on_the_resend(real_backend, monkeypatch):
     monkeypatch.setattr(x402.urllib.request, "urlopen", fake_urlopen)
     assert x402.settle({"x402Version": 2, "payload": {}}, {"network": "eip155:8453"}) == ok
     assert len(calls) == 2
+
+
+def test_pending_then_http_error_keeps_the_broadcast_for_refund(real_backend, monkeypatch):
+    calls = real_backend
+
+    def fake_urlopen(req, timeout):
+        calls.append(json.loads(req.data))
+        if len(calls) == 1:
+            raise _http_error(req.full_url, 500, PENDING_BODY)
+        raise _http_error(req.full_url, 400, {"success": False, "errorReason": "unexpected_settle_error"})
+
+    monkeypatch.setattr(x402.urllib.request, "urlopen", fake_urlopen)
+    out = x402.settle({"x402Version": 2, "payload": {}}, {"network": "eip155:8453"})
+    assert out["refundOwed"] is True
+    assert out["success"] is False
+    assert out["transaction"] == PENDING_BODY["transaction"]
+    assert len(calls) == 2 and calls[0] == calls[1]
 
 
 def test_other_http_errors_still_raise_and_verify_is_never_resent(real_backend, monkeypatch):

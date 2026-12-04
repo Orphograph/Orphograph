@@ -730,6 +730,10 @@ class FacilitatorError(RuntimeError):
 # payment while it is unresolved (that can charge twice). Finding D1: this
 # body used to raise FacilitatorError -> HTTP 502 with no attempt row.
 SETTLEMENT_PENDING = "settlement_pending"
+# A broadcast was seen and this call did not deliver an anchor. settled
+# stays false: the row is not a redeemable charge. It is the office's
+# record that a refund is owed if that transfer landed.
+REFUND_OWED = "refund_owed"
 
 
 def is_settlement_pending(settle_response) -> bool:
@@ -924,12 +928,31 @@ def settle(payment_payload: dict, payment_requirements: dict) -> dict:
         "paymentRequirements": payment_requirements,
     }
     result = _facilitator_call("/settle", body)
-    if is_settlement_pending(result):
-        # Exactly what the canonical resource servers do: resend the SAME
-        # payload and requirements once, so the facilitator reconciles the
-        # transaction it already broadcast instead of broadcasting another.
-        # A second pending answer is returned as-is for app.py to record.
+    if not is_settlement_pending(result):
+        return result
+    # Exactly what the canonical resource servers do: resend the SAME
+    # payload and requirements once, so the facilitator reconciles the
+    # transaction it already broadcast instead of broadcasting another.
+    # A second pending answer is returned as-is for app.py to record.
+    # A terminal failure or a lost retry keeps the broadcast hash and
+    # marks refundOwed. That key is server-only: app.py removes it before
+    # any buyer-facing header. A confirmed resend is returned unchanged.
+    pending_tx = result.get("transaction") if isinstance(result.get("transaction"), str) else None
+    network_id = result.get("network") or payment_requirements.get("network")
+    try:
         result = _facilitator_call("/settle", body)
+    except (FacilitatorError, FacilitatorUnavailable) as e:
+        return {"success": False, "transaction": pending_tx, "network": network_id,
+                "errorReason": f"{type(e).__name__} after {SETTLEMENT_PENDING}",
+                "refundOwed": True}
+    if is_settlement_pending(result):
+        return result
+    if not result.get("success"):
+        tx = result.get("transaction")
+        failed = dict(result)
+        failed["transaction"] = tx if isinstance(tx, str) and tx else pending_tx
+        failed["refundOwed"] = True
+        return failed
     return result
 
 
@@ -942,6 +965,9 @@ _MOCK_PENDING_CALLS: dict[str, int] = {}
 # transfer is reported confirmed. "settle_pending" never confirms.
 _MOCK_PENDING_OUTCOMES = {"settle_pending_once": 1, "settle_pending_twice": 2,
                           "settle_pending": 10 ** 9}
+# Pending for this many settle() calls, then a terminal failure. The
+# broadcast hash stays on the failure so the office can record refund-owed.
+_MOCK_FAIL_AFTER_PENDING = {"settle_pending_then_fail": 1}
 
 
 def _mock_inner_and_nonce(body: dict) -> tuple[dict, str]:
@@ -964,7 +990,9 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
     "unreachable_settle", "settle_http_error" (an unexpected facilitator
     answer), and the settlement_pending family: "settle_pending_once",
     "settle_pending_twice" (pending for that many settle() calls, then
-    confirmed) and "settle_pending" (never confirms). Once a pending
+    confirmed), "settle_pending_then_fail" (pending once, then a terminal
+    failure that keeps the broadcast hash) and "settle_pending" (never
+    confirms). Once a pending
     transfer was broadcast its nonce is spent, so verify() refuses it, as the
     chain would: a resubmission must go straight to settle(). Enforces the SAME single-use-nonce property the
     real chain gives an EIP-3009 authorization for free, so a test can
@@ -993,6 +1021,15 @@ def _mock_facilitator_call(path: str, body: dict) -> dict:
                     "payer": payer, "errorReason": "mock: settlement failed"}
         if outcome == "settle_http_error":
             raise FacilitatorError("mock: facilitator /settle HTTP 400: unexpected body")
+        if outcome in _MOCK_FAIL_AFTER_PENDING and nonce not in _MOCK_SETTLED_NONCES:
+            done = _MOCK_PENDING_CALLS.get(nonce, 0)
+            tx = "0xmockpending" + hashlib.sha256(nonce.encode()).hexdigest()[:24]
+            if done < _MOCK_FAIL_AFTER_PENDING[outcome]:
+                _MOCK_PENDING_CALLS[nonce] = done + 1
+                return {"success": False, "transaction": tx, "network": net,
+                        "payer": payer, "errorReason": SETTLEMENT_PENDING}
+            return {"success": False, "transaction": tx, "network": net,
+                    "payer": payer, "errorReason": "mock: settlement failed after broadcast"}
         if outcome in _MOCK_PENDING_OUTCOMES and nonce not in _MOCK_SETTLED_NONCES:
             done = _MOCK_PENDING_CALLS.get(nonce, 0)
             tx = "0xmockpending" + hashlib.sha256(nonce.encode()).hexdigest()[:24]
@@ -1419,7 +1456,7 @@ UNEXPECTED_ANSWER_REASON = "unexpected facilitator answer to settle; on-chain ou
 # Every attempt reason whose transfer MAY have landed. Rows with these count
 # for nothing as payment, and make later refusals say an attempt existed.
 _OUTCOME_UNKNOWN_REASONS = frozenset({NO_ANSWER_REASON, UNEXPECTED_ANSWER_REASON,
-                                      SETTLEMENT_PENDING})
+                                      SETTLEMENT_PENDING, REFUND_OWED})
 
 
 def record_attempt(*, ident: str, digest: str, amount_atomic: str, asset_addr: str,
@@ -1525,6 +1562,37 @@ def pending_settlement(ident: str, digest: str, request_digest: str) -> dict | N
     except OSError as e:
         raise ClaimSetUnavailable(str(e)) from e
     if (last is None or last.get("settled") or last.get("reason") != SETTLEMENT_PENDING
+            or not digest or last.get("digest") != digest
+            or not request_digest or last.get("request_digest") != request_digest):
+        return None
+    return last
+
+
+def refund_owed_record(ident: str, digest: str, request_digest: str) -> dict | None:
+    """The refund-owed row for this exact request, or None.
+
+    Set after a broadcast that did not deliver an anchor. The identical
+    resubmission returns this row and does not call the facilitator again.
+    A different body is not this payment. Raises ClaimSetUnavailable like
+    pending_settlement()."""
+    path = _ledger_path()
+    if not path.exists():
+        return None
+    last = None
+    try:
+        with file_lock.locked(path, mode="r", exclusive=False) as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if row.get("id") == ident:
+                    last = row
+    except OSError as e:
+        raise ClaimSetUnavailable(str(e)) from e
+    if (last is None or last.get("settled") or last.get("reason") != REFUND_OWED
             or not digest or last.get("digest") != digest
             or not request_digest or last.get("request_digest") != request_digest):
         return None
