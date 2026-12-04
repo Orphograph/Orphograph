@@ -341,6 +341,13 @@ def base_facilitator_discovery_status() -> dict:
             "cdp_bazaar_facilitator": url == CDP_BAZAAR_FACILITATOR_URL}
 
 def pay_to() -> str:
+    """The only Base pay-to address.
+
+    /.well-known/x402, /api/config, the served OpenAPI document, and x402
+    payment requirements all read this function. XRPL uses x402_xrpl.pay_to() and must
+    not be copied from here. The value is deployment configuration; this
+    function does not choose or rewrite it.
+    """
     return os.environ.get("ORPHO_X402_PAY_TO_ADDRESS", "").strip()
 
 
