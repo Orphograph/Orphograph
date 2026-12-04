@@ -18,6 +18,7 @@ import os
 import re
 import secrets
 import socket
+import stat
 import ssl
 import sys
 import urllib.error
@@ -1023,15 +1024,42 @@ def _sanitize_metadata(metadata: dict | None) -> dict | None:
     return out or None
 
 
-def verify_receipt(receipt_id: str, *, public_only=False) -> dict:
+# The anonymous hosted MCP route has per-lookup IO limits. The direct
+# verifier and other existing integrations keep their original behavior.
+_HOSTED_META_MAX = 65536
+_HOSTED_PROOF_MAX = 65536
+_HOSTED_ENTRY_MAX = 32
+_HOSTED_PROOF_COUNT = 8
+
+
+def _bounded_receipt_file(path, max_size):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as file:
+        meta = os.fstat(file.fileno())
+        if not stat.S_ISREG(meta.st_mode) or meta.st_size > max_size:
+            raise OSError("bounded public lookup file unavailable")
+        data = file.read(max_size + 1)
+        if len(data) > max_size:
+            raise OSError("bounded public lookup file unavailable")
+    return data
+
+
+def verify_bounded_public_receipt(receipt_id: str) -> dict:
+    return verify_receipt(receipt_id, public_only=True, _bounded=True)
+
+
+def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dict:
     """Verify a receipt: check .ots magic + recover hash from .ots, return status."""
     receipt_dir = RECEIPTS_DIR / receipt_id
     receipt_file = receipt_dir / "receipt.json"
     missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
+    if _bounded and (not _is_receipt_id(receipt_id) or receipt_dir.is_symlink()):
+        return missing
     if not receipt_file.exists():
         return missing
     try:
-        record = json.loads(receipt_file.read_text())
+        raw = _bounded_receipt_file(receipt_file, _HOSTED_META_MAX) if _bounded else receipt_file.read_text()
+        record = json.loads(raw)
         # Check privacy before opening proofs. Old public receipts (including
         # the stock sample) predate the flag; never accept a flagless receipt
         # with an owner or an account identity.
@@ -1044,11 +1072,23 @@ def verify_receipt(receipt_id: str, *, public_only=False) -> dict:
         if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
             raise ValueError("malformed hash in receipt")
         expected_hash = bytes.fromhex(recorded_hex)
-    except (json.JSONDecodeError, KeyError, ValueError, OSError):
+    except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
         return (missing if public_only else
                 {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
 
-    ots_files = sorted(receipt_dir.glob("*.ots"))
+    if _bounded:
+        ots_files = []
+        with os.scandir(receipt_dir) as entries:
+            for i, entry in enumerate(entries, 1):
+                if i > _HOSTED_ENTRY_MAX:
+                    raise OSError("bounded public lookup entry limit exceeded")
+                if entry.name.endswith(".ots"):
+                    ots_files.append(Path(entry.path))
+                    if len(ots_files) > _HOSTED_PROOF_COUNT:
+                        raise OSError("bounded public lookup proof count exceeded")
+        ots_files.sort()
+    else:
+        ots_files = sorted(receipt_dir.glob("*.ots"))
     checks = []
     # Per-proof facts the published conformance vectors do NOT pin (they pin
     # exactly file/magic_ok/hash_match/ok), kept alongside `checks` rather
@@ -1056,7 +1096,7 @@ def verify_receipt(receipt_id: str, *, public_only=False) -> dict:
     valid_pairs: list[tuple[str, bytes]] = []
     pinned_pairs: list[tuple[str, bytes]] = []
     for ots in ots_files:
-        data = ots.read_bytes()
+        data = _bounded_receipt_file(ots, _HOSTED_PROOF_MAX) if _bounded else ots.read_bytes()
         magic_ok = data.startswith(OTS_HEADER_MAGIC)
         offset = len(OTS_HEADER_MAGIC) + 2
         embedded = data[offset:offset + 32] if magic_ok else b""
@@ -1076,6 +1116,14 @@ def verify_receipt(receipt_id: str, *, public_only=False) -> dict:
             # finney and catallaxy were already in a block.
             if ots_timestamp.proof_verdict(data, require_bitcoin=True)[0]:
                 pinned_pairs.append((ots.name, data))
+    if _bounded:
+        # The public tool never needs customer labels, metadata, or parent
+        # receipt lookup. Only expose the fields required by its projection.
+        return {"receipt_id": receipt_id, "found": True, "private": False,
+                "hash_hex": recorded_hex, "kind": record.get("kind"),
+                "calendars_ok": len(valid_pairs), "calendars_pinned_ok": len(pinned_pairs),
+                "bitcoin_attested": int(record.get("pinned_count", 0) or 0) > 0,
+                "btc_pinned_at": record.get("btc_pinned_at")}
     out = {
         "receipt_id": receipt_id,
         "found": True,

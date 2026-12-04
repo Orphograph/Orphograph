@@ -9,6 +9,12 @@
     "subfolder": "mcp"
   },
   "websiteUrl": "https://orphograph.com/mcp.html",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://orphograph.com/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "mcpb",

@@ -18,9 +18,11 @@ class DirectTls(http.client.HTTPSConnection):
                                               server_hostname=self.host)
 
 
-def request(port, context, method, path, q=None, headers=None, raw=None):
-    h = {"Host": HOST, "Accept": "application/json, text/event-stream", "Content-Type": "application/json",
-         "MCP-Protocol-Version": OLD, **(headers or {})}
+def request(port, context, method, path, q=None, headers=None, raw=None, *, human_page=False):
+    defaults = ({"Accept": "text/html"} if human_page else
+                {"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
+                 "MCP-Protocol-Version": OLD})
+    h = {"Host": HOST, **defaults, **(headers or {})}
     box = DirectTls(HOST, port, timeout=5, context=context)
     try:
         box.request(method, path, raw if raw is not None else json.dumps(q).encode() if q is not None else None,

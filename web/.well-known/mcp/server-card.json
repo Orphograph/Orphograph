@@ -10,6 +10,12 @@
     "url": "https://registry.modelcontextprotocol.io"
   },
   "transport": "stdio",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://orphograph.com/mcp"
+    }
+  ],
   "version": "0.1.7",
   "tools": [
     {
