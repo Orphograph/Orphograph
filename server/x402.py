@@ -342,8 +342,8 @@ def base_facilitator_discovery_status() -> dict:
 def pay_to() -> str:
     """The only Base pay-to address.
 
-    /.well-known/x402, /api/config, the served OpenAPI document, and Bazaar
-    metadata all read this function. XRPL uses x402_xrpl.pay_to() and must
+    /.well-known/x402, /api/config, the served OpenAPI document, and x402
+    payment requirements all read this function. XRPL uses x402_xrpl.pay_to() and must
     not be copied from here. The value is deployment configuration; this
     function does not choose or rewrite it.
     """
@@ -422,7 +422,6 @@ def bazaar_extension(resource_url: str) -> dict:
     site = resource_url.rsplit("/api/", 1)[0]
     return {"bazaar": {
         "info": {
-            "payTo": pay_to(),
             "input": {"type": "http", "method": "POST", "bodyType": "json",
                       "body": {"hash_hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
                                "client_label": "agent-run-42"}},

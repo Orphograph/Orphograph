@@ -53,7 +53,7 @@ def _agent_pricing() -> dict:
         if x402_xrpl.discovery_armed():
             routes.append({"network": x402_xrpl.network(), "asset": "RLUSD",
                            "amount": x402_xrpl.price_value()})
-    # Same function the discovery document and Bazaar metadata use. Empty
+    # Same function the discovery document and payment quote use. Empty
     # when the Base rail is not offered, so a paused server does not advertise
     # an address it will not settle. XRPL stays on its own offer.
     base_pay_to = x402.pay_to() if routes and routes[0].get("asset") == "USDC" else ""
