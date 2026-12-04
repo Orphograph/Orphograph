@@ -122,12 +122,13 @@ fans out a single 32-byte POST to five OpenTimestamps calendar servers (a.pool, 
 batch many users' hashes into a single Merkle root and write the root to
 Bitcoin roughly hourly, which is why our marginal on-chain cost is
 effectively zero. The `.ots` proofs are stored per-receipt and verify
-against the public Bitcoin chain forever, with or without us. Orphograph
-holds no Bitcoin and takes no on-chain payments: the direct receive-only
-rail was retired on 2026-09-19 and its routes answer `410 Gone`. Payment is
-by card (Stripe) or through a hosted crypto processor, which settles to the
-processor and never to an address of ours. No signing keys — and now no
-addresses — live on production hosts.
+against the public Bitcoin chain forever, with or without us. Direct Bitcoin
+checkout was retired on 2026-09-19; its legacy routes return `410 Gone`.
+This does not affect Bitcoin timestamping or the separate x402 stablecoin
+payment route, `POST /api/anchor/paid`. The route can quote USDC on Base and,
+when enabled for discovery, RLUSD on XRPL. See the [agent payment guide](https://orphograph.com/docs/agents)
+and use the route's current `PAYMENT-REQUIRED` response for the offered
+networks, assets, and amounts.
 
 ---
 

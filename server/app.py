@@ -2774,6 +2774,10 @@ class Handler(BaseHTTPRequestHandler):
             body_txt = (
                 "User-agent: *\n"
                 "Allow: /\n"
+                "Allow: /api/config$\n"
+                "Allow: /api/health$\n"
+                "Allow: /.well-known/x402$\n"
+                "Allow: /llms.txt$\n"
                 "Disallow: /api/\n"
                 "Disallow: /a/\n"
                 "Disallow: /r/\n"

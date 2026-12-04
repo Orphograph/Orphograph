@@ -75,14 +75,14 @@ def test_read_only_rate_card_follows_config_and_pauses(env):
     import x402_xrpl
 
     env.setenv("ORPHO_X402_PRICE_CENTS", "3")
-    env.setattr(x402_xrpl, "armed", lambda: True)
+    env.setattr(x402_xrpl, "discovery_armed", lambda: True)
     card = public_config.snapshot()["agent_pricing"]
     assert card["local_verification_fee"] == "0"
     assert card["offers"] == [
         {"network": x402.network(), "asset": "USDC", "amount_atomic": "30000", "decimals": 6},
         {"network": x402_xrpl.network(), "asset": "RLUSD", "amount": "0.03"},
     ]
-    env.setattr(x402_xrpl, "armed", lambda: False)
+    env.setattr(x402_xrpl, "discovery_armed", lambda: False)
     assert len(public_config.snapshot()["agent_pricing"]["offers"]) == 1
     for toggle in ("ORPHO_DISABLE_ANCHORING", "ORPHO_MAINTENANCE_MODE"):
         env.setenv(toggle, "1")

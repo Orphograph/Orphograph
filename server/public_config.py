@@ -10,8 +10,13 @@ Public API:
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
+from pathlib import Path
+
+_PRICE_CATALOG = json.loads(Path(__file__).with_name("prices.json").read_text(encoding="utf-8"))
+_CARD_DEFAULTS = _PRICE_CATALOG["card_defaults"]
 
 
 def _int_env(name: str, default: int) -> int:
@@ -45,7 +50,7 @@ def _agent_pricing() -> dict:
     if not paused and x402.configured():
         routes.append({"network": x402.network(), "asset": "USDC",
                        "amount_atomic": x402.price_atomic(), "decimals": 6})
-        if x402_xrpl.armed():
+        if x402_xrpl.discovery_armed():
             routes.append({"network": x402_xrpl.network(), "asset": "RLUSD",
                            "amount": x402_xrpl.price_value()})
     return {"unit": "one public SHA-256 commitment", "resource": "/api/anchor/paid",
@@ -68,6 +73,7 @@ def snapshot() -> dict:
     """
     return {
         "agent_pricing": _agent_pricing(),
+        "acp_last_published": dict(_PRICE_CATALOG["acp_last_published"]),
         "stripe": {
             "pack_url": os.environ.get("STRIPE_PACK_URL", "").strip(),
             "pack50_url": os.environ.get("STRIPE_PACK50_URL", "").strip(),
@@ -80,20 +86,20 @@ def snapshot() -> dict:
             # changed 2026-11-04 (founder decision): it was 10 anchors for $19
             # (confirmed 2026-05-25; before that a stale $7 "Pack of Ten").
             # See config_warnings().
-            "pack_usd": _int_env("PACK_PRICE_USD", 5),
-            "pack_credits": _int_env("PACK_CREDIT_COUNT", 25),
+            "pack_usd": _int_env("PACK_PRICE_USD", _CARD_DEFAULTS["PACK_PRICE_USD"]),
+            "pack_credits": _int_env("PACK_CREDIT_COUNT", _CARD_DEFAULTS["PACK_CREDIT_COUNT"]),
             # Pack of Two Hundred — $20 / 200 anchors since 2026-11-04 (founder
             # decision; it was the $29 / 50-anchor Pack of Fifty). The keys keep
             # their pack50 names so env vars and integrations do not move.
             # Added 2026-08-08 because the SKU was sold via stripe.pack50_url but
             # absent here. Nothing consumes this block for charging — Stripe
             # prices and Payment Links carry the actual amounts.
-            "pack50_usd": _int_env("PACK50_PRICE_USD", 20),
-            "pack50_credits": _int_env("PACK50_CREDIT_COUNT", 200),
+            "pack50_usd": _int_env("PACK50_PRICE_USD", _CARD_DEFAULTS["PACK50_PRICE_USD"]),
+            "pack50_credits": _int_env("PACK50_CREDIT_COUNT", _CARD_DEFAULTS["PACK50_CREDIT_COUNT"]),
             # Standing Order (unlimited monthly) — $9/mo canonical (blogs + mcp
             # README + records). Default was $5 (stale). Annual left at 60 pending
             # a founder decision — see config_warnings()/CHECKOUT_GO_LIVE.md.
-            "personal_monthly_usd": _int_env("PERSONAL_MONTHLY_USD", 9),
+            "personal_monthly_usd": _int_env("PERSONAL_MONTHLY_USD", _CARD_DEFAULTS["PERSONAL_MONTHLY_USD"]),
             "personal_annual_usd": _int_env("PERSONAL_ANNUAL_USD", 60),
             "creator_monthly_usd": _int_env("CREATOR_MONTHLY_USD", 19),
         },

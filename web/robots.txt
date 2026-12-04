@@ -1,5 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /api/config$
+Allow: /api/health$
+Allow: /.well-known/x402$
+Allow: /llms.txt$
 Disallow: /api/
 Disallow: /r/
 Disallow: /a/
