@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
 import acceptance_hook  # noqa: E402
 import chatgpt_remote  # noqa: E402
+import hosted_mcp  # noqa: E402
 import a2a_remote  # noqa: E402
 import analytics  # noqa: E402
 import api_keys  # noqa: E402
@@ -3598,6 +3599,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path.split("?", 1)[0] == "/chatgpt/mcp":
             self._handle_chatgpt_readonly()
+            return
+        if self.path.split("?", 1)[0] == hosted_mcp.ROUTE:
+            # POST is the Streamable HTTP MCP endpoint. GET /mcp stays the page.
+            if not hosted_mcp.enabled():
+                self._drain_request_body()
+                self.send_error(404, "Not found")
+                return
+            hosted_mcp.APP.handle(self, engine.verify_receipt, _security_headers,
+                                  maintenance=ORPHO_MAINTENANCE_MODE)
             return
         # BEFORE the content-type gate, deliberately. A retired endpoint that
         # answered 415 to a CORS-simple POST would be saying "wrong type" —
