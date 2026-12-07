@@ -68,6 +68,7 @@
     <li><a href="#get-api-receipt"><code>GET /api/receipt/&lt;id&gt;</code></a> — fetch a receipt</li>
     <li><a href="#get-api-verify"><code>GET /api/verify/&lt;id&gt;</code></a> — verify a receipt</li>
     <li><a href="#get-api-health"><code>GET /api/health</code></a> — public health snapshot</li>
+    <li><a href="#get-api-status"><code>GET /api/status</code></a> — coarse health and activity only</li>
     <li><a href="#get-api-stats"><code>GET /api/stats</code></a> — public counts (privacy-safe)</li>
     <li><a href="#get-api-badge"><code>GET /api/badge/&lt;id&gt;.svg</code></a> — server-rendered verification badge</li>
     <li><a href="#get-api-receipt-zip"><code>GET /api/receipt/&lt;id&gt;.zip</code></a> — download receipt + .ots files as ZIP</li>
@@ -614,6 +615,25 @@ print(f"{health['counts']['receipts_on_disk']} receipts, uptime {health['uptime_
 </section>
 
 <!-- ─────────────────────────────────────────────────────────────────── -->
+
+<section class="endpoint" id="get-api-status">
+  <h2>GET /api/status</h2>
+<p>Public, unauthenticated service status. The response contains exactly
+<code>health</code> and <code>activity</code>, with no identifiers, raw counts,
+timestamps, or payment details.</p>
+<pre>{"health": "OK", "activity": "LOW"}</pre>
+<p><code>health</code>: <code>OK</code> means the local worker heartbeat is fresh;
+<code>DEGRADED</code> indicates a stale heartbeat (six hours or older) or
+disabled anchoring; <code>DOWN</code> indicates maintenance or a known local
+storage obstruction. <code>UNKNOWN</code> means the evidence is missing or
+unusable. This is not an end-to-end availability or settlement test. An
+unreachable endpoint cannot return a status; observe it from outside.</p>
+<p><code>activity</code> uses recorded anchors in the previous completed UTC
+day, not HTTP request volume: <code>LOW</code> (under 10), <code>MEDIUM</code>
+(10–49), <code>HIGH</code> (50 or more), or <code>UNKNOWN</code> when the
+activity source cannot be read reliably. Activity never changes health.</p>
+
+</section>
 
 <section class="endpoint" id="get-api-stats">
   <h2>
