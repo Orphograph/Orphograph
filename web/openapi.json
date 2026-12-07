@@ -229,6 +229,21 @@
         "responses": {"200": {"description": "HTML page.", "content": {"text/html": {}}}, "404": {"description": "No receipt with that id."}}
       }
     },
+    "/api/status": {
+      "get": {
+        "operationId": "getPublicStatus",
+        "security": [],
+        "summary": "Coarse public health and activity, independently measured.",
+        "description": "Health covers service availability and the worker heartbeat, not transaction outcomes. Activity buckets recorded anchors in the previous completed UTC day, not HTTP traffic. No customer or payment data is returned.",
+        "responses": {"200": {"description": "A status observation. Transport failure is separate from this response.", "content": {"application/json": {"schema": {
+          "type": "object", "additionalProperties": false, "required": ["health", "activity"],
+          "properties": {
+            "health": {"type": "string", "enum": ["OK", "DEGRADED", "DOWN", "UNKNOWN"]},
+            "activity": {"type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "UNKNOWN"]}
+          }
+        }}}}}
+      }
+    },
     "/api/stats": {
       "get": {
         "operationId": "getStats",
