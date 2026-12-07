@@ -89,6 +89,7 @@ EXPECTED_URLS = [
     "https://orphograph.com/press-kit/orphograph-press-kit.zip",
     "https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth",
     "https://orphograph.com/blog/bitcoin-merkle-roots-unforgeable-timestamps",
+    "https://orphograph.com/blog/composite-indicator-negative-result",
     "https://orphograph.com/blog/date-stamp-a-document-permanently",
     "https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp",
     "https://orphograph.com/blog/how-to-prove-photo-existed-before-ai-model-released",
