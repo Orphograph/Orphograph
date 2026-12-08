@@ -9,6 +9,7 @@ Endpoints:
     GET  /api/verify/<id>        — re-check the receipt locally
     GET  /api/verify_output/<id>?sha256=<hex> — does a received output match the receipt
     GET  /api/health             — liveness
+    GET  /api/status             — coarse health and activity only
     GET  /api/stats              — public marketing metrics (counts only, no PII)
 
 Loopback only by default (127.0.0.1). Override with HOST env var for testing.
@@ -72,6 +73,7 @@ except Exception as _e:  # noqa: BLE001
     sys.stderr.write(f"[startup] standing_record unavailable: {_e}\n")
     standing_record = None  # type: ignore[assignment]
 import stats  # noqa: E402
+from public_status import PublicStatus  # noqa: E402
 import stripe_api  # noqa: E402
 import stripe_webhook  # noqa: E402
 import nowpayments_api  # noqa: E402
@@ -300,6 +302,7 @@ RATE_LIMIT_SNAPSHOT = Path(os.environ.get(
 ))
 # Admin operational toggles (set to "1" to enable)
 ORPHO_MAINTENANCE_MODE = os.environ.get("ORPHO_MAINTENANCE_MODE", "0") == "1"
+_PUBLIC_STATUS = PublicStatus(engine.RECEIPTS_DIR, health.DATA_DIR / "upgrade_log.jsonl", engine.LEDGER)
 ORPHO_DISABLE_CHECKOUT = os.environ.get("ORPHO_DISABLE_CHECKOUT", "0") == "1"
 ORPHO_DISABLE_ANCHORING = os.environ.get("ORPHO_DISABLE_ANCHORING", "0") == "1"
 
@@ -2367,6 +2370,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/health":
             _json_response(self, 200, health.snapshot())
+            return
+        if path == "/api/status":
+            _json_response(self, 200, _PUBLIC_STATUS.snapshot(
+                maintenance=ORPHO_MAINTENANCE_MODE, anchoring_disabled=ORPHO_DISABLE_ANCHORING))
             return
         if path == "/api/stats":
             _json_response(self, 200, stats.snapshot())
