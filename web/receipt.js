@@ -93,6 +93,14 @@ function calendarCounts(rec) {
 function noCommitment(rec) { return rec.calendars_ok === 0; }
 function someCalendarAccepted(rec) { return (rec.calendars_ok || 0) > 0; }
 
+// This describes the office's record, not an independent chain check. Pending
+// and inconsistent records never fall through to Bitcoin-confirmation copy.
+function hasRecordedBitcoinProof(rec) {
+  if (noCommitment(rec) || !["pinned", "partial"].includes(rec.status)) return false;
+  if (typeof rec.calendars_pinned_ok === "number") return rec.calendars_pinned_ok > 0;
+  return Boolean(rec.btc_pinned_at);
+}
+
 // The status sentence, from the record alone (run under node by
 // tests/test_receipt_pages_tell_the_truth_about_bitcoin.py).
 //
@@ -111,15 +119,15 @@ function receiptStatusLine(rec) {
     ? null
     : `${c.serversPinned} of ${c.serversTotal} calendar servers · ` +
       `${c.distinctPinned} of ${c.distinctTotal} calendars`;
-  if (raw === "pinned" || raw === "partial") {
+  if (noCommitment(rec)) return "No Bitcoin commitment · no valid calendar proof for this receipt";
+  if (hasRecordedBitcoinProof(rec)) {
     return confirmed === null
-      ? `Anchored to Bitcoin · ${stamped} stamped`
-      : `Anchored to Bitcoin · ${confirmed} confirmed`;
+      ? "Bitcoin proof recorded · verify independently"
+      : `Bitcoin proof recorded · ${confirmed} confirmed by office`;
   }
-  if (raw === "pending" && noCommitment(rec)) {
-    return "No Bitcoin commitment · no valid calendar proof for this receipt";
+  if (["pending", "partial", "pinned"].includes(raw)) {
+    return `Pending Bitcoin confirmation · ${stamped} stamped`;
   }
-  if (raw === "pending") return `Pending Bitcoin confirmation · ${stamped} stamped`;
   return `${raw} (${stamped} stamped)`;
 }
 
@@ -128,13 +136,13 @@ function receiptStatusLine(rec) {
 // calendars_ok is 0 has no Bitcoin commitment and never gets one: it is not
 // "awaiting" or "in progress" (cycle 9).
 function receiptVerdictCopy(rec, when) {
-  if (rec.btc_pinned_at) {
-    return { kind: "anchored", headline: `This file existed on or before ${when}.`,
-      sub: "Anchored in the Bitcoin blockchain — verifiable by anyone, no account, no trust in Orphograph required. This fingerprint now lives in the most heavily verified public record in human history; it will outlive every company involved, including ours." };
+  if (hasRecordedBitcoinProof(rec)) {
+    return { kind: "anchored", headline: "Bitcoin proof recorded.",
+      sub: "The office found a Bitcoin attestation in a saved proof. Download the proof and verify it against the chain to establish an independent existence bound." };
   }
   if (someCalendarAccepted(rec)) {
     return { kind: "pending", headline: `Sealed ${when} — awaiting Bitcoin confirmation.`,
-      sub: "The seal is in place; the Bitcoin anchor lands from about an hour to several days after anchoring. Refresh this page later to see it confirmed." };
+      sub: "The calendar accepted the fingerprint. The commitment has not yet been confirmed on Bitcoin in the office’s record. Pinning can take from about an hour to several days." };
   }
   if (noCommitment(rec)) {
     return { kind: "none", headline: `Recorded ${when} — no Bitcoin commitment.`,
@@ -145,9 +153,10 @@ function receiptVerdictCopy(rec, when) {
 }
 
 function receiptBtcFact(rec, fmt) {
-  if (rec.btc_pinned_at) {
+  if (hasRecordedBitcoinProof(rec)) {
+    if (!rec.btc_pinned_at) return "Proof recorded";
     const d = new Date(rec.btc_pinned_at);
-    return "Pinned " + (isNaN(d.getTime()) ? rec.btc_pinned_at : fmt(d));
+    return "Proof observed " + (isNaN(d.getTime()) ? rec.btc_pinned_at : fmt(d));
   }
   if (noCommitment(rec)) return "None — no valid calendar proof";
   return "Pending — an hour to several days";
@@ -255,8 +264,8 @@ function renderExplorerGrid(rec) {
   // goes dark the proof still resolves.
   const btcCard = el("div", { className: "explorer-card explorer-card-btc" });
   btcCard.appendChild(el("h3", { textContent: "Bitcoin chain" }));
-  if (rec.btc_pinned_at) {
-    btcCard.appendChild(el("p", { className: "muted small", textContent: `Anchored to Bitcoin at ${rec.btc_pinned_at}. The .ots file contains the block height and Merkle path; download it to see the exact tx.` }));
+  if (hasRecordedBitcoinProof(rec)) {
+    btcCard.appendChild(el("p", { className: "muted small", textContent: "The office recorded a Bitcoin proof. Verify the downloaded .ots file against Bitcoin chain data to check its attestation and block height." }));
     // Generic explorer search for the SHA-256. mempool.space + blockstream.info
     // both index BTC; if one site is down the other still works.
     const links = el("div", { className: "explorer-link-row" });
@@ -271,7 +280,7 @@ function renderExplorerGrid(rec) {
     btcCard.appendChild(links);
   } else {
     btcCard.appendChild(el("p", { className: "muted small", textContent: !noCommitment(rec)
-      ? "Pending — Bitcoin confirmation can take from about an hour to several days. Once pinned, this card will link directly to the Bitcoin block and transaction containing the Merkle root that commits your hash."
+      ? "Pending — Bitcoin confirmation can take from about an hour to several days. Check the downloaded proof for its Bitcoin attestation after it upgrades."
       : "No Bitcoin commitment — no valid calendar proof exists for this receipt, so it will never be pinned." }));
   }
   grid.appendChild(btcCard);
@@ -429,14 +438,15 @@ async function main() {
   $("#cals").textContent =
     `${_c.serversOk} of ${_c.serversTotal} OTS proofs valid · ` +
     `${_c.distinctOk} of ${_c.distinctTotal} distinct calendars`;
-  if (rec.btc_pinned_at) {
-    renderTimeInto($("#btc"), rec.btc_pinned_at);
+  if (hasRecordedBitcoinProof(rec)) {
+    if (rec.btc_pinned_at) renderTimeInto($("#btc"), rec.btc_pinned_at);
+    else $("#btc").textContent = "proof recorded; observation time not shown";
   } else {
     $("#btc").textContent = !noCommitment(rec)
       ? "pending — confirmation can take from about an hour to several days"
       : "none — with no valid calendar proof, this receipt will never be pinned";
   }
-  renderTimePairInto($("#created"), "Anchored", rec.created_at);
+  renderTimePairInto($("#created"), "Recorded", rec.created_at);
 
   // Attestation (authorship claim, if present)
   if (rec.attestation && rec.attestation.claim) {

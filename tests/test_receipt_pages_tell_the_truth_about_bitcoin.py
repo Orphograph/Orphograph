@@ -358,6 +358,31 @@ def test_the_receipt_verdict_and_facts_tell_a_root_with_no_commitment_so(calenda
 
 
 
+def test_receipt_shell_does_not_claim_a_bitcoin_anchor_before_lookup():
+    page = (WEB / "receipt.html").read_text(encoding="utf-8").lower()
+    assert "anchored to bitcoin via" not in page
+    assert "record written into the" not in page
+    assert "is not bitcoin confirmation" in page
+    assert "pending receipt does not establish" in page
+
+
+@pytest.mark.parametrize("state, pinned, expected", [
+    ("pending", 2, False), ("partial", 0, False), ("partial", 1, True),
+    ("pinned", 5, True),
+])
+def test_receipt_claims_only_chain_proofs_recorded_in_a_consistent_state(state, pinned, expected):
+    rec = {
+        "status": state, "calendars_ok": 5, "calendars_pinned_ok": pinned,
+        "calendars_distinct_pinned": pinned, "btc_pinned_at": "2026-12-07T14:02:00Z",
+    }
+    verdict = _receipt_js_call('receiptVerdictCopy(rec, "December 7, 2026")', rec)
+    assert (verdict["kind"] == "anchored") == expected
+    assert ("Bitcoin proof recorded" in _receipt_status(rec)) == expected
+    fact = _receipt_js_call("receiptBtcFact(rec, (d) => d.toISOString())", rec)
+    assert fact.startswith("Proof observed" if expected else "Pending"), fact
+    assert "This file existed" not in verdict["headline"]
+
+
 FOLDER_JS = WEB / "folder.js"
 
 _FOLDER_DRIVER = r"""

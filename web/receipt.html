@@ -42,7 +42,7 @@
     </div>
     <div class="brand-stamp">
       <img src="/seal-display.png?v=8" alt="Orphograph seal" class="receipt-seal">
-      <p class="muted small">anchored to Bitcoin via<br>OpenTimestamps</p>
+      <p class="muted small">OpenTimestamps receipt</p>
     </div>
   </div>
 
@@ -66,8 +66,8 @@
   <!-- 3 · HONESTY BOX -->
   <section class="honesty needs-record" aria-label="What this proves and what it does not">
     <div class="honesty-col">
-      <h2>What this proves</h2>
-      <p>That this exact file — byte for byte — existed in this exact form on or before the sealed date above. Change one character and the proof no longer matches.</p>
+      <h2>What a verified proof shows</h2>
+      <p>A verified Bitcoin proof binds the fingerprint of the exact file to a Bitcoin block. The office recorded date shown above is not the block time. A pending receipt does not establish an independently verified existence date.</p>
     </div>
     <div class="honesty-col">
       <h2>What it does not prove</h2>
@@ -85,10 +85,11 @@
   <section class="check-yourself needs-record" aria-label="Verify this receipt independently">
     <h2>Do not take our word for it</h2>
     <p>
-      The proof behind this page is a standard OpenTimestamps record written into the
-      public Bitcoin blockchain. Anyone can re-check it with free, open-source tools —
-      no account with us, and no cooperation from us. If Orphograph disappeared tomorrow,
-      the proof files below would still verify against the Bitcoin chain exactly as they do today.
+      Download the OpenTimestamps proofs to check their current state. Calendar acceptance
+      is not Bitcoin confirmation. If the downloaded proof contains a Bitcoin attestation,
+      use an OpenTimestamps verifier and Bitcoin chain data to verify it independently.
+      Keep the original file or fingerprint with the proof. A pending proof may still
+      need an upgrade from its calendar.
     </p>
     <div class="check-actions">
       <a id="download-zip" class="check-btn check-btn-ink" href="#" download>Download the evidence package &mdash; receipt + .ots proofs</a>
@@ -210,7 +211,7 @@
   </small>
 </footer>
 
-<script src="/receipt.js?v=11"></script>
+<script src="/receipt.js?v=12"></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>
 </html>

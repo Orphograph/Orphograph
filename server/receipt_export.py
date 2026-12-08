@@ -246,7 +246,14 @@ def export_readable_json(receipt_id: str, *, owner_view: bool = False) -> tuple[
 
     return {
         **public_receipt_view(data, owner_view=owner_view),  # no `source`: not a verifier input
-        "what_this_proves": "This file hash existed on the specified date, anchored to the Bitcoin blockchain.",
+        "what_this_proves": (
+            "The office recorded a Bitcoin proof for this fingerprint. "
+            "Verify the proof against Bitcoin to establish an independent existence bound."
+            if data.get("status") in ("pinned", "partial") and data.get("btc_pinned_at")
+            and data.get("calendars_ok") != 0 else
+            "The office recorded this fingerprint. This summary does not establish "
+            "a Bitcoin confirmation or an independently verified existence date."
+        ),
         "what_this_does_not_prove": [
             "Does not prove you created the file",
             "Does not prove you own the copyright",
