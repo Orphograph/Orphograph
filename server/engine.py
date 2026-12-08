@@ -1032,33 +1032,149 @@ _HOSTED_ENTRY_MAX = 32
 _HOSTED_PROOF_COUNT = 8
 
 
-def _bounded_receipt_file(path, max_size):
-    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as file:
-        meta = os.fstat(file.fileno())
+def _is_single_path_component(name: object) -> bool:
+    """One directory entry. This is the containment check, not the receipt-id alphabet."""
+    return (type(name) is str and name not in ("", ".", "..") and "\0" not in name
+            and not os.path.isabs(name) and os.path.basename(name) == name)
+
+
+def _open_receipt_root():
+    """Directory fd for the configured store. A symlink root is followed once.
+
+    Later lookups use openat relative to this fd, so replacing the path after
+    the open cannot retarget them. Failure is closed: the caller reports the
+    receipt missing.
+    """
+    try:
+        return os.open(RECEIPTS_DIR, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError:
+        return None
+
+
+def _open_contained_dir(parent_fd, name):
+    if not _is_single_path_component(name):
+        raise OSError("bounded public lookup name rejected")
+    return os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                   dir_fd=parent_fd)
+
+
+def _read_contained_file(parent_fd, name, max_size):
+    """Read one regular file by name relative to parent_fd, or raise OSError.
+
+    Symlinks, directories, fifos and device nodes are rejected before any
+    byte is returned. A type change between the stat and the open fails closed.
+    """
+    if not _is_single_path_component(name):
+        raise OSError("bounded public lookup name rejected")
+    info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode) or info.st_size > max_size:
+        raise OSError("bounded public lookup file unavailable")
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                 dir_fd=parent_fd)
+    try:
+        meta = os.fstat(fd)
         if not stat.S_ISREG(meta.st_mode) or meta.st_size > max_size:
             raise OSError("bounded public lookup file unavailable")
-        data = file.read(max_size + 1)
+        remaining = max_size + 1
+        chunks = []
+        while remaining:
+            block = os.read(fd, remaining)
+            if not block:
+                break
+            chunks.append(block)
+            remaining -= len(block)
+        data = b"".join(chunks)
         if len(data) > max_size:
             raise OSError("bounded public lookup file unavailable")
-    return data
+        return data
+    finally:
+        os.close(fd)
+
+
+def _verify_bounded_public_receipt(receipt_id: str) -> dict:
+    """Public hosted-MCP lookup. Reads stay inside the open receipt directory.
+
+    The same `missing` object is returned for a bad id, a missing directory,
+    a symlink directory, a private record, and an unreadable receipt.json.
+    Proof-budget failures raise OSError so the tool can say the office is
+    unavailable without describing the file.
+    """
+    missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
+    if not _is_receipt_id(receipt_id):
+        return missing
+    root_fd = _open_receipt_root()
+    if root_fd is None:
+        return missing
+    try:
+        try:
+            receipt_fd = _open_contained_dir(root_fd, receipt_id)
+        except OSError:
+            return missing
+        try:
+            try:
+                raw = _read_contained_file(receipt_fd, "receipt.json", _HOSTED_META_MAX)
+                record = json.loads(raw)
+                if (type(record) is not dict
+                        or record.get("private", False) is not False
+                        or ("private" not in record and (record.get("owner_id") is not None
+                                                         or record.get("account_id") is not None))):
+                    return missing
+                recorded_hex = record["hash_hex"]
+                if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
+                    raise ValueError("malformed hash in receipt")
+                expected_hash = bytes.fromhex(recorded_hex)
+            except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
+                return missing
+            # Duplicate the directory fd: scandir closes the descriptor it is
+            # given, and it stops at the entry cap instead of listing a huge
+            # directory into memory first.
+            ots_names = []
+            with os.scandir(os.dup(receipt_fd)) as entries:
+                for i, entry in enumerate(entries, 1):
+                    if i > _HOSTED_ENTRY_MAX:
+                        raise OSError("bounded public lookup entry limit exceeded")
+                    name = entry.name
+                    if type(name) is str and name.endswith(".ots"):
+                        ots_names.append(name)
+                        if len(ots_names) > _HOSTED_PROOF_COUNT:
+                            raise OSError("bounded public lookup proof count exceeded")
+            valid_pairs: list[tuple[str, bytes]] = []
+            pinned_pairs: list[tuple[str, bytes]] = []
+            for name in sorted(ots_names):
+                data = _read_contained_file(receipt_fd, name, _HOSTED_PROOF_MAX)
+                magic_ok = data.startswith(OTS_HEADER_MAGIC)
+                offset = len(OTS_HEADER_MAGIC) + 2
+                embedded = data[offset:offset + 32] if magic_ok else b""
+                if magic_ok and embedded == expected_hash:
+                    valid_pairs.append((name, data))
+                    if ots_timestamp.proof_verdict(data, require_bitcoin=True)[0]:
+                        pinned_pairs.append((name, data))
+            return {"receipt_id": receipt_id, "found": True, "private": False,
+                    "hash_hex": recorded_hex, "kind": record.get("kind"),
+                    "calendars_ok": len(valid_pairs), "calendars_pinned_ok": len(pinned_pairs),
+                    "bitcoin_attested": int(record.get("pinned_count", 0) or 0) > 0,
+                    "btc_pinned_at": record.get("btc_pinned_at")}
+        finally:
+            os.close(receipt_fd)
+    finally:
+        os.close(root_fd)
 
 
 def verify_bounded_public_receipt(receipt_id: str) -> dict:
-    return verify_receipt(receipt_id, public_only=True, _bounded=True)
+    return _verify_bounded_public_receipt(receipt_id)
 
 
 def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dict:
     """Verify a receipt: check .ots magic + recover hash from .ots, return status."""
+    if _bounded:
+        return _verify_bounded_public_receipt(receipt_id)
     receipt_dir = RECEIPTS_DIR / receipt_id
     receipt_file = receipt_dir / "receipt.json"
     missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
-    if _bounded and (not _is_receipt_id(receipt_id) or receipt_dir.is_symlink()):
-        return missing
     if not receipt_file.exists():
         return missing
     try:
-        raw = _bounded_receipt_file(receipt_file, _HOSTED_META_MAX) if _bounded else receipt_file.read_text()
+        raw = receipt_file.read_text()
         record = json.loads(raw)
         # Check privacy before opening proofs. Old public receipts (including
         # the stock sample) predate the flag; never accept a flagless receipt
@@ -1076,19 +1192,7 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
         return (missing if public_only else
                 {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
 
-    if _bounded:
-        ots_files = []
-        with os.scandir(receipt_dir) as entries:
-            for i, entry in enumerate(entries, 1):
-                if i > _HOSTED_ENTRY_MAX:
-                    raise OSError("bounded public lookup entry limit exceeded")
-                if entry.name.endswith(".ots"):
-                    ots_files.append(Path(entry.path))
-                    if len(ots_files) > _HOSTED_PROOF_COUNT:
-                        raise OSError("bounded public lookup proof count exceeded")
-        ots_files.sort()
-    else:
-        ots_files = sorted(receipt_dir.glob("*.ots"))
+    ots_files = sorted(receipt_dir.glob("*.ots"))
     checks = []
     # Per-proof facts the published conformance vectors do NOT pin (they pin
     # exactly file/magic_ok/hash_match/ok), kept alongside `checks` rather
@@ -1096,7 +1200,7 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
     valid_pairs: list[tuple[str, bytes]] = []
     pinned_pairs: list[tuple[str, bytes]] = []
     for ots in ots_files:
-        data = _bounded_receipt_file(ots, _HOSTED_PROOF_MAX) if _bounded else ots.read_bytes()
+        data = ots.read_bytes()
         magic_ok = data.startswith(OTS_HEADER_MAGIC)
         offset = len(OTS_HEADER_MAGIC) + 2
         embedded = data[offset:offset + 32] if magic_ok else b""
@@ -1116,14 +1220,6 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
             # finney and catallaxy were already in a block.
             if ots_timestamp.proof_verdict(data, require_bitcoin=True)[0]:
                 pinned_pairs.append((ots.name, data))
-    if _bounded:
-        # The public tool never needs customer labels, metadata, or parent
-        # receipt lookup. Only expose the fields required by its projection.
-        return {"receipt_id": receipt_id, "found": True, "private": False,
-                "hash_hex": recorded_hex, "kind": record.get("kind"),
-                "calendars_ok": len(valid_pairs), "calendars_pinned_ok": len(pinned_pairs),
-                "bitcoin_attested": int(record.get("pinned_count", 0) or 0) > 0,
-                "btc_pinned_at": record.get("btc_pinned_at")}
     out = {
         "receipt_id": receipt_id,
         "found": True,

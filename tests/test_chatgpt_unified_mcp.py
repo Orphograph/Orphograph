@@ -141,6 +141,33 @@ class UnifiedTests(unittest.TestCase):
             self.assertEqual(snapshot_receipts(data), before)
             self.assertFalse((data / "ledger.jsonl").exists())
 
+    def test_symlink_directory_matches_a_missing_receipt(self):
+        # /chatgpt/mcp is the legacy reader. A directory symlink must not
+        # be followed into another folder the way verify_receipt would.
+        with tempfile.TemporaryDirectory() as location, service(Path(location), {
+                "ORPHO_CHATGPT_MCP": "1", "ORPHO_CHATGPT_MCP_HOST": HOST}) as (port, client, data):
+            outside = data / "outside"
+            outside.mkdir()
+            canary = "CANARY-not-a-customer@example.test"
+            secret_hash = "cd" * 32
+            (outside / "receipt.json").write_text(json.dumps({
+                "receipt_id": "linked", "private": False, "hash_hex": secret_hash,
+                "notify_email": canary, "pinned_count": 1,
+                "btc_pinned_at": "2026-01-02T03:04:05+00:00",
+            }))
+            (data / "receipts" / "linked").symlink_to(outside, target_is_directory=True)
+            missing = tool(port, client, STATUS, {"receipt_id": "no-such-receipt"})
+            linked = tool(port, client, STATUS, {"receipt_id": "linked"})
+            self.assertEqual(linked[0], 200)
+            self.assertEqual(linked[2], missing[2])
+            self.assertEqual(linked[2]["result"]["structuredContent"]["status"], "receipt_unavailable")
+            self.assertNotIn(canary, json.dumps(linked[2]))
+            self.assertNotIn(secret_hash, json.dumps(linked[2]))
+            rejected = tool(port, client, STATUS, {"receipt_id": "../outside"})
+            self.assertEqual(rejected[2]["result"]["structuredContent"]["status"], "invalid_input")
+            still = tool(port, client, STATUS, {"receipt_id": "public"})
+            self.assertEqual(still[2]["result"]["structuredContent"]["status"], "ok")
+
     def test_actual_boundary_and_shared_budget(self):
         with tempfile.TemporaryDirectory() as location, service(Path(location), {
                 "ORPHO_CHATGPT_MCP": "1", "ORPHO_CHATGPT_MCP_HOST": HOST}) as (port, client, data):
