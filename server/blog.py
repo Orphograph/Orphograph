@@ -3,7 +3,8 @@
 
 Stdlib only. Implements a deliberately small markdown subset that
 covers what we actually write: headers, paragraphs, code blocks,
-inline code, links, lists, bold/italic, horizontal rules,
+inline code, links, lists (one nested list kept inside its item when
+the parent list continues afterwards), bold/italic, horizontal rules,
 blockquotes, hr. No tables, no images (we don't use them in the
 posts we have today). When we need more, extend here.
 
@@ -113,6 +114,44 @@ def _render_inline(text: str) -> str:
     return out
 
 
+def _nested_list_before_sibling(
+    lines: list[str], start: int, parent_indent: int, parent_re: re.Pattern[str]
+) -> tuple[str, list[str], int] | None:
+    """A clean nested list that is followed by the next item of the parent.
+
+    Returns (tag, item texts, index of the sibling) or None. None leaves
+    the lines for the flat-list path, which is what every existing post uses.
+    """
+    if start >= len(lines) or not lines[start].strip():
+        return None
+    if len(lines[start]) - len(lines[start].lstrip(" ")) <= parent_indent:
+        return None
+    child_ul = _UL_RE.match(lines[start])
+    child_ol = _OL_RE.match(lines[start])
+    if not (child_ul or child_ol):
+        return None
+    child_re = _UL_RE if child_ul else _OL_RE
+    child_tag = "ul" if child_ul else "ol"
+    j = start
+    children: list[str] = []
+    while j < len(lines) and lines[j].strip():
+        indent = len(lines[j]) - len(lines[j].lstrip(" "))
+        if indent <= parent_indent:
+            break
+        m_child = child_re.match(lines[j])
+        if not m_child:
+            return None
+        children.append(m_child.group(1))
+        j += 1
+    if not children or j >= len(lines):
+        return None
+    if len(lines[j]) - len(lines[j].lstrip(" ")) != parent_indent:
+        return None
+    if not parent_re.match(lines[j]):
+        return None
+    return child_tag, children, j
+
+
 def _render_markdown(md: str) -> str:
     lines = md.splitlines()
     html_out: list[str] = []
@@ -172,6 +211,11 @@ def _render_markdown(md: str) -> str:
             continue
 
         # Lists (ordered/unordered) — gather consecutive list items.
+        # A more-indented nested list is kept inside the
+        # current item only when a sibling of this list follows it. That
+        # keeps later numbers in the same <ol>. A wrapped line that merely
+        # looks indented is left alone, so posts already rendered this way
+        # stay byte-for-byte the same.
         m_ul = _UL_RE.match(line)
         m_ol = _OL_RE.match(line)
         if m_ul or m_ol:
@@ -183,8 +227,18 @@ def _render_markdown(md: str) -> str:
                 m_item = list_re.match(lines[i])
                 if not m_item:
                     break
-                items.append(_render_inline(m_item.group(1)))
+                parent_indent = len(lines[i]) - len(lines[i].lstrip(" "))
+                item_html = _render_inline(m_item.group(1))
                 i += 1
+                nested = _nested_list_before_sibling(lines, i, parent_indent, list_re)
+                if nested:
+                    child_tag, children, i = nested
+                    item_html += (
+                        f"<{child_tag}>"
+                        + "".join(f"<li>{_render_inline(c)}</li>" for c in children)
+                        + f"</{child_tag}>"
+                    )
+                items.append(item_html)
             html_out.append(f"<{tag}>")
             for it in items:
                 html_out.append(f"  <li>{it}</li>")
@@ -369,7 +423,10 @@ def render_post_html(slug: str) -> str | None:
         return None
     title = html.escape(post["title"])
     date = html.escape(str(post.get("date", "")))
+    # A blank author is left off the byline. _load_post still defaults a
+    # missing author to Orphograph, which is what the older posts set.
     author = html.escape(post.get("author", "Orphograph"))
+    meta = f"By {author} · {date}" if author else date
     summary = post.get("summary", "")
     head = _SHELL_HEAD.format(
         title=title + " — Orphograph",
@@ -379,7 +436,7 @@ def render_post_html(slug: str) -> str | None:
     body = [
         '<article class="blog-post">',
         f'<header class="post-header"><h1>{title}</h1>'
-        f'<p class="post-meta muted">By {author} · {date}</p></header>',
+        f'<p class="post-meta muted">{meta}</p></header>',
         '<div class="post-body">',
         post["html"],
         '</div>',
