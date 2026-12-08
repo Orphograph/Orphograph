@@ -2270,9 +2270,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._session_email()
 
     def _handle_chatgpt_readonly(self) -> None:
-        # POST is transport-only here. Same contained public lookup as
-        # POST /mcp. This is not the stdio bundle and not the unbounded
-        # verifier the website uses.
+        # POST is transport-only here. Same bounded public lookup as POST
+        # /mcp. The website verifier has a distinct response and size policy.
         with request_mode.safe_method():
             chatgpt_remote.APP.handle(self, engine.verify_bounded_public_receipt, _security_headers,
                                       maintenance=ORPHO_MAINTENANCE_MODE)
@@ -2281,7 +2280,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] not in a2a_remote.PATHS:
             return False
         with request_mode.safe_method():
-            a2a_remote.APP.handle(self, lambda rid: engine.verify_receipt(rid, public_only=True),
+            a2a_remote.APP.handle(self, engine.verify_bounded_public_receipt,
                                   _security_headers, maintenance=ORPHO_MAINTENANCE_MODE)
         return True
 
