@@ -148,6 +148,15 @@ def test_the_negative_result_post_keeps_its_five_results_in_one_list():
     assert ol.count("<li>") == 10
 
 
+def test_the_atom_feed_carries_the_post_and_moves_forward():
+    feed = blog.atom_feed_xml()
+    entry = next(part for part in feed.split("<entry>")[1:] if f"/blog/{SLUG}<" in part)
+    assert f"<title>{TITLE}</title>" in entry
+    assert "<updated>2026-12-07T00:00:00Z</updated>" in entry
+    assert "lost to the file drawer." in entry
+    assert "<updated>2026-12-07T00:00:00Z</updated>" in feed.split("<entry>", 1)[0]
+
+
 def test_the_blog_index_and_sitemap_list_the_post():
     index = (ROOT / "web" / "blog" / "index.html").read_text(encoding="utf-8")
     assert f'href="/blog/{SLUG}"' in index
