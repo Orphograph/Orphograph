@@ -130,6 +130,9 @@ def test_the_negative_result_post_keeps_its_five_results_in_one_list():
     assert "<em>December 7, 2026.</em>" in page
     assert "We built the indicator; this is a self-audit." in page
     assert "did <em>not</em> inflate" in page
+    assert "A matched random-alert result was not verified" in page
+    assert "not all hashed before the data were fetched" in page
+    assert "every script was hashed" not in page
     assert page.count("<ol>") == 1
     ol = page.split("<ol>", 1)[1].split("</ol>", 1)[0]
     for label in (
