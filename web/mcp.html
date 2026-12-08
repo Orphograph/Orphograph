@@ -45,8 +45,25 @@
   <p class="mcp-eyebrow">Model Context Protocol</p>
   <h1 class="mcp-h1">An office at the coding assistant's elbow.</h1>
   <p class="mcp-lede">
-    The Orphograph MCP server is a single-file Python program, MIT-licensed, with no third-party dependencies. It is hosted within the user's own Claude Desktop, Claude Code, or Cursor environment; it is never hosted on Orphograph's servers. The available tools depend on the release you install. When the assistant invokes <code class="inline">anchor_file</code>, the file is read locally, its SHA-256 and SHA-512 fingerprints are computed in the local process, and only those fingerprints, with a label if one is given, are transmitted to the office. The file itself does not cross the wire.
+    Orphograph offers a local MCP program and separate hosted, read-only MCP endpoints. The local program runs inside your MCP client’s environment. When it anchors a file, it computes SHA-256 and SHA-512 locally and sends only the digests and any label you supply. It does not send the file itself. The tools available locally depend on the release you install.
   </p>
+
+  <section class="mcp-section" id="hosted-read-only">
+    <h2>Hosted read-only verification</h2>
+    <div class="mcp-rule"></div>
+    <p><code class="inline">https://orphograph.com/mcp</code> serves this page on a normal GET
+      and the hosted MCP endpoint over Streamable HTTP on POST. The hosted transport offers
+      <code class="inline">orphograph_verify_receipt(receipt_id)</code> and
+      <code class="inline">orphograph_verify_output(receipt_id, sha256_hex)</code>.
+      Both use public office receipt records. They cannot create anchors, take payments,
+      access private vaults, or independently verify a Bitcoin proof.</p>
+    <p>Compute the SHA-256 digest yourself before a hosted output check. The hosted tool takes
+      <code class="inline">sha256_hex</code>, not the raw <code class="inline">text</code>
+      used by the local MCPB 0.1.6 tool of the same name. Do not send files, output text,
+      account credentials, payment headers or private receipt IDs to the hosted endpoint.
+      A version returned by a hosted connection describes that server, not a PyPI release
+      or a downloadable MCPB bundle.</p>
+  </section>
 
   <section class="mcp-section" id="chatgpt-custom">
     <h2>ChatGPT custom connection</h2>
@@ -71,9 +88,12 @@
       <code class="inline">orphograph-mcp</code> command that any MCP host can run directly, with no path to type.
     </p>
     <p>
-      Check your installed version before using x402. Versions earlier than 0.1.6 do not support payment.
-      For a released payment-capable bundle, use <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6">MCP 0.1.6 on GitHub</a> with a compatible MCPB host.
-      Installing or connecting the server does not enable payments by itself; see the <a href="/docs/agents">agent payment guide</a>.
+      Check the published version on <a href="https://pypi.org/project/orphograph-mcp/">PyPI</a>
+      before installing. Older package releases do not support x402; a GitHub or hosted server
+      version does not imply the same version is available on PyPI.
+      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6">released
+      MCPB 0.1.6 bundle on GitHub</a> supports x402 with a compatible host.
+      Installing it does not enable payment by itself; see the <a href="/docs/agents">agent payment guide</a>.
     </p>
 <pre><code>pip install orphograph-mcp
 claude mcp add orphograph -- orphograph-mcp</code></pre>
@@ -126,7 +146,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </section>
 
   <section class="mcp-section">
-    <h2>Tool reference for MCPB 0.1.6</h2>
+    <h2>Local tool reference for MCPB 0.1.6</h2>
     <div class="mcp-rule"></div>
     <p>
       Each tool is registered with the host on startup and made available to the assistant. The file is read locally for the anchor operation; the script never transmits the file body to any external endpoint.
