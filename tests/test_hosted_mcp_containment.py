@@ -11,6 +11,7 @@ import os
 import signal
 import stat
 import time
+from pathlib import Path
 
 import pytest
 
@@ -18,6 +19,7 @@ import chatgpt_remote
 import engine
 from conftest import make_pending_ots
 
+ROOT = Path(__file__).resolve().parents[1]
 HASH = "ab" * 32
 CANARY = "CANARY-not-a-customer-secret@example.test"
 MISSING = {"found": False, "error": "receipt not found"}
@@ -214,6 +216,25 @@ def test_proof_and_byte_limits_fail_closed(tmp_path, monkeypatch):
     (huge_proof / "a.ots").write_bytes(b"0" * (engine._HOSTED_PROOF_MAX + 1))
     with pytest.raises(OSError, match="unavailable"):
         engine.verify_bounded_public_receipt("huge-proof")
+
+
+def test_stdio_bundle_asks_the_office_over_http(monkeypatch):
+    """The local stdio package does not open the receipt store."""
+    import sys
+    sys.path.insert(0, str(ROOT / "mcp"))
+    import orphograph_mcp as local_mcp
+
+    calls = []
+
+    def _http(method, path, body=None):
+        calls.append((method, path, body))
+        return {"error": "receipt not found", "status": 404}
+
+    monkeypatch.setattr(local_mcp, "_http", _http)
+    out = local_mcp.tool_verify_receipt({"receipt_id": "public-one"})
+    assert calls == [("GET", "/api/verify/public-one", None)]
+    assert out["ok"] is False
+    assert "CANARY" not in json.dumps(out)
 
 
 def test_lookup_does_not_anchor_pay_mail_or_append_the_ledger(tmp_path, monkeypatch):
