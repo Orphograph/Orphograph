@@ -23,6 +23,21 @@
   var fetchId = document.getElementById("fetchId");
   var fetchStatus = document.getElementById("fetchStatus");
 
+  var selectionRevision = 0;
+  var receiptRevision = 0;
+
+  function invalidateResult() {
+    selectionRevision++;
+    clearResult();
+    updateVerifyEnabled();
+  }
+
+  function nextReceiptInput() {
+    receiptRevision++;
+    setText(fetchStatus, "");
+    return receiptRevision;
+  }
+
   function bufToHex(buf) {
     var bytes = new Uint8Array(buf);
     var hex = "";
@@ -67,7 +82,7 @@
     state.fileSha256 = null;
     state.fileSha512 = null;
     setText(fileStatus, "Selected: " + f.name + " (" + fmtBytes(f.size) + ")");
-    updateVerifyEnabled();
+    invalidateResult();
   }
 
   function parseReceiptText(txt) {
@@ -96,13 +111,13 @@
     var msg = sourceLabel ? sourceLabel + " parsed." : "Receipt parsed.";
     var desc = describeReceipt(obj);
     setText(receiptStatus, msg + (desc ? "  " + desc : ""));
-    updateVerifyEnabled();
+    invalidateResult();
   }
 
   function rejectReceipt(msg) {
     state.receipt = null;
     setText(receiptStatus, msg);
-    updateVerifyEnabled();
+    invalidateResult();
   }
 
   // File drop zone
@@ -112,6 +127,11 @@
   });
   filePicker.addEventListener("change", function () {
     if (filePicker.files && filePicker.files[0]) setFile(filePicker.files[0]);
+    else {
+      state.file = null;
+      setText(fileStatus, "");
+      invalidateResult();
+    }
   });
   ["dragenter", "dragover"].forEach(function (evt) {
     fileZone.addEventListener(evt, function (e) {
@@ -135,19 +155,28 @@
     if (e.target === receiptPaste || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
     receiptPicker.click();
   });
+  function readReceiptFile(file, invalidMessage) {
+    var request = nextReceiptInput();
+    receiptPaste.value = "";
+    rejectReceipt("Reading receipt file...");
+    var reader = new FileReader();
+    reader.onload = function () {
+      if (request !== receiptRevision) return;
+      var txt = String(reader.result || "");
+      receiptPaste.value = txt;
+      var obj = parseReceiptText(txt);
+      if (obj) setReceipt(obj, "Receipt file");
+      else rejectReceipt(invalidMessage);
+    };
+    reader.onerror = function () {
+      if (request === receiptRevision) rejectReceipt("Could not read the selected file.");
+    };
+    reader.readAsText(file);
+  }
+
   receiptPicker.addEventListener("change", function () {
     if (receiptPicker.files && receiptPicker.files[0]) {
-      var rf = receiptPicker.files[0];
-      var reader = new FileReader();
-      reader.onload = function () {
-        var txt = String(reader.result || "");
-        receiptPaste.value = txt;
-        var obj = parseReceiptText(txt);
-        if (obj) setReceipt(obj, "Receipt file");
-        else rejectReceipt("Receipt file did not parse as JSON.");
-      };
-      reader.onerror = function () { rejectReceipt("Could not read the selected file."); };
-      reader.readAsText(rf);
+      readReceiptFile(receiptPicker.files[0], "Receipt file did not parse as JSON.");
     }
   });
   ["dragenter", "dragover"].forEach(function (evt) {
@@ -166,20 +195,12 @@
     var dt = e.dataTransfer;
     if (!dt) return;
     if (dt.files && dt.files[0]) {
-      var rf = dt.files[0];
-      var reader = new FileReader();
-      reader.onload = function () {
-        var txt = String(reader.result || "");
-        receiptPaste.value = txt;
-        var obj = parseReceiptText(txt);
-        if (obj) setReceipt(obj, "Receipt file");
-        else rejectReceipt("Dropped file did not parse as JSON.");
-      };
-      reader.readAsText(rf);
+      readReceiptFile(dt.files[0], "Dropped file did not parse as JSON.");
       return;
     }
     var txt = dt.getData && dt.getData("text");
     if (txt) {
+      nextReceiptInput();
       receiptPaste.value = txt;
       var obj2 = parseReceiptText(txt);
       if (obj2) setReceipt(obj2, "Pasted receipt");
@@ -187,25 +208,22 @@
     }
   });
   receiptPaste.addEventListener("input", function () {
+    nextReceiptInput();
     var txt = receiptPaste.value;
     if (!txt.trim()) {
-      state.receipt = null;
-      setText(receiptStatus, "");
-      updateVerifyEnabled();
+      rejectReceipt("");
       return;
     }
     var obj = parseReceiptText(txt);
     if (obj) setReceipt(obj, "Pasted receipt");
     else {
       // Maybe the user pasted only a receipt_id; do not reject loudly.
-      state.receipt = null;
-      setText(receiptStatus, "Pasted text is not JSON. If it is a receipt id, use the optional fetch below.");
+      rejectReceipt("Pasted text is not JSON. If it is a receipt id, use the optional fetch below.");
       // Pre-fill the fetch field
       var trimmed = txt.trim();
       if (trimmed.length > 0 && trimmed.length < 64 && /^[A-Za-z0-9_\-]+$/.test(trimmed)) {
         fetchId.value = trimmed;
       }
-      updateVerifyEnabled();
     }
   });
 
@@ -238,7 +256,9 @@
     };
   }
 
+  fetchId.addEventListener("input", nextReceiptInput);
   fetchBtn.addEventListener("click", function () {
+    var request = nextReceiptInput();
     var id = (fetchId.value || "").trim();
     if (!id) {
       setText(fetchStatus, "No receipt_id provided.");
@@ -248,6 +268,8 @@
       setText(fetchStatus, "Receipt id has an unexpected shape; fetch was not attempted.");
       return;
     }
+    receiptPaste.value = "";
+    rejectReceipt("");
     var endpoint = resolveVerifyEndpoint(id);
     setText(fetchStatus, endpoint.note);
     if (typeof fetch !== "function") {
@@ -273,6 +295,7 @@
         })
         .then(function (txt) {
           clearTimer();
+          if (request !== receiptRevision) return;
           var obj = parseReceiptText(txt);
           if (!obj) throw new Error("Response was not JSON.");
           receiptPaste.value = txt;
@@ -281,6 +304,7 @@
         })
         .catch(function (err) {
           clearTimer();
+          if (request !== receiptRevision) return;
           var why = err && err.name === "AbortError"
             ? "no response within " + (FETCH_TIMEOUT_MS / 1000) + " seconds"
             : (err && err.message ? err.message : String(err));
@@ -352,7 +376,9 @@
   }
 
   verifyBtn.addEventListener("click", function () {
-    if (!state.file || !state.receipt) return;
+    if (!state.file || !state.receipt || verifyBtn.disabled) return;
+    var revision = ++selectionRevision;
+    var file = state.file;
     verifyBtn.disabled = true;
     var setBusy = function () {
       while (resultBox.firstChild) resultBox.removeChild(resultBox.firstChild);
@@ -377,11 +403,12 @@
     var receiptId = receipt.receipt_id || receipt.id || receipt.receiptId || "";
     var anchoredAt = receipt.bitcoin_block_time || receipt.anchored_at || receipt.attested_at || receipt.issued_at || "";
 
-    readFileBuf(state.file).then(function (buf) {
+    readFileBuf(file).then(function (buf) {
       var p256 = digest("SHA-256", buf);
       var p512 = receiptSha512 ? digest("SHA-512", buf) : Promise.resolve("");
       return Promise.all([p256, p512]);
     }).then(function (hashes) {
+      if (revision !== selectionRevision) return;
       var localSha256 = (hashes[0] || "").toLowerCase();
       var localSha512 = (hashes[1] || "").toLowerCase();
       state.fileSha256 = localSha256;
@@ -421,8 +448,8 @@
         valid: valid,
         headline: headline,
         note: note,
-        fileName: state.file.name,
-        fileSize: state.file.size,
+        fileName: file.name,
+        fileSize: file.size,
         localSha256: localSha256,
         localSha512: localSha512 || "",
         receiptSha256: receiptSha256,
@@ -435,6 +462,7 @@
 
       verifyBtn.disabled = false;
     }).catch(function (err) {
+      if (revision !== selectionRevision) return;
       while (resultBox.firstChild) resultBox.removeChild(resultBox.firstChild);
       resultBox.className = "v-result mismatch";
       var p = document.createElement("p");
@@ -450,6 +478,7 @@
   });
 
   resetBtn.addEventListener("click", function () {
+    nextReceiptInput();
     state.file = null;
     state.receipt = null;
     state.fileSha256 = null;
@@ -461,8 +490,7 @@
     setText(fileStatus, "");
     setText(receiptStatus, "");
     setText(fetchStatus, "");
-    clearResult();
-    updateVerifyEnabled();
+    invalidateResult();
   });
 
   // Feature probe
