@@ -44,10 +44,7 @@ def _read(p: Path) -> str:
 
 
 def _format_hits(hits: list[tuple[Path, int, str]]) -> str:
-    lines = ["", "Compliance violations found:"]
-    for path, lineno, snippet in hits:
-        lines.append(f"  {path.relative_to(ROOT)}:{lineno}  {snippet.strip()[:140]}")
-    return "\n".join(lines)
+    return f"Source policy blocked ({len(hits)} findings; details suppressed)"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -70,7 +67,8 @@ def test_no_competitor_names_in_web():
             for m in COMPETITOR_PATTERN.finditer(line):
                 hits.append((path, i, line))
                 break
-    assert not hits, _format_hits(hits)
+    if hits:
+        pytest.fail(_format_hits(hits), pytrace=False)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -99,7 +97,8 @@ def test_no_hydroboro_lineage_in_web():
         for i, line in enumerate(text.splitlines(), start=1):
             if HYDROBORO_PATTERN.search(line):
                 hits.append((path, i, line))
-    assert not hits, _format_hits(hits)
+    if hits:
+        pytest.fail(_format_hits(hits), pytrace=False)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -154,7 +153,8 @@ def test_no_founder_pii_in_deploy_paths():
         for i, line in enumerate(text.splitlines(), start=1):
             if PII_PATTERN.search(line):
                 hits.append((path, i, line))
-    assert not hits, _format_hits(hits)
+    if hits:
+        pytest.fail(_format_hits(hits), pytrace=False)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -204,7 +204,8 @@ def test_no_verbatim_safety_promises_in_web():
         for i, line in enumerate(text.splitlines(), start=1):
             if SAFETY_PROMISE_PATTERN.search(line):
                 hits.append((path, i, line))
-    assert not hits, _format_hits(hits)
+    if hits:
+        pytest.fail(_format_hits(hits), pytrace=False)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
