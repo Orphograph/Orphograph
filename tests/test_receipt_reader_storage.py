@@ -1,10 +1,8 @@
 """Receipt lookup compatibility using ordinary synthetic files. No egress."""
-from types import SimpleNamespace
-
 import os
 import json
 
-import app
+import _srv
 import engine
 import pytest
 
@@ -69,12 +67,29 @@ def test_receipt_lookup_does_not_leak_scandir_descriptor(tmp_path, monkeypatch, 
         os.fstat(for_scandir[0])
 
 
-def test_a2a_uses_same_bounded_public_lookup_without_changing_transport(monkeypatch):
-    observed = []
-    monkeypatch.setattr(app.a2a_remote.APP, "handle",
-                        lambda handler, lookup, security_headers, **kwargs:
-                        observed.append((handler.path, lookup)))
-    handler = SimpleNamespace(path="/a2a")
-    assert app.Handler._handle_a2a_public(handler) is True
-    assert observed == [("/a2a", engine.verify_bounded_public_receipt)]
-    assert app.Handler._handle_a2a_public(SimpleNamespace(path="/not-a2a")) is False
+@pytest.fixture
+def local_a2a(tmp_path):
+    store = tmp_path / "receipts"
+    store.mkdir()
+    _make_receipt(store, "synthetic-valid")
+    yield from _srv.server_processes(tmp_path, stub_calendars=True,
+                                    egress_guard=True, ORPHO_A2A_ENABLED="1")
+
+
+def test_a2a_verifies_synthetic_public_receipt_over_existing_transport(local_a2a):
+    payload = {
+        "jsonrpc": "2.0", "id": 1, "method": "message/send",
+        "params": {"message": {"kind": "message", "role": "user",
+                               "messageId": "synthetic-reader",
+                               "parts": [{"kind": "data", "data": {
+                                   "skill": "verify_receipt",
+                                   "receipt_id": "synthetic-valid",
+                                   "sha256_hex": HASH,
+                               }}]}},
+    }
+    status, response = _srv.post_json(local_a2a, "/a2a", payload, {"Host": "orphograph.com"})
+    reply = _srv.ok_json(status, response)["result"]["parts"][0]["data"]
+    assert reply["status"] == "ok"
+    assert reply["match"] is True
+    status, _ = _srv.post_json(local_a2a, "/not-a2a", payload, {"Host": "orphograph.com"})
+    assert status == 404
