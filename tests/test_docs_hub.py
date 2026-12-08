@@ -203,6 +203,23 @@ def test_docs_pages_that_already_worked_still_work(server) -> None:
         assert status == 200, f"{path} regressed to {status}"
 
 
+def test_mcp_page_separates_hosted_and_local_tool_contracts(server) -> None:
+    status, body = _get(server, "/mcp")
+    assert status == 200
+    hosted = body.split('id="hosted-read-only"', 1)[1].split("</section>", 1)[0]
+    assert "Streamable HTTP on POST" in hosted
+    assert "orphograph_verify_receipt(receipt_id)" in hosted
+    assert "orphograph_verify_output(receipt_id, sha256_hex)" in hosted
+    assert "cannot create anchors" in hosted
+    assert "not a PyPI release" in hosted
+    assert "Local tool reference for MCPB 0.1.6" in body
+    assert "orphograph_verify_output(receipt_id, text)" in body
+    assert "https://orphograph.com/chatgpt/mcp" in body
+    assert "https://pypi.org/project/orphograph-mcp/" in body
+    assert "releases/tag/mcp-v0.1.6" in body
+    assert "never hosted" not in body
+
+
 def test_docs_mcp_redirects_to_canonical_mcp(server) -> None:
     """One product, one page. /docs/mcp is a 301, not a second MCP page."""
     status, _, headers = _srv.request(server, "/docs/mcp", timeout=5)
