@@ -218,6 +218,24 @@ def test_proof_and_byte_limits_fail_closed(tmp_path, monkeypatch):
         engine.verify_bounded_public_receipt("huge-proof")
 
 
+def test_website_verifier_refuses_escape_and_symlink(tmp_path, monkeypatch):
+    receipts = _store(tmp_path, monkeypatch)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "receipt.json").write_text(json.dumps({
+        "receipt_id": "x", "private": False, "hash_hex": HASH,
+        "created_at": "2026-01-02T03:04:05+00:00", "notify_email": CANARY,
+    }))
+    (receipts / "linked").symlink_to(outside, target_is_directory=True)
+    for bad in ("linked", "../outside", "/etc/passwd"):
+        result = engine.verify_receipt(bad)
+        assert result["found"] is False
+        assert CANARY not in json.dumps(result)
+    _public(receipts, "public-one")
+    found = engine.verify_receipt("public-one")
+    assert found["found"] is True and found["hash_hex"] == HASH
+
+
 def test_stdio_bundle_asks_the_office_over_http(monkeypatch):
     """The local stdio package does not open the receipt store."""
     import sys

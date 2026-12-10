@@ -210,6 +210,8 @@ def test_mcp_page_separates_hosted_and_local_tool_contracts(server) -> None:
     assert "Streamable HTTP on POST" in hosted
     assert "orphograph_verify_receipt(receipt_id)" in hosted
     assert "orphograph_verify_output(receipt_id, sha256_hex)" in hosted
+    assert "hosted endpoint is free" in hosted
+    assert "read-only" in hosted
     assert "cannot create anchors" in hosted
     assert "not a PyPI release" in hosted
     assert "Local tool reference for MCPB 0.1.6" in body
