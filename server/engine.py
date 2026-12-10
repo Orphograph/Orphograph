@@ -1239,6 +1239,8 @@ def _verify_open_receipt(receipt_id, root_fd, receipt_fd, missing, public_only) 
         if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
             raise ValueError("malformed hash in receipt")
         expected_hash = bytes.fromhex(recorded_hex)
+    except FileNotFoundError:
+        return missing
     except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
         return (missing if public_only else
                 {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
