@@ -144,3 +144,53 @@ def test_public_server_card_version_is_candidate_package_version():
     manifest = json.loads((ROOT / "mcp/manifest.json").read_text())
     version = re.search(r'^SERVER_VERSION = "([^"]+)"', SOURCE.read_text(), re.M).group(1)
     assert card["version"] == descriptor["version"] == manifest["version"] == version
+
+
+def test_registry_description_fits_and_separates_the_two_surfaces():
+    """The registry schema allows 100 characters. That line is the only
+    description the official entry shows, and it has to cover both surfaces."""
+    descriptor = json.loads((ROOT / "mcp/server.json").read_text())
+    description = descriptor["description"]
+    assert len(description) <= 100
+    assert "pending" in description
+    assert "read-only" in description
+    assert "confirm" not in description.lower()
+    project = (ROOT / "mcp/pyproject.toml").read_text()
+    assert 'version = "0.1.7"' in project
+    assert "may still be pending" in project
+    assert "hosted endpoint" in project
+    readme = (ROOT / "mcp/README.md").read_text()
+    assert "free and read-only" in readme
+    assert "orphograph_verify_receipt" in readme and "orphograph_list_vault" in readme
+    assert "stays pending" in readme
+    card = json.loads((ROOT / "web/.well-known/mcp/server-card.json").read_text())
+    assert "free and read-only" in card["description"]
+    assert "may still be pending" in card["description"]
+    local_only = {
+        "orphograph_anchor_file", "orphograph_anchor_folder",
+        "orphograph_anchor_output", "orphograph_anchor_run",
+        "orphograph_list_vault", "orphograph_verify_lineage",
+    }
+    by_name = {tool["name"]: tool["description"] for tool in card["tools"]}
+    for name in local_only:
+        assert "Local stdio only" in by_name[name], name
+        assert "hosted endpoint does not offer" in by_name[name], name
+    hosted_output = by_name["orphograph_verify_output"]
+    assert "sha256_hex" in hosted_output and "hosted tool" in hosted_output
+
+
+def test_stdio_tool_descriptions_say_a_new_anchor_may_still_be_pending():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("orphograph_mcp_desc", SOURCE)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    by_name = {tool["name"]: tool["description"] for tool in mod.TOOL_DEFINITIONS}
+    for name in ("orphograph_anchor_file", "orphograph_anchor_folder",
+                 "orphograph_anchor_output", "orphograph_anchor_run"):
+        text = by_name[name]
+        assert "pending" in text, name
+        assert "does not check Bitcoin" in text, name
+        assert "Local stdio only" in text, name
+    assert "still pending" in by_name["orphograph_verify_receipt"]
+    assert "sha256_hex" in by_name["orphograph_verify_output"]
+    assert "hosted endpoint does not offer" in by_name["orphograph_list_vault"]

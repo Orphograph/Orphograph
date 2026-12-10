@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "orphograph-mcp"
 version = "0.1.7"
-description = "Model Context Protocol server for Orphograph — anchor a file's fingerprint to the Bitcoin chain without the file leaving the device."
+description = "Local stdio MCP server. Submits file hashes for an OpenTimestamps Bitcoin timestamp that may still be pending. Not the free read-only hosted endpoint."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [

@@ -1,9 +1,10 @@
-"""orphograph — Bitcoin-anchored folder receipts you can verify without us.
+"""orphograph — folder receipts for an OpenTimestamps Bitcoin timestamp.
 
 The relying party's entry point is ``verify_inclusion``: given a file, its
 path inside the anchored folder, a saved proof, and the Merkle root, it
 returns a verdict with no network call and no dependency on the Orphograph
-service being reachable — or existing.
+service being reachable — or existing. A new anchor may still be pending;
+``verify_inclusion`` checks a root and does not consult Bitcoin.
 
 Anchoring builds an RFC 6962-style Merkle tree from a local folder and
 submits only the manifest (paths, per-file SHA-256 digests, leaf hashes,
@@ -39,7 +40,7 @@ __all__ = [
     "verify_inclusion",
 ]
 
-__version__ = "0.1.3"
+__version__ = "0.1.7"
 
 
 def anchor_folder(

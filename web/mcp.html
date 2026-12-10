@@ -59,7 +59,7 @@
       access private vaults, or independently verify a Bitcoin proof.</p>
     <p>Compute the SHA-256 digest yourself before a hosted output check. The hosted tool takes
       <code class="inline">sha256_hex</code>, not the raw <code class="inline">text</code>
-      used by the local MCPB 0.1.6 tool of the same name. Do not send files, output text,
+      used by the local MCPB 0.1.7 tool of the same name. Do not send files, output text,
       account credentials, payment headers or private receipt IDs to the hosted endpoint.
       A version returned by a hosted connection describes that server, not a PyPI release
       or a downloadable MCPB bundle.</p>
@@ -91,8 +91,8 @@
       Check the published version on <a href="https://pypi.org/project/orphograph-mcp/">PyPI</a>
       before installing. Older package releases do not support x402; a GitHub or hosted server
       version does not imply the same version is available on PyPI.
-      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6">released
-      MCPB 0.1.6 bundle on GitHub</a> supports x402 with a compatible host.
+      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7">MCPB
+      0.1.7 bundle on GitHub</a> is the current local package and supports x402 with a compatible host.
       Installing it does not enable payment by itself; see the <a href="/docs/agents">agent payment guide</a>.
     </p>
 <pre><code>pip install orphograph-mcp
@@ -146,10 +146,11 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </section>
 
   <section class="mcp-section">
-    <h2>Local tool reference for MCPB 0.1.6</h2>
+    <h2>Local tool reference for MCPB 0.1.7</h2>
     <div class="mcp-rule"></div>
     <p>
       Each tool is registered with the host on startup and made available to the assistant. The file is read locally for the anchor operation; the script never transmits the file body to any external endpoint.
+      A new anchor's <code class="inline">bitcoin_status</code> stays pending until the office records a calendar commit. Pending means the timestamp still ends at the calendar servers. These tools do not check Bitcoin.
     </p>
     <table class="mcp-table" aria-label="MCP tool reference">
       <thead>
