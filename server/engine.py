@@ -1024,8 +1024,8 @@ def _sanitize_metadata(metadata: dict | None) -> dict | None:
     return out or None
 
 
-# The anonymous hosted MCP route has per-lookup IO limits. The direct
-# verifier and other existing integrations keep their original behavior.
+# Hosted machine-to-machine readers have a fixed I/O budget. The full
+# website verifier retains its existing response fields and size policy.
 _HOSTED_META_MAX = 65536
 _HOSTED_PROOF_MAX = 65536
 _HOSTED_ENTRY_MAX = 32
@@ -1058,23 +1058,27 @@ def _open_contained_dir(parent_fd, name):
                    dir_fd=parent_fd)
 
 
-def _read_contained_file(parent_fd, name, max_size):
+def _read_contained_file(parent_fd, name, max_size: int | None):
     """Read one regular file by name relative to parent_fd, or raise OSError.
 
     Symlinks, directories, fifos and device nodes are rejected before any
     byte is returned. A type change between the stat and the open fails closed.
+    None preserves the legacy size policy but still requires a regular file.
     """
     if not _is_single_path_component(name):
         raise OSError("bounded public lookup name rejected")
     info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
-    if not stat.S_ISREG(info.st_mode) or info.st_size > max_size:
+    if not stat.S_ISREG(info.st_mode) or (max_size is not None and info.st_size > max_size):
         raise OSError("bounded public lookup file unavailable")
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
                  dir_fd=parent_fd)
     try:
         meta = os.fstat(fd)
-        if not stat.S_ISREG(meta.st_mode) or meta.st_size > max_size:
+        if not stat.S_ISREG(meta.st_mode) or (max_size is not None and meta.st_size > max_size):
             raise OSError("bounded public lookup file unavailable")
+        if max_size is None:
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                return stream.read()
         remaining = max_size + 1
         chunks = []
         while remaining:
@@ -1125,11 +1129,10 @@ def _verify_bounded_public_receipt(receipt_id: str) -> dict:
                 expected_hash = bytes.fromhex(recorded_hex)
             except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
                 return missing
-            # Duplicate the directory fd: scandir closes the descriptor it is
-            # given, and it stops at the entry cap instead of listing a huge
-            # directory into memory first.
+            # scandir leaves the supplied descriptor open; the finally block
+            # below owns and closes it, including on budget failures.
             ots_names = []
-            with os.scandir(os.dup(receipt_fd)) as entries:
+            with os.scandir(receipt_fd) as entries:
                 for i, entry in enumerate(entries, 1):
                     if i > _HOSTED_ENTRY_MAX:
                         raise OSError("bounded public lookup entry limit exceeded")
@@ -1168,58 +1171,92 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
     """Verify a receipt: check .ots magic + recover hash from .ots, return status."""
     if _bounded:
         return _verify_bounded_public_receipt(receipt_id)
-    receipt_dir = RECEIPTS_DIR / receipt_id
-    receipt_file = receipt_dir / "receipt.json"
     missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
-    if not receipt_file.exists():
+    corrupt = missing if public_only else {
+        "receipt_id": receipt_id, "found": False, "error": "corrupt receipt"}
+    if not _is_receipt_id(receipt_id):
+        return missing
+    root_fd = _open_receipt_root()
+    if root_fd is None:
         return missing
     try:
-        raw = receipt_file.read_text()
-        record = json.loads(raw)
-        # Check privacy before opening proofs. Old public receipts (including
-        # the stock sample) predate the flag; never accept a flagless receipt
-        # with an owner or an account identity.
-        if public_only and (type(record) is not dict
-                           or record.get("private", False) is not False
-                           or ("private" not in record and (record.get("owner_id") is not None
-                                                           or record.get("account_id") is not None))):
+        try:
+            receipt_fd = _open_contained_dir(root_fd, receipt_id)
+        except OSError:
             return missing
-        recorded_hex = record["hash_hex"]
-        if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
-            raise ValueError("malformed hash in receipt")
-        expected_hash = bytes.fromhex(recorded_hex)
-    except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
-        return (missing if public_only else
-                {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
+        try:
+            return _read_legacy_receipt(root_fd, receipt_fd, receipt_id, public_only,
+                                        missing, corrupt)
+        except (OSError, KeyError, ValueError, TypeError, RecursionError):
+            return corrupt
+        finally:
+            os.close(receipt_fd)
+    finally:
+        os.close(root_fd)
 
-    ots_files = sorted(receipt_dir.glob("*.ots"))
+
+def _contained_receipt_exists(root_fd, receipt_id):
+    """Report a historical lineage link only for a regular in-store metadata file."""
+    try:
+        receipt_fd = _open_contained_dir(root_fd, receipt_id)
+    except OSError:
+        return False
+    try:
+        info = os.stat("receipt.json", dir_fd=receipt_fd, follow_symlinks=False)
+        return stat.S_ISREG(info.st_mode)
+    except OSError:
+        return False
+    finally:
+        os.close(receipt_fd)
+
+
+def _read_legacy_receipt(root_fd, receipt_fd, receipt_id, public_only, missing, corrupt):
+    try:
+        raw = _read_contained_file(receipt_fd, "receipt.json", None)
+    except FileNotFoundError:
+        return missing
+    record = json.loads(raw.decode("utf-8"))
+    if type(record) is not dict:
+        return corrupt
+    # Keep the legacy public-only rule. In particular, old flagless records
+    # with an owner or account identity are not treated as public.
+    if public_only and (record.get("private", False) is not False
+                        or ("private" not in record and (record.get("owner_id") is not None
+                                                         or record.get("account_id") is not None))):
+        return missing
+    recorded_hex = record["hash_hex"]
+    if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
+        return corrupt
+    expected_hash = bytes.fromhex(recorded_hex)
+    with os.scandir(receipt_fd) as entries:
+        ots_names = sorted(entry.name for entry in entries if entry.name.endswith(".ots"))
     checks = []
     # Per-proof facts the published conformance vectors do NOT pin (they pin
     # exactly file/magic_ok/hash_match/ok), kept alongside `checks` rather
     # than inside it so adding them cannot break an independent verifier.
     valid_pairs: list[tuple[str, bytes]] = []
     pinned_pairs: list[tuple[str, bytes]] = []
-    for ots in ots_files:
-        data = ots.read_bytes()
+    for name in ots_names:
+        data = _read_contained_file(receipt_fd, name, None)
         magic_ok = data.startswith(OTS_HEADER_MAGIC)
         offset = len(OTS_HEADER_MAGIC) + 2
         embedded = data[offset:offset + 32] if magic_ok else b""
         hash_match = embedded == expected_hash
         ok = magic_ok and hash_match
         checks.append({
-            "file": ots.name,
+            "file": name,
             "magic_ok": magic_ok,
             "hash_match": hash_match,
             "ok": ok,
         })
         if ok:
-            valid_pairs.append((ots.name, data))
+            valid_pairs.append((name, data))
             # "Confirmed" is a Bitcoin fact, not a file-validity fact. A proof
             # still waiting on its calendar is a stamp, not a confirmation —
             # measured today: a.pool and alice pending past 24h while bob,
             # finney and catallaxy were already in a block.
             if ots_timestamp.proof_verdict(data, require_bitcoin=True)[0]:
-                pinned_pairs.append((ots.name, data))
+                pinned_pairs.append((name, data))
     out = {
         "receipt_id": receipt_id,
         "found": True,
@@ -1317,9 +1354,7 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
         lineage_out = dict(record["lineage"])
         parent_id = lineage_out.get("parent_receipt_id")
         if _is_receipt_id(parent_id):
-            lineage_out["parent_receipt_found"] = (
-                RECEIPTS_DIR / parent_id / "receipt.json"
-            ).exists()
+            lineage_out["parent_receipt_found"] = _contained_receipt_exists(root_fd, parent_id)
         out["lineage"] = lineage_out
     if record.get("kind"):
         out["kind"] = record["kind"]
