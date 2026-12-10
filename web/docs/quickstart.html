@@ -5,9 +5,9 @@
 <title>Orphograph — Quickstart</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A five-minute walkthrough for a first-time visitor: drag a file onto the office, save the receipt URL, and hand it to anyone disputing the file's age later.">
+<meta name="description" content="Verify an existing sample, keep the original file and receipt bundle, and check an upgraded Bitcoin proof separately.">
 <meta property="og:title" content="Orphograph — Quickstart">
-<meta property="og:description" content="Drop a file, save a URL, settle the argument later.">
+<meta property="og:description" content="Check a sample file, save a proof bundle, and verify Bitcoin separately.">
 <meta property="og:url" content="https://orphograph.com/docs/quickstart">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -43,90 +43,47 @@
 <main class="arch-wrap">
 
   <p class="u-eyebrow">Docs · Quickstart</p>
-  <h1>Five minutes, start to settled argument.</h1>
-  <p class="arch-lede">
-    A walkthrough for a first-time visitor. No account, no installation, no payment is required to complete the five steps below. The receipt produced at the end is the instrument used six months or six years from now, when the question is whether a particular file existed by a particular date.
-  </p>
+  <h1>Check a file against a receipt</h1>
+  <p class="arch-lede">Start by verifying an existing example. This check does not create a receipt, need an account, or take a payment.</p>
 
   <div class="arch-callout">
-    <p>If something is unclear at any step, the long form is at <a href="/method/folder-merkle">folder anchoring by Merkle root</a> and <a href="/method/evidence-law">why a Bitcoin-anchored hash matters</a>. Neither page is required reading to finish the quickstart.</p>
+    <p>Download the <a href="/verify/examples/sample/sample.txt" download>95-byte sample file</a> and <a href="/api/receipt/XwTULwlh76PcCst9" download="orphograph-sample-receipt.json">its public receipt JSON</a>. In the <a href="/verify-js">browser verifier</a>, select both saved files. Use the downloaded bytes, not text copied from a preview.</p>
+    <p>A match means the file has the fingerprint recorded in the receipt. This browser check does not read Bitcoin. Agent builders can run the same file match with the <a href="/mcp">hosted read-only MCP verifier</a>.</p>
   </div>
 
   <section>
     <p class="step-num">Step 1</p>
-    <h2>Drop a file onto the office.</h2>
+    <h2>Choose the original file.</h2>
     <div class="arch-rule"></div>
-    <p>Visit <a href="https://orphograph.com">orphograph.com</a>. Drag any file from your desktop onto the dotted region in the middle of the page. Then press the anchor button. The browser computes the file's fingerprint locally; the file bytes themselves do not leave your machine.</p>
-<pre><code>┌──────────────────────────────────────────────┐
-│                                              │
-│         · · · · · · · · · · · · · ·          │
-│         ·                         ·          │
-│         ·   drop a file here      ·          │
-│         ·                         ·          │
-│         · · · · · · · · · · · · · ·          │
-│                                              │
-│              [  anchor  ]                    │
-│                                              │
-└──────────────────────────────────────────────┘</code></pre>
+    <p>To create your own receipt, open <a href="/#drop">Orphograph</a> and select the original file. Your browser hashes the file locally and submits its fingerprint. Keep the exact bytes for later comparison.</p>
   </section>
 
   <section>
     <p class="step-num">Step 2</p>
-    <h2>Wait about thirty seconds for the receipt.</h2>
+    <h2>Read the receipt status.</h2>
     <div class="arch-rule"></div>
-    <p>The office aggregates submissions on a short cycle and commits them to the Bitcoin chain through OpenTimestamps. Once the cycle closes, a receipt with a sixteen-character identifier is returned. The page advances on its own; no refresh is required.</p>
-<pre><code>┌──────────────────────────────────────────────┐
-│   Receipt:  ChvTMbYLIACHEHJT                 │
-│   Anchored: 2026-05-20  21:14:07 UTC         │
-│   Bitcoin commitment: pending (1h-days)      │
-│                                              │
-│   [ download receipt ]   [ copy URL ]        │
-└──────────────────────────────────────────────┘</code></pre>
+    <p>A receipt can be issued before Bitcoin confirmation. Calendar acceptance means the timestamp request was accepted, not that the Bitcoin proof is ready. If the outcome is unclear, do not assume the request failed or send it again automatically.</p>
   </section>
 
   <section>
     <p class="step-num">Step 3</p>
-    <h2>Save the receipt URL.</h2>
+    <h2>Save the file and evidence bundle.</h2>
     <div class="arch-rule"></div>
-    <p>Copy the URL of the receipt page. Email it to yourself, paste it into a note application, drop it into a project log, or print the page. The URL is what is needed later; the file itself stays where it has always lived. The office does not depend on the URL being secret.</p>
-<pre><code>┌──────────────────────────────────────────────┐
-│   To:      yourself@example.com              │
-│   Subject: Orphograph receipt — 2026-05-20   │
-│                                              │
-│   https://orphograph.com/r/ChvTMbYLIACHEHJT  │
-└──────────────────────────────────────────────┘</code></pre>
+    <p>Keep the original file, receipt JSON, and OpenTimestamps proof files. If the proof is pending, download an updated bundle after it upgrades. A URL alone is not a backup. Share a receipt link or bundle only with its intended recipient.</p>
   </section>
 
   <section>
     <p class="step-num">Step 4</p>
-    <h2>Six months from now, someone disputes the file.</h2>
+    <h2>Check the fingerprint.</h2>
     <div class="arch-rule"></div>
-    <p>A counterparty asks whether the file is recent or whether it was assembled after the fact. Hand them the URL saved in step three. They open it; the receipt page shows the file's fingerprint, the recorded time, and the Bitcoin block the fingerprint was committed to.</p>
-<pre><code>┌──────────────────────────────────────────────┐
-│   Receipt:  ChvTMbYLIACHEHJT                 │
-│   SHA-256:  a975f135f3bb1d7f…                │
-│   Block:    #859,432  (2026-05-20 21:18 UTC) │
-│   Calendars: 5 of 5 confirmed                │
-│                                              │
-│   [ verify in browser ]   [ download proof ] │
-└──────────────────────────────────────────────┘</code></pre>
+    <p>Give the intended verifier the exact file and receipt JSON. The browser can compare their fingerprints without fetching the receipt when both files are selected. For a folder receipt, use the <a href="/docs/verify">folder verification procedure</a> instead.</p>
   </section>
 
   <section>
     <p class="step-num">Step 5</p>
-    <h2>The chain confirms what the receipt records.</h2>
+    <h2>Check the Bitcoin proof separately.</h2>
     <div class="arch-rule"></div>
-    <p>The counterparty opens the verifier in their own browser, or runs the offline command-line verifier locally. Either tool re-derives the fingerprint from the file they hold, walks the OpenTimestamps proof to a Bitcoin block, and reports whether the recorded block confirms the recorded time. No call to the office is required; the chain is the trust anchor.</p>
-<pre><code>┌──────────────────────────────────────────────┐
-│   Verifier output                            │
-│                                              │
-│   file SHA-256       OK                      │
-│   Merkle path        OK                      │
-│   Bitcoin commitment OK   block #949,114     │
-│                                              │
-│   Result: receipt is valid.                  │
-└──────────────────────────────────────────────┘</code></pre>
-    <p>The full verification paths — browser, offline command line, raw Bitcoin chain — are documented at <a href="/docs/verify">/docs/verify.html</a>.</p>
+    <p>Use an OpenTimestamps client and independently sourced Bitcoin data to check an upgraded proof for the same digest or committed root. Keep a pending or unavailable proof separate from a matching file. See the <a href="/docs/verify">verification guide</a> for the separate checks.</p>
   </section>
 
   <section>
