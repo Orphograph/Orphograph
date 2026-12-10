@@ -51,6 +51,17 @@ def test_all_four_version_holders_agree():
     assert len(set(versions.values())) == 1, f"version drift: {versions}"
 
 
+def test_pypi_build_uses_a_clean_directory():
+    """dist/ in the checkout holds the browser extension and verifier zip.
+    twine check dist/* fails on those, and the upload would ship them."""
+    text = (MCP.parent / ".github/workflows/publish-pypi.yml").read_text()
+    assert "--outdir release-dist" in text
+    assert "twine check --strict release-dist/*" in text
+    assert 'str(helper), "release-dist", version' in text
+    assert "path: release-dist/*" in text
+    assert "path: dist/*" not in text
+
+
 def test_mcpb_identifier_and_version_are_consistent():
     p = _server_json()["packages"][0]
     assert f"mcp-v{p['version']}/orphograph-mcp-{p['version']}.mcpb" in p["identifier"], (
