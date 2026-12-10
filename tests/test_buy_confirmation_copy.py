@@ -78,7 +78,7 @@ def test_pending_names_no_payment_method_and_promises_no_delivery(tmp_path, mode
 @pytest.mark.parametrize("status", ["__offline", "__503", "__bad_json", "__missing", "new_status"])
 def test_unavailable_or_unknown_status_is_not_a_success(tmp_path, status):
     page = _page(tmp_path, status)
-    assert page["h"] == "We can’t confirm payment status yet.", page
+    assert page["h"] == "Payment status is not confirmed yet.", page
     assert "before trying to pay again" in page["p"], page
     assert "email" not in page["p"], page
 

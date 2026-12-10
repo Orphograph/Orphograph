@@ -83,7 +83,7 @@ async function showStripeConfirmation(sessionId) {
   }
 
   if (paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
-    if (h) h.textContent = "We can’t confirm payment status yet.";
+    if (h) h.textContent = "Payment status is not confirmed yet.";
     if (p) p.textContent =
       "Check your account or refresh this page later before trying to pay again.";
     return;
