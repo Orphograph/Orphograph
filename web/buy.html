@@ -35,12 +35,8 @@
 <section id="loading" class="muted">confirming your payment…</section>
 
 <section id="settled" hidden class="settled-card">
-  <h1>Payment received.</h1>
-  <p>
-    Your Pack code has been emailed. If it doesn't arrive within a few
-    minutes, check spam — then reply to the welcome email or head to your
-    account.
-  </p>
+  <h1>We can’t confirm payment status yet.</h1>
+  <p>Check your account or refresh this page later before trying to pay again.</p>
   <p><a id="next-link" class="btn" href="/account">Open your account →</a></p>
 </section>
 
@@ -52,9 +48,8 @@
 
 <div class="pay-note">
   <p>
-    <strong>Where's my code?</strong> Credits are issued by Stripe's webhook,
-    not by this page — so they land even if you close the tab. The email is
-    the delivery mechanism; this page is just the receipt.
+    <strong>Where's my code?</strong> This page checks payment status. It does not issue credits
+    or verify email delivery.
   </p>
 </div>
 </main>
@@ -67,7 +62,7 @@
   </div>
 </footer>
 
-<script src="/buy.js?v=5"></script>
+<script src="/buy.js?v=6"></script>
 <script src="/statusbar.js?v=2" defer></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>

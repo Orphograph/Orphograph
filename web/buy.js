@@ -49,23 +49,18 @@ async function showStripeConfirmation(sessionId) {
   if (!settledEl) return;
   settledEl.hidden = false;
 
-  // THE conversion beacon. /api/founder/funnel derives checkout_to_paid and
-  // visible_to_paid from this event, and this is its only emitter — deleting
-  // this file silently zeroed both rates. See
-  // tests/test_funnel_event_whitelist.py.
+  // Historical event name: this counts a browser return, not a payment.
   if (typeof window !== "undefined" && typeof window.orphoEvent === "function") {
     try { window.orphoEvent("checkout_returned_success"); } catch (e) { /* no-op */ }
   }
 
   let mode = "";
-  let customerEmail = "";
   let paymentStatus = "";
   try {
     const r = await fetch("/api/stripe/session?id=" + encodeURIComponent(sessionId));
     if (r.ok) {
       const j = await r.json();
       mode = (j && j.mode) || "";
-      customerEmail = (j && j.customer_email) || "";
       paymentStatus = (j && j.payment_status) || "";
     }
   } catch (e) { /* fall back to the generic copy below */ }
@@ -74,57 +69,42 @@ async function showStripeConfirmation(sessionId) {
   const p = settledEl.querySelector("p");
   const a = $("#next-link");
 
-  // "no_payment_required" (a fully discounted checkout) is delivered at once,
-  // like "paid"; only a payment still clearing waits for its code. A
-  // subscription gets no Pack code: its welcome email is sent at checkout.
-  if (paymentStatus && paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
-    if (h) h.textContent = "Payment pending.";
+  if (a) {
+    a.textContent = "Open your account →";
+    a.href = "/account";
+  }
+
+  if (paymentStatus === "unpaid") {
+    if (h) h.textContent = "Payment not yet confirmed.";
     if (p) p.textContent =
-      "Stripe reports this session is " + paymentStatus + ". " +
       "Payments of this kind can take a few business days to clear. " +
-      (mode === "subscription"
-        ? "A welcome email with sign-in steps is on its way; use the email you paid with."
-        : "Your Pack code is emailed as soon as Stripe confirms the payment, and nothing is needed from you until then.");
-    if (a) { a.textContent = ""; a.removeAttribute("href"); }
+      "Check your account or refresh this page later before trying to pay again.";
     return;
   }
 
+  if (paymentStatus !== "paid" && paymentStatus !== "no_payment_required") {
+    if (h) h.textContent = "We can’t confirm payment status yet.";
+    if (p) p.textContent =
+      "Check your account or refresh this page later before trying to pay again.";
+    return;
+  }
+
+  if (h) h.textContent = paymentStatus === "paid"
+    ? "Payment confirmed."
+    : "No payment was required.";
+
   if (mode === "subscription") {
-    if (h) h.textContent = "Subscription active.";
-    if (p) {
-      while (p.firstChild) p.removeChild(p.firstChild);
-      p.appendChild(document.createTextNode(
-        "Your subscription is active. There is no claim code — sign in with your email to start anchoring on your plan. "
-      ));
-      if (customerEmail) {
-        p.appendChild(document.createTextNode("Use "));
-        const code = document.createElement("code");
-        code.textContent = customerEmail;
-        p.appendChild(code);
-        p.appendChild(document.createTextNode(" on the sign-in page. "));
-      } else {
-        p.appendChild(document.createTextNode(
-          "Use the same email you paid with on the sign-in page. "
-        ));
-      }
-      p.appendChild(document.createTextNode(
-        "A welcome email is on its way; if you don't see it, check spam, then proceed to sign-in below."
-      ));
-    }
+    if (p) p.textContent =
+      "Sign in with the email you used at checkout to check whether your plan is ready.";
     if (a) {
       a.textContent = "Sign in to your account →";
       a.href = "/signin";
     }
-    return;
-  }
-
-  // Default: one-time Pack purchase.
-  if (h) h.textContent = "Payment received.";
-  if (p) p.textContent =
-    "Your Pack code has been emailed. If it doesn't arrive within a few minutes, check spam — then reply to the welcome email or head to your account.";
-  if (a) {
-    a.textContent = "Open your account →";
-    a.href = "/account";
+  } else if (mode === "payment") {
+    if (p) p.textContent =
+      "Once your purchase is processed, look for your Pack code by email. This page can’t confirm delivery.";
+  } else if (p) {
+    p.textContent = "Check your account for the next step.";
   }
 }
 
@@ -132,8 +112,8 @@ function showStripeCanceled() {
   const loading = $("#loading");
   if (loading) loading.hidden = true;
   showError(
-    "Checkout was canceled. Your card was not charged. " +
-    "Head back to the home page to try again."
+    "You returned from checkout without a payment confirmation. " +
+    "Check your account before starting another checkout."
   );
 }
 
