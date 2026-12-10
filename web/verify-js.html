@@ -63,11 +63,12 @@
 
   <h2 class="v-h2">Step two — the receipt</h2>
   <div class="v-rule"></div>
-  <div id="receiptZone" class="v-zone" role="button" tabindex="0" aria-label="Drop the receipt JSON here, click to select, or paste below">
-    <p class="v-zone-label">Drop the receipt JSON here, or click to select.</p>
+  <div id="receiptZone" class="v-zone">
+    <p class="v-zone-label">Drop the receipt JSON here or choose it from your device.</p>
+    <button id="receiptChooseBtn" class="v-btn secondary" type="button">Choose receipt JSON</button>
     <p class="v-zone-hint">A JSON receipt as issued by Orphograph, or paste its text below.</p>
-    <textarea id="receiptPaste" placeholder='Paste receipt JSON here, or only the receipt_id (e.g. ChvTMbYLIACHEHJT) to use the optional fetch below.' spellcheck="false"></textarea>
-    <p id="receiptStatus" class="v-zone-status"></p>
+    <textarea id="receiptPaste" aria-label="Receipt JSON or receipt ID to look up" placeholder='Paste receipt JSON here, or only the receipt_id (e.g. ChvTMbYLIACHEHJT) to use the optional fetch below.' spellcheck="false"></textarea>
+    <p id="receiptStatus" class="v-zone-status" aria-live="polite"></p>
     <input id="receiptPicker" type="file" accept=".json,application/json,text/plain" class="is-hidden">
   </div>
   <div class="v-fetch-row">
@@ -121,7 +122,7 @@
   </div>
 </footer>
 
-<script src="/verify-js.js?v=3"></script>
+<script src="/verify-js.js?v=4"></script>
 
 <script src="/statusbar.js?v=2" defer></script>
 <script src="/assets/event.js?v=1" defer></script>
