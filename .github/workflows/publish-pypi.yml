@@ -175,8 +175,12 @@ jobs:
         run: |
           python3 -m pip install --upgrade pip
           python3 -m pip install "build==1.3.0" "twine==6.2.0"
-          python3 -m build --outdir dist --sdist --wheel "$PACKAGE_DIR"
-          python3 -m twine check --strict dist/*
+          # The checkout already contains dist/ (browser extension, verifier
+          # zip). Building into that tree makes twine check those files and
+          # would upload them. release-dist starts empty.
+          rm -rf release-dist
+          python3 -m build --outdir release-dist --sdist --wheel "$PACKAGE_DIR"
+          python3 -m twine check --strict release-dist/*
 
       - name: Inspect MCP artifacts when publishing orphograph-mcp
         if: needs.plan.outputs.package == 'orphograph-mcp'
@@ -203,14 +207,14 @@ jobs:
               print("could not read version")
               sys.exit(1)
           if helper.is_file():
-              os.execv(sys.executable, [sys.executable, str(helper), "dist", version])
+              os.execv(sys.executable, [sys.executable, str(helper), "release-dist", version])
           print("tools/check_mcp_publish_artifacts.py not in this ref; skipping extra inspect")
           PY
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
-          path: dist/*
+          path: release-dist/*
           if-no-files-found: error
 
   publish:
