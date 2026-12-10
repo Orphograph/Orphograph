@@ -68,6 +68,10 @@ X-Pack-Token header.
 - Tools: orphograph_anchor_file, orphograph_anchor_folder, orphograph_anchor_output,
   orphograph_anchor_run, orphograph_verify_receipt, orphograph_verify_output,
   orphograph_verify_lineage, orphograph_list_vault
+- Hosted https://orphograph.com/mcp is free and read-only. It offers only
+  orphograph_verify_receipt and orphograph_verify_output for public receipts.
+  A recorded Bitcoin status may still be pending. Anchoring, vault listing,
+  and lineage belong to the local stdio package (orphograph-mcp 0.1.7).
 
 ## Edit lineage (version history)
 

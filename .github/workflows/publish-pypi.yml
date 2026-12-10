@@ -36,10 +36,10 @@ on:
           - orphograph
         default: orphograph-mcp
       target_ref:
-        description: "Git tag, master, or commit SHA to build (example: mcp-v0.1.6)"
+        description: "Git tag, master, or commit SHA to build (example: master)"
         required: true
         type: string
-        default: mcp-v0.1.6
+        default: master
 
 permissions:
   contents: read

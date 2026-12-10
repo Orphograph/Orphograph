@@ -1,7 +1,7 @@
 {
   "name": "io.github.Orphograph/orphograph",
   "title": "Orphograph",
-  "description": "Anchor a file's SHA-256 fingerprint to the Bitcoin blockchain via OpenTimestamps and verify the receipt later. Proves WHEN, not who: a receipt establishes that a hash existed at a point in time, never authorship, ownership, or originality. Hashing is local; file bodies never leave the device. Records are tamper-evident, not tamper-proof.",
+  "description": "Two surfaces. The hosted endpoint https://orphograph.com/mcp is free and read-only: orphograph_verify_receipt looks up one public receipt's office record, and orphograph_verify_output compares a locally computed SHA-256 to a public single-file receipt. A recorded Bitcoin status may still be pending; neither hosted tool checks Bitcoin or authorship. The local stdio package also submits SHA-256 fingerprints for an OpenTimestamps timestamp (a new receipt stays pending) and can anchor files, folders, outputs, and agent runs, list a subscriber vault, and walk edit lineage. File bodies stay on the device.",
   "vendor": "Orphograph",
   "homepage": "https://orphograph.com",
   "repository": "https://github.com/Orphograph/Orphograph",
@@ -20,35 +20,35 @@
   "tools": [
     {
       "name": "orphograph_anchor_file",
-      "description": "Anchor a local file to the Bitcoin chain: computes SHA-256/SHA-512 in-process, transmits only the fingerprints, and returns a receipt id, receipt URL, and calendar attestation counts."
+      "description": "Local stdio only. Hash a file in-process, submit the fingerprints for an OpenTimestamps Bitcoin timestamp, and return a receipt id. A new receipt stays pending until the office records a calendar commit. This tool does not check Bitcoin. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_anchor_folder",
-      "description": "Anchor a whole folder (a dataset) as an RFC-6962 Merkle tree; only the manifest (relative paths, digests, root) is transmitted, and each file stays independently verifiable via an inclusion proof."
+      "description": "Local stdio only. Hash a folder into an RFC-6962 Merkle tree and submit the manifest. A new receipt stays pending. This tool does not check Bitcoin. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_anchor_output",
-      "description": "Anchor a string of generated output (an agent's result, a model response, a transcript) without writing a file first; only the SHA-256/512 fingerprints are transmitted."
+      "description": "Local stdio only. Hash generated text in-process and submit the fingerprints. A new receipt stays pending. The text is not transmitted. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_verify_receipt",
-      "description": "Look up an existing Orphograph receipt and return what the office recorded for it: the anchored hashes, the calendar attestation counts, and (when available) the time the pin to Bitcoin was observed. It reads the office's record and does not independently verify the Bitcoin chain; for that, run an OpenTimestamps client over the receipt's .ots files. No API key required."
+      "description": "Look up what the office recorded for a receipt, including calendar counts and, when present, the time a Bitcoin pin was observed. Until that pin is recorded, the timestamp is still pending. This reads the office's record and does not independently verify the Bitcoin chain. The hosted tool of the same name accepts only a public receipt id."
     },
     {
       "name": "orphograph_verify_lineage",
-      "description": "Walk the parent links of a receipt's edit lineage and verify each link; reports anchor-time ordering only, not content similarity, authorship, or whether siblings exist."
+      "description": "Local stdio only. Walk a receipt's parent links and report anchor-time ordering. It does not judge content, authorship, or whether siblings exist. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_list_vault",
-      "description": "List the signed-in subscriber's anchored receipts; requires ORPHO_API_KEY in the environment."
+      "description": "Local stdio only. List the signed-in subscriber's receipts. Requires ORPHO_API_KEY. The hosted endpoint does not offer it and does not accept an API key."
     },
     {
       "name": "orphograph_anchor_run",
-      "description": "Anchor every step of an agent run under one receipt; only one SHA-256 per step and the Merkle root are sent, and each step stays provable on its own."
+      "description": "Local stdio only. Submit one digest per step and a Merkle root. A new receipt stays pending. This tool does not check Bitcoin. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_verify_output",
-      "description": "For the agent receiving an output: check whether a receipt covers it, trusting only the anchored hash (a run's manifest is recomputed locally)."
+      "description": "Local stdio: check text or a SHA-256 against a receipt, including an agent run whose manifest is recomputed locally. A Bitcoin pin may still be pending. The hosted tool of the same name accepts only a public receipt id and sha256_hex for a single file."
     }
   ]
 }
