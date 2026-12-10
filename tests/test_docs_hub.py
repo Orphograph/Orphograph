@@ -214,11 +214,12 @@ def test_mcp_page_separates_hosted_and_local_tool_contracts(server) -> None:
     assert "read-only" in hosted
     assert "cannot create anchors" in hosted
     assert "not a PyPI release" in hosted
-    assert "Local tool reference for MCPB 0.1.6" in body
+    assert "Local tool reference for MCPB 0.1.7" in body
+    assert "stays pending" in body
     assert "orphograph_verify_output(receipt_id, text)" in body
     assert "https://orphograph.com/chatgpt/mcp" in body
     assert "https://pypi.org/project/orphograph-mcp/" in body
-    assert "releases/tag/mcp-v0.1.6" in body
+    assert "releases/tag/mcp-v0.1.7" in body
     assert "never hosted" not in body
 
 

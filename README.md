@@ -77,35 +77,48 @@ beyond `curl` and `shasum`.
 
 ## MCP server (Model Context Protocol)
 
-Orphograph ships an **MCP server**: a single stdlib-only Python file (682
-lines, MIT) that implements the Model Context Protocol — JSON-RPC 2.0 over
-stdio, protocol version `2024-11-05`, with the `initialize`, `tools/list`,
-and `tools/call` methods implemented directly, no SDK — so AI agents and
-MCP hosts (Claude Code, Claude Desktop, or any MCP client) can anchor and
-verify files as tool calls.
+Orphograph has two MCP surfaces. They do not offer the same tools.
+
+The **hosted** endpoint at `https://orphograph.com/mcp` is free and read-only.
+POST speaks Streamable HTTP. It exposes exactly two tools.
+`orphograph_verify_receipt(receipt_id)` looks up one public receipt's office
+record, and `orphograph_verify_output(receipt_id, sha256_hex)` compares a
+SHA-256 computed locally with a public single-file receipt. It does not
+anchor, list a vault, walk lineage, take payment, or check Bitcoin. A recorded
+Bitcoin status may still be pending.
+
+The **local stdio package** is one Python file (MIT, standard library only),
+protocol `2024-11-05` over stdio. PyPI package `orphograph-mcp` 0.1.7 and the
+[MCPB 0.1.7 bundle](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7)
+expose the eight tools below. Anchor tools hash on the machine and submit
+fingerprints for an OpenTimestamps Bitcoin timestamp. A new receipt's
+`bitcoin_status` stays pending until the office records a calendar commit.
+Pending means the proof still ends at the calendars. This package does not
+check Bitcoin; `ots verify` does. x402 in this package starts at 0.1.6 and
+stays off unless a payer key and a daily cap are both set.
 
 Listed in the official MCP registry as `io.github.Orphograph/orphograph`.
 
-**MCP tools exposed** (full JSON Schemas in [`mcp/manifest.json`](mcp/manifest.json)):
+**Local stdio tools** (full JSON Schemas in [`mcp/manifest.json`](mcp/manifest.json)):
 
 | Tool | What it does |
 | --- | --- |
-| `orphograph_anchor_file` | Hash a local file (SHA-256/SHA-512 computed in-process) and anchor the fingerprints to Bitcoin via OpenTimestamps. The file body never leaves the machine. |
-| `orphograph_anchor_folder` | Build an RFC-6962 Merkle manifest over a folder and anchor one root that covers every file. |
-| `orphograph_anchor_output` | Anchor an AI agent's generated output at creation time — provenance receipts for agent actions. |
-| `orphograph_verify_receipt` | Look up what this office recorded for a receipt: anchored hashes, calendar attestation counts, and when the Bitcoin pin was observed. A lookup, not an independent chain check — run `ots verify` for that. No API key required. |
-| `orphograph_verify_lineage` | Walk an edit-lineage chain back through its committed parents and report the ordering the anchors establish. |
-| `orphograph_list_vault` | List the authenticated subscriber's anchored receipts. |
-| `orphograph_anchor_run` | Anchor every step of an agent run under one receipt; each step stays provable on its own. Only digests are sent. |
-| `orphograph_verify_output` | For the agent receiving an output: does this receipt cover it? Trusts only the anchored hash. |
+| `orphograph_anchor_file` | Hash a local file (SHA-256/SHA-512 in-process) and submit the fingerprints for an OpenTimestamps Bitcoin timestamp. The file body never leaves the machine. The reply may still be pending. |
+| `orphograph_anchor_folder` | Build an RFC-6962 Merkle manifest over a folder and submit one root. The reply may still be pending. |
+| `orphograph_anchor_output` | Submit an AI agent's generated output. The text stays local. The reply may still be pending. |
+| `orphograph_verify_receipt` | Look up what this office recorded for a receipt: anchored hashes, calendar attestation counts, and, when the office has recorded one, the time it observed a Bitcoin pin. A lookup, not a chain check. No API key required. |
+| `orphograph_verify_lineage` | Walk an edit-lineage chain back through its committed parents and report the ordering the anchors establish. Local package only. |
+| `orphograph_list_vault` | List the authenticated subscriber's anchored receipts. Requires an API key. Local package only. |
+| `orphograph_anchor_run` | Submit every step of an agent run under one receipt. Only digests are sent. The reply may still be pending. |
+| `orphograph_verify_output` | For the agent receiving an output: does this receipt cover it? Accepts text or a SHA-256 and trusts only the anchored hash. The hosted tool of the same name accepts only `sha256_hex`. |
 
 Quickstart (stdio transport):
 
-[PyPI](https://pypi.org/project/orphograph-mcp/) also offers `pip install orphograph-mcp`.
-Check the installed version before enabling payments: x402 support starts
-at 0.1.6. For a released payment-capable build, use the
-[MCP 0.1.6 bundle](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6)
-in a compatible MCPB host.
+[PyPI](https://pypi.org/project/orphograph-mcp/) offers `pip install orphograph-mcp`.
+The current package is 0.1.7. x402 support starts at 0.1.6 and stays off
+until a payer key file and a daily cap are both set. The
+[MCPB 0.1.7 bundle](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7)
+is the same local server for a compatible MCPB host.
 
 ```bash
 curl -sSL https://orphograph.com/mcp/orphograph_mcp.py -o orphograph_mcp.py
