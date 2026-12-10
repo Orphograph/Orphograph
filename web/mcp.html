@@ -55,7 +55,7 @@
       and the hosted MCP endpoint over Streamable HTTP on POST. The hosted transport offers
       <code class="inline">orphograph_verify_receipt(receipt_id)</code> and
       <code class="inline">orphograph_verify_output(receipt_id, sha256_hex)</code>.
-      Both use public office receipt records. They cannot create anchors, take payments,
+      The hosted endpoint is free. Both tools are read-only and use public office receipt records. They cannot create anchors, take payments,
       access private vaults, or independently verify a Bitcoin proof.</p>
     <p>Compute the SHA-256 digest yourself before a hosted output check. The hosted tool takes
       <code class="inline">sha256_hex</code>, not the raw <code class="inline">text</code>

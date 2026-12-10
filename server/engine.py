@@ -1058,6 +1058,49 @@ def _open_contained_dir(parent_fd, name):
                    dir_fd=parent_fd)
 
 
+def _read_regular_at(parent_fd, name):
+    """Read one regular file relative to parent_fd. Symlinks are not followed."""
+    if not _is_single_path_component(name):
+        raise OSError("receipt name rejected")
+    info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError("receipt file is not regular")
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                 dir_fd=parent_fd)
+    try:
+        meta = os.fstat(fd)
+        if not stat.S_ISREG(meta.st_mode):
+            raise OSError("receipt file is not regular")
+        chunks = []
+        while True:
+            block = os.read(fd, 1024 * 1024)
+            if not block:
+                break
+            chunks.append(block)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _contained_receipt_dir(receipt_id):
+    """Return (root_fd, receipt_fd) or None when the id is not a real directory.
+
+    The caller closes both fds. A symlink, a missing id, or a name that is
+    not one path component fails closed.
+    """
+    if not _is_single_path_component(receipt_id) or not _is_receipt_id(receipt_id):
+        return None
+    root_fd = _open_receipt_root()
+    if root_fd is None:
+        return None
+    try:
+        receipt_fd = _open_contained_dir(root_fd, receipt_id)
+    except OSError:
+        os.close(root_fd)
+        return None
+    return root_fd, receipt_fd
+
+
 def _read_contained_file(parent_fd, name, max_size):
     """Read one regular file by name relative to parent_fd, or raise OSError.
 
@@ -1168,13 +1211,21 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
     """Verify a receipt: check .ots magic + recover hash from .ots, return status."""
     if _bounded:
         return _verify_bounded_public_receipt(receipt_id)
-    receipt_dir = RECEIPTS_DIR / receipt_id
-    receipt_file = receipt_dir / "receipt.json"
     missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
-    if not receipt_file.exists():
+    opened = _contained_receipt_dir(receipt_id)
+    if opened is None:
         return missing
+    root_fd, receipt_fd = opened
     try:
-        raw = receipt_file.read_text()
+        return _verify_open_receipt(receipt_id, root_fd, receipt_fd, missing, public_only)
+    finally:
+        os.close(receipt_fd)
+        os.close(root_fd)
+
+
+def _verify_open_receipt(receipt_id, root_fd, receipt_fd, missing, public_only) -> dict:
+    try:
+        raw = _read_regular_at(receipt_fd, "receipt.json")
         record = json.loads(raw)
         # Check privacy before opening proofs. Old public receipts (including
         # the stock sample) predate the flag; never accept a flagless receipt
@@ -1192,34 +1243,42 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
         return (missing if public_only else
                 {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
 
-    ots_files = sorted(receipt_dir.glob("*.ots"))
+    ots_names = []
+    with os.scandir(os.dup(receipt_fd)) as entries:
+        for entry in entries:
+            name = entry.name
+            if type(name) is str and name.endswith(".ots") and _is_single_path_component(name):
+                ots_names.append(name)
     checks = []
     # Per-proof facts the published conformance vectors do NOT pin (they pin
     # exactly file/magic_ok/hash_match/ok), kept alongside `checks` rather
     # than inside it so adding them cannot break an independent verifier.
     valid_pairs: list[tuple[str, bytes]] = []
     pinned_pairs: list[tuple[str, bytes]] = []
-    for ots in ots_files:
-        data = ots.read_bytes()
+    for name in sorted(ots_names):
+        try:
+            data = _read_regular_at(receipt_fd, name)
+        except OSError:
+            data = b""
         magic_ok = data.startswith(OTS_HEADER_MAGIC)
         offset = len(OTS_HEADER_MAGIC) + 2
         embedded = data[offset:offset + 32] if magic_ok else b""
         hash_match = embedded == expected_hash
         ok = magic_ok and hash_match
         checks.append({
-            "file": ots.name,
+            "file": name,
             "magic_ok": magic_ok,
             "hash_match": hash_match,
             "ok": ok,
         })
         if ok:
-            valid_pairs.append((ots.name, data))
+            valid_pairs.append((name, data))
             # "Confirmed" is a Bitcoin fact, not a file-validity fact. A proof
             # still waiting on its calendar is a stamp, not a confirmation —
             # measured today: a.pool and alice pending past 24h while bob,
             # finney and catallaxy were already in a block.
             if ots_timestamp.proof_verdict(data, require_bitcoin=True)[0]:
-                pinned_pairs.append((ots.name, data))
+                pinned_pairs.append((name, data))
     out = {
         "receipt_id": receipt_id,
         "found": True,
@@ -1316,10 +1375,21 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
     if record.get("lineage"):
         lineage_out = dict(record["lineage"])
         parent_id = lineage_out.get("parent_receipt_id")
-        if _is_receipt_id(parent_id):
-            lineage_out["parent_receipt_found"] = (
-                RECEIPTS_DIR / parent_id / "receipt.json"
-            ).exists()
+        if _is_receipt_id(parent_id) and _is_single_path_component(parent_id):
+            found_parent = False
+            try:
+                parent_fd = _open_contained_dir(root_fd, parent_id)
+            except OSError:
+                parent_fd = None
+            if parent_fd is not None:
+                try:
+                    _read_regular_at(parent_fd, "receipt.json")
+                    found_parent = True
+                except OSError:
+                    found_parent = False
+                finally:
+                    os.close(parent_fd)
+            lineage_out["parent_receipt_found"] = found_parent
         out["lineage"] = lineage_out
     if record.get("kind"):
         out["kind"] = record["kind"]

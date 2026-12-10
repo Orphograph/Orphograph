@@ -83,10 +83,10 @@ python3 verify_cli.py receipt.json
 
 ## What this proves
 
-The file's SHA-256 hash was anchored to the Bitcoin blockchain on the date
-recorded in `receipt.json` (field `created_at`). The Merkle path in each
-`.ots` file ties the hash to a specific Bitcoin transaction in a specific
-block.
+The receipt records this file's SHA-256. `created_at` is the office's issue
+time, not a Bitcoin block time. A pending proof has not been confirmed on
+Bitcoin. A confirmed proof is checked with the OpenTimestamps client against
+the chain; this paragraph does not perform that check.
 
 ## What this does NOT prove
 
