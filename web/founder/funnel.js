@@ -1,3 +1,4 @@
+/* Checkout return events are not settlement evidence. */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
 

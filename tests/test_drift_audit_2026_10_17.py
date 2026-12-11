@@ -233,25 +233,40 @@ def test_f04_the_error_table_does_not_promise_a_503_for_a_calendar_outage():
 def test_f05_the_static_success_page_claims_no_confirmation(tmp_path):
     html = (WEB / "pay" / "success.html").read_text()
     lede = re.search(r'<p id="ok-lede">(.*?)</p>', html, re.S).group(1)
-    for phrase in ("confirmed on-chain", "We've emailed", "Payment received"):
-        assert phrase not in lede and f"<h1>{phrase}" not in html, phrase
+    for phrase in ("payment is confirmed", "payment sent", "payment received", "has been emailed", "verifiable forever"):
+        assert phrase not in html.lower(), phrase
+    assert "Returning from checkout does not confirm payment" in lede
+    assert "og:description" in html and "twitter:description" in html
 
 
 _OK_IDS = ["ok-title", "ok-lede", "ok-order", "ok-order-id"]
 
 
-def test_f05_only_a_credited_order_turns_the_page_into_received(tmp_path):
-    not_yet = _run_page(tmp_path, WEB / "pay" / "success.js", _OK_IDS,
-                        {"/api/nowpayments/order/ord_1": {"status": 200, "body": {"credited": False}}},
-                        search="?order=ord_1")
-    assert not_yet["_fetched"].get("/api/nowpayments/order/ord_1", 0) >= 6, "control: it polled to the end"
-    assert not_yet["ok-title"]["text"] != "Payment received"
-    assert "confirmed" not in not_yet["ok-lede"]["text"]
-    credited = _run_page(tmp_path, WEB / "pay" / "success.js", _OK_IDS,
-                         {"/api/nowpayments/order/ord_1": {"status": 200, "body": {"credited": True}}},
-                         search="?order=ord_1")
-    assert credited["ok-title"]["text"] == "Payment received", credited  # control
-    assert "Payment confirmed" in credited["ok-lede"]["text"]
+def test_f05_requires_credited_ledger_result_for_the_exact_order(tmp_path):
+    rows = [
+        ({"order_id": "ord_1", "credited": False, "credits": None}, False),
+        ({"order_id": "other_order", "credited": True, "credits": 200}, False),
+        ({"order_id": "ord_1", "credited": True, "credits": 0}, False),
+        ({"order_id": "ord_1", "credited": True}, False),
+        ({"order_id": "ord_1", "credited": True, "credits": 200}, True),
+    ]
+    for body, expected in rows:
+        shown = _run_page(tmp_path, WEB / "pay" / "success.js", _OK_IDS,
+                          {"/api/nowpayments/order/ord_1": {"status": 200, "body": body}},
+                          search="?order=ord_1")
+        assert (shown["ok-title"]["text"] == "Order credited") == expected, shown
+        assert "Payment confirmed" not in shown["ok-lede"]["text"]
+        assert "has been emailed" not in shown["ok-lede"]["text"]
+    absent = _run_page(tmp_path, WEB / "pay" / "success.js", _OK_IDS, {}, search="")
+    assert absent["_fetched"] == {}
+    assert absent["ok-title"]["text"] != "Order credited"
+
+
+def test_f05_gift_copy_has_no_permanence_guarantee():
+    html = (WEB / "gift.html").read_text().lower()
+    assert "verifiable forever" not in html and "never expires" not in html
+    assert "may be pending" in html
+    assert "og:description" in html and "twitter:description" in html
 
 
 # --- 6 folder emails ----------------------------------------------------------

@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Payment received — Orphograph</title>
+<title>Crypto order status | Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
 <meta name="robots" content="noindex">
-<meta name="description" content="Your Orphograph payment is confirmed. Your claim code is on its way by email.">
+<meta name="description" content="Check your Orphograph crypto order status. Returning from checkout does not confirm payment or delivery of a claim code.">
+<meta property="og:title" content="Crypto order status | Orphograph">
+<meta property="og:description" content="Check your Orphograph crypto order status. Returning from checkout does not confirm payment or delivery of a claim code.">
+<meta name="twitter:title" content="Crypto order status | Orphograph">
+<meta name="twitter:description" content="Check your Orphograph crypto order status. Returning from checkout does not confirm payment or delivery of a claim code.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
 <link rel="stylesheet" href="/css/orpho-primitives.css?v=3">
@@ -34,13 +38,10 @@
 <main>
   <div class="ok-wrap">
     <div class="ok-card">
-      <div class="ok-seal" aria-hidden="true">✓</div>
-      <h1 id="ok-title">Payment sent</h1>
+      <h1 id="ok-title">Payment not yet verified here</h1>
       <p id="ok-lede">
-        Thank you. Your crypto payment now has to confirm on its network, which
-        usually takes up to about an hour. When it confirms, we email your
-        <strong>claim code</strong> to the address you entered at checkout
-        (check spam if you don't see it). You can close this page.
+        Returning from checkout does not confirm payment. If your order is
+        credited, check the email you entered at checkout for your claim code.
       </p>
 
       <div class="ok-order" id="ok-order" hidden>
@@ -57,7 +58,7 @@
       <p class="ok-resend">
         Didn't get the email? Write to
         <a href="mailto:hello@orphograph.com">hello@orphograph.com</a>
-        with your order reference above and we'll re-send your code.
+        with your order reference if available so we can check its status.
       </p>
 
       <a class="ok-cta" href="/">Go to the homepage →</a>
@@ -75,7 +76,7 @@
   </div>
 </footer>
 
-<script src="/pay/success.js?v=2"></script>
+<script src="/pay/success.js?v=3"></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>
 </html>

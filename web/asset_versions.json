@@ -240,8 +240,8 @@
     "sha256": "c93f12fd6b836f59ad58151941467ebd85e89b185aaa00e2155f1d025e03e977"
   },
   "/founder/funnel.js": {
-    "version": "3",
-    "sha256": "9086cee2af6ea0dd46c7a5be8256e10df9775ad61680cc3122eaa6b8f15ba012"
+    "version": "4",
+    "sha256": "d88cccb64a9039e433bf835ad15f48430c15c7852c6ff0b8aacbdef3c086ab75"
   },
   "/founder/metrics.css": {
     "version": "3",
@@ -408,8 +408,8 @@
     "sha256": "7863cb0392c48f025d63340a4935c419578161cede2e47db6ade3d1c8334c7b3"
   },
   "/pay/success.js": {
-    "version": "2",
-    "sha256": "41f6f88c4b1de8a87139f5a28ec5d10106eec45629f25081aac50982eed0cb49"
+    "version": "3",
+    "sha256": "7f33db424ab954967af48d8b2a282c4ce0e16bc2a8896490bb7c8e7daed254c5"
   },
   "/press-kit.css": {
     "version": "1",
