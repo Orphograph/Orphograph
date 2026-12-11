@@ -1,4 +1,19 @@
-FROM python:3.11-slim
+FROM python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+
+# Debian trixie security fixes for packages already in the verified base.
+RUN apt-get update \
+ && apt-get install -y --only-upgrade --no-install-recommends --no-remove \
+     libc-bin=2.41-12+deb13u6 \
+     libc6=2.41-12+deb13u6 \
+     libssl3t64=3.5.10-1~deb13u1 \
+     libzstd1=1.5.7+dfsg-1+deb13u1 \
+     login.defs=1:4.17.4-2+deb13u1 \
+     openssl=3.5.10-1~deb13u1 \
+     openssl-provider-legacy=3.5.10-1~deb13u1 \
+     passwd=1:4.17.4-2+deb13u1 \
+ && test -z "$(dpkg --audit)" \
+ && rm -rf /var/lib/apt/lists/*
+
 
 WORKDIR /app
 
