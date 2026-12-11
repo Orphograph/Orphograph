@@ -5,7 +5,7 @@
 <title>Orphograph Receipt {{RECEIPT_ID}}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="Bitcoin-anchored receipt. Verifies against the chain independently of Orphograph.">
+<meta name="description" content="File timestamp receipt. Check its fingerprint and any available proof.">
 <meta property="og:title" content="Orphograph receipt {{RECEIPT_ID}}">
 <meta property="og:description" content="{{OG_SEALED}}">
 <meta property="og:url" content="https://orphograph.com/r/{{RECEIPT_ID}}">
@@ -37,7 +37,7 @@
   <div class="card-header">
     <div>
       <p class="cert-eyebrow">Orphograph &mdash; Empirical Notary</p>
-      <h1 class="cert-title">Certificate of Existence</h1>
+      <h1 class="cert-title">File Timestamp Receipt</h1>
       <p class="muted" id="created"></p>
     </div>
     <div class="brand-stamp">
@@ -130,29 +130,20 @@
     <section class="explorers">
       <h2>Independent sources</h2>
       <p class="hint small">
-        The links below go to <em>public, third-party</em> services we don't run.
-        Each one independently confirms the same fact. If any one of them shows
-        your hash anchored, the proof holds — even if orphograph.com disappears.
+        The links below open public third-party sources. An explorer link alone does not verify your file.
       </p>
       <div id="explorer-grid" class="explorer-grid"></div>
       <p class="hint small footnote-explorer">
-        <strong>Note:</strong> a SHA-256 hash is not a Bitcoin transaction. The
-        calendars batch many hashes into one Merkle root and that root lands in
-        a real Bitcoin transaction (from about an hour to several days later). The
-        <code>.ots</code> proof file contains the Merkle path from your hash to
-        the block. Once block-pinned, the BTC block links below resolve.
+        <strong>Note:</strong> a SHA-256 hash is not a Bitcoin transaction. Use your original file and a completed <code>.ots</code> proof to check whether the fingerprint is bound to a Bitcoin block.
       </p>
     </section>
 
     <section class="footnote">
       <p>
-        This receipt proves the SHA-256 above was submitted to the listed
-        OpenTimestamps calendar servers at the time shown. The calendars
-        aggregate hashes into Bitcoin transactions; each <code>.ots</code>
-        file is independently verifiable against the public Bitcoin chain.
+        This receipt records the fingerprint, the time recorded by Orphograph, and any calendar responses. The time on the receipt is not an independent timestamp. Verify a completed proof separately.
       </p>
       <p>
-        To verify without trusting us, download the receipt JSON + the five
+        To verify without trusting us, download the receipt JSON and the available
         <code>.ots</code> files above, then run the
         <a id="verifier-url" href="/verify-js">in-browser verifier</a>
         against your original file, or follow the
@@ -179,7 +170,7 @@
   <details class="embed-details">
     <summary class="embed-summary">Embed a verifiable badge on your site</summary>
     <div class="embed-body">
-      <p class="muted small embed-preview-label">Preview — updates in real time once the Bitcoin pin lands:</p>
+      <p class="muted small embed-preview-label">Preview of the receipt status badge:</p>
       <p class="embed-preview-img-wrap"><img id="badge-preview" src="" alt="Orphograph anchor badge" class="embed-preview-img"></p>
       <p class="muted small embed-paste-label">Paste this HTML anywhere — portfolio, blog post, listing page:</p>
       <textarea id="embed-code" readonly rows="3" class="embed-code-area"></textarea>

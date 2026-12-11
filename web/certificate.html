@@ -5,9 +5,9 @@
 <title>Provenance Certificate {{RECEIPT_ID}}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="Dataset provenance certificate. The dataset, its licenses, and its acquisition log, bound into one Bitcoin-anchored Merkle receipt. Verifies independently of Orphograph.">
+<meta name="description" content="Dataset receipt with a Merkle root and available proof records. Check the data and any timestamp proof separately.">
 <meta property="og:title" content="Dataset Provenance Certificate {{RECEIPT_ID}}">
-<meta property="og:description" content="A dataset existed in this exact form by the anchored date — every file independently verifiable against the Bitcoin chain.">
+<meta property="og:description" content="{{OG_SEALED}}">
 <meta property="og:url" content="https://orphograph.com/certificate/{{RECEIPT_ID}}">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Dataset Provenance Certificate {{RECEIPT_ID}}">
-<meta name="twitter:description" content="A dataset existed in this exact form by the anchored date — every file independently verifiable against the Bitcoin chain.">
+<meta name="twitter:description" content="{{OG_SEALED}}">
 <meta name="twitter:image" content="https://orphograph.com/og-image.png?v=8">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -48,7 +48,7 @@
     </div>
     <div class="brand-stamp">
       <img src="/seal-display.png?v=8" alt="Orphograph seal" class="receipt-seal">
-      <p class="muted small">anchored to Bitcoin via<br>OpenTimestamps</p>
+      <p class="muted small">Timestamp record via<br>OpenTimestamps</p>
     </div>
   </div>
 
@@ -154,27 +154,21 @@
   </section>
 
   <section class="checks">
-    <h2>OpenTimestamps proofs — the root, anchored to Bitcoin</h2>
+    <h2>Available OpenTimestamps proof files</h2>
     <ul id="ots-list"></ul>
   </section>
 
   <section class="explorers">
     <h2>Independent verification — don't trust us, check the chain</h2>
     <p class="hint small">
-      The Merkle root above is what lands on Bitcoin. The links below go to
-      <em>public, third-party</em> services we don't run. If any one shows the
-      root anchored, the proof holds — even if orphograph.com disappears.
+      The links below open public third-party sources. An explorer link alone does not verify a file or the dataset.
     </p>
     <div id="explorer-grid" class="explorer-grid"></div>
   </section>
 
   <section class="footnote">
     <p>
-      This certificate proves the Merkle root above was submitted to the
-      listed OpenTimestamps calendars at the time shown, and that every listed
-      file hashes into that root. The calendars aggregate the root into a
-      Bitcoin transaction; each <code>.ots</code> file is independently
-      verifiable against the public chain.
+      This receipt records the Merkle root and the time recorded by Orphograph. Verify file inclusion separately. A Bitcoin time bound requires a completed <code>.ots</code> proof that verifies against the public chain.
     </p>
     <p>
       To verify without trusting us: download the receipt JSON + the
@@ -202,7 +196,7 @@
   <details class="embed-details">
     <summary class="embed-summary">Embed a verifiable dataset badge</summary>
     <div class="embed-body">
-      <p class="muted small embed-preview-label">A live "dataset anchored" badge for your repo README, dataset card, or model page — updates as the Bitcoin pin lands:</p>
+      <p class="muted small embed-preview-label">Preview of the dataset receipt status badge:</p>
       <p class="embed-preview-img-wrap"><img id="badge-preview" src="" alt="Orphograph dataset anchor badge" class="embed-preview-img"></p>
       <p class="muted small embed-paste-label">Paste this HTML anywhere:</p>
       <textarea id="embed-code" readonly rows="3" class="embed-code-area"></textarea>

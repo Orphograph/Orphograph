@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Orphograph — Empirical Notary · Bitcoin-Anchored</title>
+<title>Orphograph — File Timestamp Receipts</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="An empirical notary. Drop a file in your browser; receive a Bitcoin-anchored proof it existed by the recorded block. The file never leaves your machine.">
+<meta name="description" content="Hash a file locally and receive a timestamp record. A receipt may not yet have a Bitcoin proof.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph — Empirical Notary">
-<meta property="og:description" content="Bitcoin-anchored proof a file existed. The file does not leave your browser.">
+<meta property="og:description" content="Hash a file locally and receive a timestamp record. Check its proof separately.">
 <meta property="og:image" content="/og-image.png?v=8">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orphograph.com/">
@@ -31,12 +31,12 @@
       "@id": "https://orphograph.com/#org",
       "name": "Orphograph",
       "alternateName": "Orphograph — Empirical Notary",
-      "disambiguatingDescription": "Orphograph (spelled with a 'ph', at orphograph.com) is a browser-based, Bitcoin-anchored proof-of-existence notary. Files are hashed locally in the browser and never uploaded; only the fingerprint is anchored to the Bitcoin blockchain via OpenTimestamps, returning a receipt anyone can verify independently.",
+      "disambiguatingDescription": "Orphograph (spelled with a 'ph', at orphograph.com) issues browser-based file timestamp receipts. Files are hashed locally. Any available Bitcoin proof can be verified separately.",
       "url": "https://orphograph.com/",
       "sameAs": ["https://github.com/Orphograph/Orphograph"],
       "foundingDate": "2026",
       "logo": "https://orphograph.com/seal.png?v=8",
-      "description": "An empirical notary that issues Bitcoin-anchored receipts of file existence without the file leaving the customer's device.",
+      "description": "File timestamp receipts with locally computed fingerprints and separately verifiable proofs when available.",
       "email": "hello@orphograph.com",
       "contactPoint": [
         {
@@ -62,8 +62,8 @@
     {
       "@type": "Service",
       "@id": "https://orphograph.com/#service",
-      "name": "Bitcoin-anchored file timestamping",
-      "description": "Compute a SHA-256 fingerprint of a file in the browser, submit only the fingerprint, and receive a Bitcoin-chain-anchored receipt that the file existed at the recorded time.",
+      "name": "File timestamp receipts",
+      "description": "Compute a file fingerprint in the browser and submit it for timestamping. The receipt records the result; an available Bitcoin proof can be checked separately.",
       "provider": { "@id": "https://orphograph.com/#org" },
       "areaServed": "Worldwide"
     }
@@ -112,12 +112,12 @@
 
   <div class="orpho-hero__inner">
     <div class="orpho-hero__lede">
-      <h1 class="orpho-hero-title"><span class="orpho-hero-title__line">Proof that it existed.</span><span class="orpho-hero-title__line">For all time.</span></h1>
+      <h1 class="orpho-hero-title"><span class="orpho-hero-title__line">A record for your file.</span><span class="orpho-hero-title__line">Check it yourself.</span></h1>
       <hr class="orpho-rule">
       <p class="orpho-hero__copy">
-        Orphograph is an empirical notary.<br>
-        We cryptographically prove a file existed by a certain time,<br>
-        anchor that proof in Bitcoin, and make it independently verifiable.
+        Hash a file in your browser and get a timestamp receipt.<br>
+        If a Bitcoin proof becomes available, you can verify it<br>
+        independently with the original file.
       </p>
       <div class="orpho-hero__actions hero-cta">
         <a href="#drop" class="orpho-btn orpho-btn--primary cta cta-btn">Anchor a file</a>
@@ -189,8 +189,8 @@
   <ul class="orpho-corners" aria-hidden="true">
     <li class="orpho-corner orpho-corner--tl"><strong class="orpho-label">Privacy First</strong><span>Your file stays on your device. Only its fingerprint is submitted.</span></li>
     <li class="orpho-corner orpho-corner--tr"><strong class="orpho-label">Open Source</strong><span>Auditable. Reproducible. Built for truth.</span></li>
-    <li class="orpho-corner orpho-corner--bl"><strong class="orpho-label">Independently Verifiable</strong><span>Anyone, anywhere can verify your proof.</span></li>
-    <li class="orpho-corner orpho-corner--br"><strong class="orpho-label">Bitcoin Anchored</strong><span>Committed on-chain for censorship resistance.</span></li>
+    <li class="orpho-corner orpho-corner--bl"><strong class="orpho-label">Independent Verification</strong><span>Check available proofs with your original file.</span></li>
+    <li class="orpho-corner orpho-corner--br"><strong class="orpho-label">Bitcoin Proof Status</strong><span>Check which proof, if any, is available.</span></li>
   </ul>
   <!-- Receipt → block connector: a hairline leaves from behind the envelope
        and runs off the right edge into an engraved block glyph; one point of
@@ -235,16 +235,16 @@
 <section class="orpho-card orpho-features-wrap">
   <ul class="orpho-features">
     <li class="orpho-feature">
-      <h2 class="orpho-feature__title">5 Timestamp Proofs</h2>
+      <h2 class="orpho-feature__title">Calendar Submissions</h2>
       <p class="orpho-feature__body">Powered by the OpenTimestamps network.</p>
     </li>
     <li class="orpho-feature">
-      <h2 class="orpho-feature__title">Bitcoin Anchored</h2>
-      <p class="orpho-feature__body">Committed on-chain for censorship resistance.</p>
+      <h2 class="orpho-feature__title">Bitcoin Proof Status</h2>
+      <p class="orpho-feature__body">Check which proof, if any, is available.</p>
     </li>
     <li class="orpho-feature">
-      <h2 class="orpho-feature__title">Independently Verifiable</h2>
-      <p class="orpho-feature__body">Anyone, anywhere can verify your proof.</p>
+      <h2 class="orpho-feature__title">Independent Verification</h2>
+      <p class="orpho-feature__body">Check available proofs with your original file.</p>
     </li>
     <li class="orpho-feature">
       <h2 class="orpho-feature__title">Privacy First</h2>
@@ -272,7 +272,7 @@
           <button type="button" class="tier-badge-link" id="tier-badge-link" hidden>Got a Pack code?</button>
           <button type="button" class="tier-badge-link" id="tier-badge-clear" hidden>Switch to Free tier</button>
         </div>
-        <p class="tier-explainer" id="tier-explainer">Anchors don't charge anything until you buy a Pack. The free tier is permanent.</p>
+        <p class="tier-explainer" id="tier-explainer">No payment is required for the displayed free allowance.</p>
         <form class="demand-experiment" id="demand-pack-v1" hidden>
           <p><strong>Candidate offer: 25 anchors for $5, once.</strong> This is an interest test, not checkout. Nothing will be charged.</p>
           <div class="pack-form-row">
@@ -351,8 +351,8 @@
         <p>Your browser hashes the file. The file itself is never transmitted.</p>
       </div>
       <div class="trust-col">
-        <h3>Anchored to Bitcoin</h3>
-        <p>Fingerprints go to multiple OpenTimestamps calendars for redundancy, later attested by a Bitcoin block.</p>
+        <h3>Bitcoin proof status</h3>
+        <p>We submit fingerprints to OpenTimestamps calendars. The receipt shows what was recorded.</p>
       </div>
       <div class="trust-col">
         <h3>Verifiable without the office</h3>
@@ -386,16 +386,16 @@
           <p class="orpho-step__body">A SHA-256 hash is generated locally.</p>
         </li>
         <li class="orpho-step">
-          <h3 class="orpho-step__title">We timestamp it 5 times</h3>
-          <p class="orpho-step__body">Using 5 OpenTimestamps calendar servers.</p>
+          <h3 class="orpho-step__title">We submit the fingerprint</h3>
+          <p class="orpho-step__body">We try five OpenTimestamps calendar servers. The receipt shows which accepted it.</p>
         </li>
         <li class="orpho-step">
-          <h3 class="orpho-step__title">We anchor it in Bitcoin</h3>
-          <p class="orpho-step__body">The combined proof is committed to the blockchain.</p>
+          <h3 class="orpho-step__title">Check for a Bitcoin proof</h3>
+          <p class="orpho-step__body">Calendar acceptance is not Bitcoin confirmation.</p>
         </li>
         <li class="orpho-step">
           <h3 class="orpho-step__title">You receive a receipt</h3>
-          <p class="orpho-step__body">Keep it. Share it. Verify it. Forever.</p>
+          <p class="orpho-step__body">Keep the receipt and any proof files with your original.</p>
         </li>
       </ol>
     </div>
@@ -415,8 +415,8 @@
       <img class="orpho-sample__crest" src="/seal-display.png?v=8" alt="Orphograph seal" width="150" height="150">
       <p class="orpho-sample__word">Orphograph</p>
       <p class="orpho-label">Empirical Notary</p>
-      <p class="orpho-sample__blurb">This receipt is your cryptographic proof that the file existed by the time stated.</p>
-      <p class="orpho-sample__verify-line">Verify anytime at<br><strong>orphograph.com/verify</strong></p>
+      <p class="orpho-sample__blurb">This sample shows a receipt and its recorded proof status.</p>
+      <p class="orpho-sample__verify-line">Open the verifier at<br><strong>orphograph.com/verify</strong></p>
     </div>
     <!-- Right: the LIVE record — canonical id, real status, real actions. -->
     <div class="orpho-sample__record">
@@ -521,7 +521,7 @@
   <p><strong>Version history.</strong> A revision can now be anchored so that it commits to the prior draft&rsquo;s receipt, and the receipt page shows the chain &mdash; draft two provably committed to draft one. The chain proves the order of commitment only: never what changed, when the edit happened, or who made it. Like every receipt, it verifies with our service gone. <a href="/docs/api">Notes for integrators &rarr;</a></p>
 </section>
 <section class="after-tiers" aria-label="Receipts for agent output">
-  <p><strong>Receipts for agent output.</strong> AI agents anchor what they produce through the <a href="/mcp">MCP server</a> or the <a href="/anchor-output">agent-output counter</a> &mdash; the same portable, Bitcoin-anchored proof of when, issued to software. <a href="/lp/agent-receipts">How operators use it &rarr;</a></p>
+  <p><strong>Receipts for agent output.</strong> AI agents anchor what they produce through the <a href="/mcp">MCP server</a> or the <a href="/anchor-output">agent-output counter</a> &mdash; a portable receipt for software. Any Bitcoin proof is checked separately. <a href="/lp/agent-receipts">How operators use it &rarr;</a></p>
 </section>
 
 <!-- ─────────────────────── 8 · FINAL CTA + FOOTER ─────────────────────── -->
@@ -590,11 +590,11 @@
         <a href="/legal/">Legal</a>
       </div>
     </details>
-    <div class="brand-line">Orphograph &nbsp;·&nbsp; Bitcoin-Anchored Notary</div>
+    <div class="brand-line">Orphograph &nbsp;·&nbsp; File Timestamp Receipts</div>
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider — a receipt is cryptographic proof that a file existed before a point in time, not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider — a receipt records a fingerprint and its status. An independently verified proof can establish a time bound. This is not legal advice.
   </div>
 </footer>
 

@@ -1739,8 +1739,15 @@ def _billing_summary(outcomes: list[dict]) -> dict:
 
 
 _SHA256_HEX_RE = re.compile(r"[0-9a-fA-F]{64}")
-_VERIFY_OUTPUT_SCOPE = ("Shows this exact output existed by the anchor time. It "
-                        "does not show who produced it or that it is correct.")
+_VERIFY_OUTPUT_SCOPE = ("Compares the supplied SHA-256 with the receipt hash or a "
+                        "recorded folder entry. This does not verify Bitcoin confirmation, "
+                        "time of existence, authorship, or accuracy.")
+
+
+def _receipt_preview_copy(record: dict) -> str:
+    if not record.get("found") or record.get("private"):
+        return "No record with this id."
+    return "Orphograph receipt record. Check the timestamp proof separately."
 
 
 def _read_receipt_manifest(rid: str) -> dict:
@@ -2518,12 +2525,9 @@ class Handler(BaseHTTPRequestHandler):
                 nft = {
                     "name": f"Orphograph attestation {rid}",
                     "description": (
-                        "Bitcoin-anchored proof, via the OpenTimestamps "
-                        "protocol, that a file with the SHA-256 fingerprint "
-                        "below existed on or before the recorded Bitcoin "
-                        "block. Orphograph issues no claim of authorship, "
-                        "ownership, or legality; the instrument is a "
-                        "verifiable empirical fact."
+                        "Orphograph receipt metadata for the SHA-256 fingerprint below. "
+                        "Bitcoin confirmation must be verified separately. "
+                        "This makes no claim of authorship, ownership, or legality."
                     ),
                     "external_url": f"{site}/r/{rid}",
                     "attributes": [
@@ -2651,25 +2655,14 @@ class Handler(BaseHTTPRequestHandler):
                 # is required, but we still avoid injecting raw user
                 # input by limiting substitution to the validated id.
                 body = body.replace("{{RECEIPT_ID}}", rid)
-                # Per-receipt unfurl text: the sealed date travels in the
-                # og/twitter description (stdlib templating — the branded
-                # card image is static). Private receipts leak nothing.
-                _tail = " Verified against the Bitcoin chain — check it yourself, no account required."
-                sealed = "A file existed at the recorded moment." + _tail
+                # A preview describes the public record, not verification.
+                # A private record must preview exactly like a missing one.
+                sealed = "Receipt status could not be read."
                 lineage_html = ""
                 try:
                     _rec = engine.verify_receipt(rid)
-                    if not _rec.get("found") or _rec.get("private"):
-                        # honest unfurl for dead links: claim nothing. A
-                        # private receipt reads the same, as its page does
-                        # to anyone but the owner, or the unfurl confirms it.
-                        sealed = "No record with this id."
-                    else:
-                        _d = str(_rec.get("created_at", ""))[:10]
-                        if _d:
-                            sealed = f"Sealed {_d}." + _tail
-                            if _rec.get("btc_pinned_at"):
-                                sealed = f"Sealed {_d} — anchored in Bitcoin." + _tail
+                    sealed = _receipt_preview_copy(_rec)
+                    if _rec.get("found") and not _rec.get("private"):
                         # Edit-lineage "Version history" — server-rendered so
                         # the section (incl. the parent link) travels in the
                         # HTML itself, no JS required. Public receipts only:
@@ -2702,42 +2695,16 @@ class Handler(BaseHTTPRequestHandler):
             if not RECEIPT_ID_RE.match(rid):
                 self.send_error(400, "invalid receipt id")
                 return
-            _cert_missing = False
-            try:
-                # Private renders as missing: the page is public and cached
-                # (max-age=300), so it cannot depend on who is looking, and a
-                # difference here confirmed that a private receipt exists.
-                # The owner's own view is the JS, via /api/verify_folder.
-                _cert_rec = engine.verify_receipt(rid)
-                _cert_missing = not _cert_rec.get("found") or bool(_cert_rec.get("private"))
-            except Exception:
-                pass
             try:
                 html_path = WEB_DIR / "certificate.html"
                 body = html_path.read_text()
                 body = body.replace("{{RECEIPT_ID}}", rid)
-                if _cert_missing:
-                    body = body.replace(
-                        "A dataset existed in this exact form by the anchored date — every file independently verifiable against the Bitcoin chain.",
-                        "No certificate with this id.")
-                # Per-receipt unfurl text: the sealed date travels in the
-                # og/twitter description (stdlib templating — the branded
-                # card image is static). Private receipts leak nothing.
-                _tail = " Verified against the Bitcoin chain — check it yourself, no account required."
-                sealed = "A file existed at the recorded moment." + _tail
+                # A preview describes the public record, not verification.
+                # A private record must preview exactly like a missing one.
+                sealed = "Receipt status could not be read."
                 try:
                     _rec = engine.verify_receipt(rid)
-                    if not _rec.get("found") or _rec.get("private"):
-                        # honest unfurl for dead links: claim nothing. A
-                        # private receipt reads the same, as its page does
-                        # to anyone but the owner, or the unfurl confirms it.
-                        sealed = "No record with this id."
-                    else:
-                        _d = str(_rec.get("created_at", ""))[:10]
-                        if _d:
-                            sealed = f"Sealed {_d}." + _tail
-                            if _rec.get("btc_pinned_at"):
-                                sealed = f"Sealed {_d} — anchored in Bitcoin." + _tail
+                    sealed = _receipt_preview_copy(_rec)
                 except Exception:
                     pass
                 body = body.replace("{{OG_SEALED}}", sealed)
