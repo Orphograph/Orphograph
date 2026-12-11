@@ -68,3 +68,23 @@ def test_static_and_served_robots_share_narrow_public_exceptions(tmp_path):
     for policy in (live, static):
         assert {line for line in policy.splitlines() if line.startswith("Allow:")} == expected
         assert {"Disallow: /api/", "Disallow: /a/", "Disallow: /r/"} <= set(policy.splitlines())
+
+
+def test_agent_file_delivery_example_matches_paid_catalog():
+    import re
+    import x402
+
+    guide = (ROOT / "web/llms.txt").read_text(encoding="utf-8")
+    route = "https://orphograph.com/api/anchor/paid"
+    section = guide.split("- POST " + route, 1)[1].split("\n- ", 1)[0]
+    example = json.loads(re.search(r"Send JSON (\{[^\n]+?\})", section).group(1))
+    catalog = x402.build_paid_anchor_discovery(route, available=True)["resources"][0]
+    assert catalog["method"] == "POST"
+    schema = catalog["inputSchema"]
+    assert set(example) == set(schema["required"]) == {"hash_hex"}
+    assert schema["properties"]["hash_hex"]["pattern"] == "^[0-9a-f]{64}$"
+    assert example["hash_hex"] == "<64 lowercase hex characters>"
+    outputs = re.search(r"returned (\w+) and (\w+)\.", section).groups()
+    assert set(outputs) == {"receipt_id", "verify_url"} <= set(catalog["outputSchema"]["required"])
+    assert "A fresh receipt is pending" in guide
+    assert "The Bitcoin time bound requires a confirmed proof" in guide
