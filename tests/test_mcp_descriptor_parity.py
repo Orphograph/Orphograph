@@ -156,13 +156,14 @@ def test_registry_description_fits_and_separates_the_two_surfaces():
     assert "read-only" in description
     assert "confirm" not in description.lower()
     project = (ROOT / "mcp/pyproject.toml").read_text()
-    assert 'version = "0.1.7"' in project
+    assert 'version = "0.1.8"' in project
     assert "may still be pending" in project
     assert "hosted endpoint" in project
     readme = (ROOT / "mcp/README.md").read_text()
     assert "free and read-only" in readme
     assert "orphograph_verify_receipt" in readme and "orphograph_list_vault" in readme
-    assert "stays pending" in readme
+    assert "Calendar acceptance is not Bitcoin confirmation." in readme
+    assert "may have no usable" in readme and "may remain pending" in readme
     card = json.loads((ROOT / "web/.well-known/mcp/server-card.json").read_text())
     assert "free and read-only" in card["description"]
     assert "may still be pending" in card["description"]
@@ -191,6 +192,8 @@ def test_stdio_tool_descriptions_say_a_new_anchor_may_still_be_pending():
         assert "pending" in text, name
         assert "does not check Bitcoin" in text, name
         assert "Local stdio only" in text, name
-    assert "still pending" in by_name["orphograph_verify_receipt"]
+    verify = by_name["orphograph_verify_receipt"]
+    assert "no pin is reported; there may be no usable proof" in verify
+    assert "does not independently verify Bitcoin" in verify
     assert "sha256_hex" in by_name["orphograph_verify_output"]
     assert "hosted endpoint does not offer" in by_name["orphograph_list_vault"]
