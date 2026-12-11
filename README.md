@@ -109,7 +109,7 @@ Listed in the official MCP registry as `io.github.Orphograph/orphograph`.
 | `orphograph_verify_receipt` | Look up what this office recorded for a receipt: anchored hashes, calendar attestation counts, and, when the office has recorded one, the time it observed a Bitcoin pin. A lookup, not a chain check. No API key required. |
 | `orphograph_verify_lineage` | Walk an edit-lineage chain back through its committed parents and report the ordering the anchors establish. Local package only. |
 | `orphograph_list_vault` | List the authenticated subscriber's anchored receipts. Requires an API key. Local package only. |
-| `orphograph_anchor_run` | Submit every step of an agent run under one receipt. Only digests are sent. The reply may still be pending. |
+| `orphograph_anchor_run` | Submit every step of an agent run under one receipt. No raw step text is sent. The request includes numbered step paths, step and leaf digests, byte lengths (zero for prehashed steps), the tree format and Merkle root, and an optional label. The reply may still be pending. |
 | `orphograph_verify_output` | For the agent receiving an output: does this receipt cover it? Accepts text or a SHA-256 and trusts only the anchored hash. The hosted tool of the same name accepts only `sha256_hex`. |
 
 Quickstart (stdio transport):

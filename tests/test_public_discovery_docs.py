@@ -140,3 +140,16 @@ def test_ordinary_anchor_docs_separate_confirmation_and_safe_readback():
     assert "this exact UTC moment" not in doc
     assert "Retry in a minute; the failed calendars" not in doc
     assert "A receipt asserts existence at a specific UTC moment" not in doc
+
+
+def test_run_metadata_warning_covers_shipped_local_client_wording():
+    guide = (ROOT / "web/docs/agents.html").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    for item in ("numbered step IDs", "byte lengths", "zero for prehashed steps",
+                 "tree format", "Merkle root", "label if supplied"):
+        assert item in guide
+    assert 'The 0.1.7 local client may describe this request as sending only' in guide
+    assert "Do not use that message as the full list of fields sent." in guide
+    assert "Only digests are sent" not in readme
+    assert "No raw step text is sent" in readme
+    assert "step and leaf digests, byte lengths (zero for prehashed steps)" in readme

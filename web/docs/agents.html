@@ -132,6 +132,9 @@
       </tbody>
     </table>
     <p class="caveat">Raw file contents and step text stay on the agent's machine. Single-file requests send fingerprints and any label; folder and run requests also send the metadata described above. Avoid putting private information in labels.</p>
+    <p class="caveat">The 0.1.7 local client may describe this request as sending only
+      one digest per step and the root. Do not use that message as the full list of fields sent.
+      The manifest also includes the metadata shown above.</p>
   </section>
 
   <section>
