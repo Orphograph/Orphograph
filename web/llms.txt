@@ -109,7 +109,7 @@ proof, and the open-source verifier are sufficient.
 
 ## What a receipt does not claim
 
-- It proves WHEN a hash existed — never who created the content, authorship,
+- A proof independently verified against Bitcoin establishes that the matching bytes existed by the attesting block — never who created the content, authorship,
   ownership, or originality.
 - It performs no AI-versus-human detection of any kind.
 - It is not court admissibility and not legal advice; Orphograph is not a notary.
