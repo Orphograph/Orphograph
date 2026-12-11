@@ -238,10 +238,10 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
 <h2 id="why-trust">Why this evidence is trustworthy</h2>
 
 <ul>
-  <li><strong>Bitcoin's chain has not been reorganized beyond ~6 blocks in 16 years.</strong> A block from an hour ago is, for any practical purpose, immutable.</li>
-  <li><strong>OpenTimestamps has been in production since 2016</strong> and aggregates hashes from many independent users into the same Bitcoin commitments. Your hash is part of the same merkle root as thousands of other people's hashes — if the proof for one is good, it's good for all of them.</li>
-  <li><strong>The math is verifiable offline.</strong> Once you have the <code>.ots</code> file and a Bitcoin block header (87 bytes), no network is required to verify the timestamp.</li>
-  <li><strong>The calendar redundancy</strong> means the receipt needs only one of its five <code>.ots</code> files to verify. The five reach four distinct calendars, so every one of those would have to vanish before its proof was upgraded. Once a proof is upgraded to a Bitcoin attestation, it verifies without any calendar at all. Orphograph's role is just to make the original submission easy.</li>
+  <li><strong>Confirmations matter.</strong> A newer block can be displaced by a chain reorganization. Additional confirmations reduce that risk; no fixed number makes a block immutable.</li>
+  <li><strong>OpenTimestamps batches many fingerprints</strong> into a shared Bitcoin commitment. Each file needs its own valid proof path to that commitment. A valid proof for one file does not validate another.</li>
+  <li><strong>You can check a retained proof without contacting Orphograph.</strong> Keep the original file and an upgraded <code>.ots</code> proof. An OpenTimestamps client checks the proof against independently validated Bitcoin chain data. If those data are already available locally, that chain check can run without a network call.</li>
+  <li><strong>The calendar redundancy</strong> gives an accepted submission more than one possible path to Bitcoin when multiple calendars accept it. One upgraded proof that checks against the chain is enough. Pending proofs may never upgrade; a submission no calendar accepted has no calendar proof.</li>
 </ul>
 
 <h2 id="how-people-learn">If you want to go deeper</h2>
@@ -315,7 +315,7 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
     <a href="/privacy">privacy</a> ·
     <a href="/terms">terms</a>
   </p>
-  <p class="muted small">Powered by OpenTimestamps · Receipts verify without us, by design.</p>
+  <p class="muted small">Powered by OpenTimestamps · Verify upgraded proofs independently.</p>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
     Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
