@@ -88,3 +88,26 @@ def test_agent_file_delivery_example_matches_paid_catalog():
     assert set(outputs) == {"receipt_id", "verify_url"} <= set(catalog["outputSchema"]["required"])
     assert "A fresh receipt is pending" in guide
     assert "The Bitcoin time bound requires a confirmed proof" in guide
+
+
+def test_agent_receipts_landing_links_recipient_to_the_file_verifier():
+    import html
+    import re
+
+    landing = (ROOT / "web/lp/agent-receipts.html").read_text(encoding="utf-8")
+    verifier = (ROOT / "web/verify-js.html").read_text(encoding="utf-8")
+    section = landing.split('<h2>If you are the one accepting agent work</h2>', 1)[1].split('<h2>', 1)[0]
+    assert 'href="/verify-js">Open the file verifier' in section
+    assert 'href="/docs/quickstart">two-file Quickstart example' in section
+    assert 'href="/accept">developer acceptance guide' in section
+    assert set(re.findall(r'<input id="([^"]+)" type="file"', verifier)) == {
+        "filePicker", "receiptPicker",
+    }
+    faq_script = re.search(r'<script type="application/ld\+json">\s*(.*?)\s*</script>', landing, re.S)
+    answers = [item["acceptedAnswer"]["text"] for item in json.loads(faq_script.group(1))["mainEntity"]]
+    visible = landing.split('<div class="faq">', 1)[1].split("</div>", 1)[0]
+    assert all(answer in html.unescape(re.sub(r"<[^>]+>", "", visible)) for answer in answers)
+    assert "A pending receipt does not establish a Bitcoin time bound" in answers[0]
+    assert "A mismatch means the file and receipt do not correspond" in answers[2]
+    assert "The browser does not verify Bitcoin" in answers[2]
+    assert "the log changed" not in landing
