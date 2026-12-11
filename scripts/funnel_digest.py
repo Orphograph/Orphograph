@@ -127,6 +127,36 @@ def _rollup(
     return totals, per_day, scanned
 
 
+def _payment_count(payments: dict, key: str) -> str:
+    value = payments.get(key)
+    if isinstance(value, int):
+        return str(value)
+    return "not measured"
+
+
+def _payment_lines(payments: dict | None, title: str) -> list[str]:
+    """Count lines for one window. None means the caller did not ask for them."""
+    if payments is None:
+        return []
+    if payments.get("unavailable"):
+        return ["", f"{title}: not measured (payment ledger could not be read)."]
+    lines = [
+        "",
+        f"{title}:",
+        f"  Confirmed payment: {_payment_count(payments, 'confirmed_live')}",
+        f"  Paid (net of refunds): {_payment_count(payments, 'paid_net')}",
+        f"  Refunds: {_payment_count(payments, 'refunds')}",
+        f"  Partial refunds: {_payment_count(payments, 'partial_refunds')}",
+        f"  Test mode excluded: {_payment_count(payments, 'test_mode_excluded')}",
+        f"  Internal excluded: {_payment_count(payments, 'internal_excluded')}",
+        f"  Receipts issued: {_payment_count(payments, 'delivered_with_receipt')}",
+        f"  Repeat orders: {_payment_count(payments, 'repeats')}",
+        f"  Repeat orders not measured: {_payment_count(payments, 'repeats_not_measured')}",
+        "  These counts are verified payments, not checkout returns, and they are not joined to browser sessions.",
+    ]
+    return lines
+
+
 def _format_text_body(
     week_ending: _dt.date,
     totals_7d: dict[str, int],
@@ -134,6 +164,8 @@ def _format_text_body(
     totals_30d: dict[str, int],
     events_scanned: int,
     kept_from: str | None = None,
+    payments_7d: dict | None = None,
+    payments_30d: dict | None = None,
 ) -> str:
     rates_7d = {
         "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]),
@@ -157,6 +189,8 @@ def _format_text_body(
     )
     lines.append(f"  Checkout return events: {totals_7d['checkout_returned_success']}")
     lines.append("Paid conversion is not measured; checkout return events do not confirm payment.")
+    lines.extend(_payment_lines(payments_7d, "Confirmed payments (live, last 7 days)"))
+    lines.extend(_payment_lines(payments_30d, "Confirmed payments (live, last 30 days)"))
     lines.append("")
     lines.append("Daily series:")
     # Walk the 7 days ending on week_ending in chronological order.
@@ -183,6 +217,40 @@ def _format_text_body(
     return "\n".join(lines) + "\n"
 
 
+def _payment_html(payments: dict | None, title: str) -> str:
+    if payments is None:
+        return ""
+    if payments.get("unavailable"):
+        return f"<p>{_html.escape(title)}: not measured (payment ledger could not be read).</p>"
+    rows = (
+        ("Confirmed payment", "confirmed_live"),
+        ("Paid (net of refunds)", "paid_net"),
+        ("Refunds", "refunds"),
+        ("Partial refunds", "partial_refunds"),
+        ("Test mode excluded", "test_mode_excluded"),
+        ("Internal excluded", "internal_excluded"),
+        ("Receipts issued", "delivered_with_receipt"),
+        ("Repeat orders", "repeats"),
+        ("Repeat orders not measured", "repeats_not_measured"),
+    )
+    body = [
+        f"<h3 style=\"margin:20px 0 6px 0;\">{_html.escape(title)}</h3>",
+        "<table style=\"border-collapse:collapse;width:100%;\">",
+    ]
+    for label, key in rows:
+        value = payments.get(key)
+        shown = str(value) if isinstance(value, int) else "not measured"
+        body.append(
+            "<tr>"
+            f"<td style=\"padding:4px 10px;\">{_html.escape(label)}</td>"
+            f"<td style=\"padding:4px 10px;text-align:right;\"><b>{_html.escape(shown)}</b></td>"
+            "<td></td></tr>"
+        )
+    body.append("</table>")
+    body.append("<p>These counts are verified payments, not checkout returns, and they are not joined to browser sessions.</p>")
+    return "".join(body)
+
+
 def _format_html_body(
     week_ending: _dt.date,
     totals_7d: dict[str, int],
@@ -190,6 +258,8 @@ def _format_html_body(
     totals_30d: dict[str, int],
     events_scanned: int,
     kept_from: str | None = None,
+    payments_7d: dict | None = None,
+    payments_30d: dict | None = None,
 ) -> str:
     rates_7d = {
         "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]),
@@ -239,6 +309,8 @@ def _format_html_body(
     html.append(_row("Checkout return events", totals_7d["checkout_returned_success"]))
     html.append("</table>")
     html.append("<p>Paid conversion is not measured; checkout return events do not confirm payment.</p>")
+    html.append(_payment_html(payments_7d, "Confirmed payments (live, last 7 days)"))
+    html.append(_payment_html(payments_30d, "Confirmed payments (live, last 30 days)"))
 
     html.append("<h3 style=\"margin:20px 0 6px 0;\">Daily series</h3>")
     html.append("<table style=\"border-collapse:collapse;width:100%;font-size:13px;\">")
@@ -273,6 +345,20 @@ def _format_html_body(
                     + "</p>")
     html.append("</div>")
     return "".join(html)
+
+
+def _load_payments(now_utc: _dt.datetime) -> tuple[dict, dict]:
+    """7-day and 30-day confirmed-payment summaries. Never raises."""
+    try:
+        import payment_facts
+        return (
+            payment_facts.summarize(now_utc, window_days=7),
+            payment_facts.summarize(now_utc, window_days=30),
+        )
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f"[funnel-digest] payment summary unavailable: {type(exc).__name__}\n")
+        unavailable = {"unavailable": True}
+        return unavailable, unavailable
 
 
 def _already_ran_today(state_path: pathlib.Path, today: _dt.date) -> bool:
@@ -321,6 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     # for the "lines scanned" footer).
     events_scanned = max(scanned_7d, scanned_30d)
     kept_from = _kept_from(EVENTS_PATH)
+    payments_7d, payments_30d = _load_payments(now_utc)
 
     subject = f"Orphograph weekly funnel digest — week ending {week_ending.isoformat()}"
     text_body = _format_text_body(
@@ -330,6 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         totals_30d=totals_30d,
         events_scanned=events_scanned,
         kept_from=kept_from,
+        payments_7d=payments_7d,
+        payments_30d=payments_30d,
     )
     html_body = _format_html_body(
         week_ending=week_ending,
@@ -338,6 +427,8 @@ def main(argv: list[str] | None = None) -> int:
         totals_30d=totals_30d,
         events_scanned=events_scanned,
         kept_from=kept_from,
+        payments_7d=payments_7d,
+        payments_30d=payments_30d,
     )
 
     if args.dry_run:

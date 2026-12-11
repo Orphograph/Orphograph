@@ -44,6 +44,7 @@ def _stderr(text: str) -> None:
 import auth
 import credits
 import mailer
+import payment_facts
 import referrals
 import subscriptions
 from email_fold import needs_lowercase
@@ -297,6 +298,14 @@ def handle_event(payload: bytes) -> dict:
     with _dedupe_lock, locked(processing_lock, mode="a", exclusive=True):
         if event_id and _has_been_processed(event_id):
             return {"ok": True, "duplicate": event_id}
+
+        # Founder counts only. A failed write must not stop delivery: the
+        # buyer was already charged. The summary then omits this payment
+        # rather than calling a browser return a sale.
+        try:
+            payment_facts.observe_stripe_event(event)
+        except Exception as exc:  # noqa: BLE001
+            _stderr(f"[stripe_webhook] payment fact not recorded: {type(exc).__name__}\n")
 
         # Subscription lifecycle — Personal tier.
         if event_type in {"customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"}:

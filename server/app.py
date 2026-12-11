@@ -6235,6 +6235,18 @@ class Handler(BaseHTTPRequestHandler):
         days_sorted = sorted(per_day.keys(), reverse=True)
         series = [{"date": d, **per_day[d]} for d in days_sorted]
 
+        # Confirmed payments are a separate instrument from the browser
+        # funnel. checkout_to_paid and visible_to_paid stay null: these
+        # counts are not joined to a checkout session.
+        try:
+            import payment_facts
+            payments_30d = payment_facts.summarize(now_utc, window_days=30)
+        except Exception as exc:  # noqa: BLE001
+            payments_30d = None
+            unmeasured["payments_30d"] = (
+                f"payment ledger could not be read ({type(exc).__name__}), so this is not 0%"
+            )
+
         # The ledger is capped: a compaction drops its oldest rows and leaves
         # a marker. If the marker's oldest kept row is inside the window, the
         # totals are a lower bound for a shorter window, not 30-day counts.
@@ -6258,6 +6270,7 @@ class Handler(BaseHTTPRequestHandler):
             "window_complete": window_complete,
             "ledger_compacted": marker,
             "series_by_day": series,
+            "payments_30d": payments_30d,
         })
 
     def _handle_unsubscribe_post(self) -> None:

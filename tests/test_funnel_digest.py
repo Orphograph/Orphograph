@@ -104,6 +104,45 @@ class TestFormatTextBody(unittest.TestCase):
         self.assertIn("Source: data/events.jsonl on the Fly machine", body)
         self.assertIn("512 lines scanned", body)
 
+    def test_payment_counts_are_separate_from_checkout_returns(self) -> None:
+        mod = _load_module()
+        week_ending = _dt.date(2026, 5, 24)
+        totals = {name: 0 for name in (
+            "drop_zone_visible", "file_anchored", "checkout_clicked",
+            "checkout_returned_success",
+        )}
+        payments = {
+            "confirmed_live": 3,
+            "paid_net": 2,
+            "refunds": 1,
+            "partial_refunds": 0,
+            "test_mode_excluded": 4,
+            "internal_excluded": 1,
+            "delivered_with_receipt": None,
+            "repeats": 0,
+            "repeats_not_measured": 2,
+        }
+        body = mod._format_text_body(
+            week_ending=week_ending,
+            totals_7d=totals,
+            per_day_7d={},
+            totals_30d=totals,
+            events_scanned=0,
+            payments_7d=payments,
+            payments_30d=payments,
+        )
+        self.assertIn("Checkout return events: 0", body)
+        self.assertIn("Paid conversion is not measured", body)
+        self.assertIn("Confirmed payment: 3", body)
+        self.assertIn("Paid (net of refunds): 2", body)
+        self.assertIn("Refunds: 1", body)
+        self.assertIn("Test mode excluded: 4", body)
+        self.assertIn("Internal excluded: 1", body)
+        self.assertIn("Receipts issued: not measured", body)
+        self.assertIn("Repeat orders not measured: 2", body)
+        self.assertIn("verified payments, not checkout returns", body)
+        self.assertNotIn("Checkout paid", body)
+
     def test_rate_helper_handles_zero_denominator(self) -> None:
         mod = _load_module()
         self.assertEqual(mod._rate(0, 0), 0.0)

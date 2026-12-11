@@ -240,8 +240,8 @@
     "sha256": "c93f12fd6b836f59ad58151941467ebd85e89b185aaa00e2155f1d025e03e977"
   },
   "/founder/funnel.js": {
-    "version": "3",
-    "sha256": "9086cee2af6ea0dd46c7a5be8256e10df9775ad61680cc3122eaa6b8f15ba012"
+    "version": "4",
+    "sha256": "e5c835b046a84084764fefd0d9cc2a0ee9abd8ee2bd0338d30077a17854fa47d"
   },
   "/founder/metrics.css": {
     "version": "3",
