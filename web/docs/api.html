@@ -47,16 +47,16 @@
   A small, stdlib-friendly HTTP API for anchoring file hashes to Bitcoin
   and reading back receipts. Built for plugin authors, automation,
   folder watchers, capture-time daemons, and anything that needs to ask
-  "did this exact bag of bytes exist at this exact UTC moment?" without
-  ever sending the bytes themselves.
+  whether matching bytes existed by a verifiable Bitcoin block, without
+  sending the file itself.
 </p>
 
 <p>
-  Three rules govern every endpoint here:
+  For ordinary file anchoring and receipt verification:
 </p>
 <ol>
-  <li>We never see file contents — only the SHA-256 hex digest you compute on your side.</li>
-  <li>Every receipt verifies against the public Bitcoin chain without us. If our domain dies, your receipt still works with the open-source verifier.</li>
+  <li>Compute file fingerprints locally. A single-file request can also include an optional SHA-512 fingerprint and client label.</li>
+  <li>A receipt can be issued before Bitcoin confirmation. If you retain the matching file and its upgraded proof, you can check it independently with an OpenTimestamps verifier and Bitcoin data. An issued receipt alone is not a verified Bitcoin proof.</li>
   <li>Anchoring is <em>not</em> idempotent on receipt ID. Submitting the same hash twice produces two distinct receipts. This is by design — see <a href="#idempotency">Idempotency</a>.</li>
 </ol>
 
@@ -207,7 +207,7 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
     <tr>
       <td><code>500</code></td>
       <td>Server error</td>
-      <td>Genuine internal failure. Retry with exponential backoff; if it persists, check <a href="/status">/status.html</a>.</td>
+      <td>Internal failure. For read-only requests, retry with exponential backoff. If an anchor submission may have succeeded, reconcile it before sending another. See <a href="/status">status</a>.</td>
     </tr>
     <tr>
       <td><code>503</code></td>
@@ -294,15 +294,17 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
 }</pre>
 
   <p>
-    <code>calendars_ok</code> counts calendar <em>servers</em> that accepted the
-    submission. <code>calendars_distinct_ok</code> counts the distinct
+    In the anchor response, <code>calendars_ok</code> counts calendar <em>servers</em>
+    that accepted the submission. <code>calendars_distinct_ok</code> counts the distinct
     <em>calendars</em> those servers reach: <code>a.pool</code> and
     <code>b.pool</code> are aggregators feeding the alice and bob calendars, so
     five calendar servers reach four calendars across three operators.
-    <code>low_redundancy</code> is <code>true</code> when fewer than 3
-    <em>distinct calendars</em> accepted the submission — usually transient.
-    Retry in a minute; the failed calendars will likely succeed. The flag is
-    informational: a flagged anchor is still issued and still verifiable.
+    <code>low_redundancy</code> is <code>true</code> when fewer than the configured
+    minimum of <em>distinct calendars</em> accepted the submission (normally 3). This is a redundancy
+    warning, not a Bitcoin confirmation result. If at least one calendar accepted,
+    save the receipt ID and check that same receipt later instead of submitting
+    again solely because redundancy was low. If none accepted, that receipt
+    cannot upgrade. Submit again only if you intend a separate anchor.
   </p>
 
   <h3>Errors</h3>
@@ -452,7 +454,7 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
     <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>status</code></td><td>string</td><td><code>pending</code> (just submitted), <code>partial</code> (some calendars pinned to BTC), <code>pinned</code> (Bitcoin block contains the Merkle root that includes your hash).</td></tr>
-      <tr><td><code>btc_pinned_at</code></td><td>string ‖ null</td><td>UTC timestamp the upgrade worker promoted the receipt to <code>pinned</code>. Null until first calendar lands in a block.</td></tr>
+      <tr><td><code>btc_pinned_at</code></td><td>string ‖ null</td><td>UTC time when the upgrade worker first recorded a Bitcoin attestation. It can be set while the receipt is <code>partial</code>; it is not the Bitcoin block time.</td></tr>
       <tr><td><code>checks[]</code></td><td>array</td><td>Per-<code>.ots</code> validation: magic bytes intact and the embedded hash matches what the receipt claims.</td></tr>
     </tbody>
   </table>
@@ -742,13 +744,13 @@ activity source cannot be read reliably. Activity never changes health.</p>
 </p>
 <ul>
   <li>
-    A receipt asserts existence at a specific UTC moment. Two anchors of
-    the same file at different times are legitimately different claims —
-    e.g., "I had this file on Monday" and "I still had this file on Friday."
+    Different submissions have different server-recorded creation times.
+    A confirmed Bitcoin proof can bound when matching bytes existed; it does not
+    establish the exact moment of creation or who had the file.
   </li>
   <li>
-    Pack and subscription billing is per-receipt. Folding a duplicate
-    into a single receipt would silently change the cost model.
+    Another ordinary submission can use another free slot or Pack credit.
+    Treat a retry as a new submission, not a way to recover an earlier receipt.
   </li>
   <li>
     The OpenTimestamps calendars themselves are not idempotent on a
@@ -756,10 +758,10 @@ activity source cannot be read reliably. Activity never changes health.</p>
   </li>
 </ul>
 <p>
-  If you want at-most-once semantics inside your own integration,
-  deduplicate before calling <code>/api/anchor</code> (e.g., keep a
-  local <code>hash_hex → receipt_id</code> table). The server will not
-  do this for you.
+  Record each intended submission and save its receipt ID when you get one.
+  If a timeout leaves the outcome uncertain, reconcile that attempt before
+  sending it again. A local log helps avoid duplicates; it does not make the
+  ordinary <code>/api/anchor</code> endpoint idempotent.
 </p>
 
 <h2 id="privacy">Privacy promise</h2>

@@ -128,3 +128,15 @@ def test_run_anchor_docs_disclose_manifest_metadata():
             assert term in doc, (path, term)
         assert "only one sha-256 per step" not in doc.lower(), path
         assert "only one fingerprint per step" not in doc.lower(), path
+
+
+def test_ordinary_anchor_docs_separate_confirmation_and_safe_readback():
+    doc = (ROOT / "web/docs/api.html").read_text(encoding="utf-8")
+    assert "A receipt can be issued before Bitcoin confirmation." in doc
+    assert "An issued receipt alone is not a verified Bitcoin proof." in doc
+    assert "check that same receipt later" in doc
+    assert "reconcile that attempt before" in doc
+    assert "Every receipt verifies against" not in doc
+    assert "this exact UTC moment" not in doc
+    assert "Retry in a minute; the failed calendars" not in doc
+    assert "A receipt asserts existence at a specific UTC moment" not in doc
