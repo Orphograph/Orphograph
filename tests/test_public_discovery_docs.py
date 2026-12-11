@@ -153,3 +153,16 @@ def test_run_metadata_warning_covers_shipped_local_client_wording():
     assert "Only digests are sent" not in readme
     assert "No raw step text is sent" in readme
     assert "step and leaf digests, byte lengths (zero for prehashed steps)" in readme
+
+
+def test_webhook_guide_does_not_promise_unemitted_or_retried_events():
+    docs = (ROOT / "web/docs/webhooks.html").read_text(encoding="utf-8")
+    events = docs.split("<h2>Events currently dispatched</h2>", 1)[1].split("</table>", 1)[0]
+    assert "anchor.created" in events and "anchor.btc_pinned" in events
+    assert "subscription.renewed" not in events
+    assert "<code>subscription.renewed</code> is not currently sent." in docs
+    assert "best-effort notifications" in docs
+    assert "timeouts and failed responses are not retried" in docs
+    assert "Fetch the current receipt" in docs
+    assert "Dispatch is at-least-once" not in docs
+    assert "anchor and subscription events" not in docs
