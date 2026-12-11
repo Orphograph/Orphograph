@@ -18,13 +18,11 @@
     ["drop_zone_visible",          "Drop zone visible"],
     ["file_anchored",              "File anchored"],
     ["checkout_clicked",           "Checkout clicked"],
-    ["checkout_returned_success",  "Checkout paid"]
+    ["checkout_returned_success",  "Checkout return events"]
   ];
   var RATES = [
     ["visible_to_anchored",  "visible → anchored"],
-    ["anchored_to_checkout", "anchored → checkout"],
-    ["checkout_to_paid",     "checkout → paid"],
-    ["visible_to_paid",      "visible → paid (end-to-end)"]
+    ["anchored_to_checkout", "anchored → checkout"]
   ];
 
   function rateClass(v) {

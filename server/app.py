@@ -6205,11 +6205,12 @@ class Handler(BaseHTTPRequestHandler):
         # says the instrument is. Return null plus a reason instead, and say
         # which rates could not be computed.
         #
-        # This was not hypothetical. checkout_to_paid and visible_to_paid are
-        # both driven by checkout_returned_success, whose ONLY emitter is
-        # web/buy.js. When the BTC-rail retirement deleted that file, both
-        # rates sat at 0.0 with no error anywhere.
-        unmeasured: dict[str, str] = {}
+        # Keep legacy paid-rate keys null until separate processor evidence
+        # can be joined to the correct checkout. Browser returns cannot supply it.
+        unmeasured: dict[str, str] = {
+            name: "no verified payment join (browser return events are not payments), so this is not 0%"
+            for name in ("checkout_to_paid", "visible_to_paid")
+        }
 
         def _rate(name: str, num: int, den: int, den_event: str):
             if den:
@@ -6227,12 +6228,8 @@ class Handler(BaseHTTPRequestHandler):
             "anchored_to_checkout": _rate(
                 "anchored_to_checkout", totals["checkout_clicked"],
                 totals["file_anchored"], "file_anchored"),
-            "checkout_to_paid": _rate(
-                "checkout_to_paid", totals["checkout_returned_success"],
-                totals["checkout_clicked"], "checkout_clicked"),
-            "visible_to_paid": _rate(
-                "visible_to_paid", totals["checkout_returned_success"],
-                totals["drop_zone_visible"], "drop_zone_visible"),
+            "checkout_to_paid": None,
+            "visible_to_paid": None,
         }
 
         days_sorted = sorted(per_day.keys(), reverse=True)
