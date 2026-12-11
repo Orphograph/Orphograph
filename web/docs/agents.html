@@ -46,7 +46,7 @@
   <h1>An agent's work, anchored before it is handed over.</h1>
   <p class="arch-lede">
     An agent that produces work someone relies on can anchor that work before delivering it.
-    The deliverable is hashed on the agent's machine; only its fingerprints (for a folder, its manifest of paths, digests and sizes), and a label if the agent gives one, cross the wire;
+    The deliverable is hashed on the agent's machine. The service receives fingerprints and any supplied label; folder and run requests also include metadata manifests.
     the receipt can be upgraded to a Bitcoin proof, which can be checked independently. This page
     maps the MCP tools and batch API onto common workflows.
   </p>
@@ -122,7 +122,7 @@
         <tr>
           <td><code>anchor_run</code></td>
           <td>The agent finished a run of several steps and wants one receipt for all of them.</td>
-          <td>Each step is hashed in-process; only one SHA-256 per step and the Merkle root are submitted. Any single step can later be checked on its own, without revealing the others.</td>
+          <td>The local MCP tool hashes each step. It sends a manifest to <code>POST /api/anchor_folder</code> with public numbered step IDs, step and Merkle leaf SHA-256 digests, byte lengths (zero for prehashed steps), tree format and Merkle root, plus a label if supplied. The request does not include raw step text. A recipient can check one step without obtaining the others’ raw contents.</td>
         </tr>
         <tr>
           <td><code>verify_output</code></td>
@@ -131,7 +131,7 @@
         </tr>
       </tbody>
     </table>
-    <p class="caveat">In every row the pattern is the same: the work stays on the agent's machine; what travels is its fingerprints (for a folder, its manifest) and any label.</p>
+    <p class="caveat">Raw file contents and step text stay on the agent's machine. Single-file requests send fingerprints and any label; folder and run requests also send the metadata described above. Avoid putting private information in labels.</p>
   </section>
 
   <section>
