@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="/css/orpho-primitives.css?v=3">
 <link rel="stylesheet" href="/css/orpho-home.css?v=21">
 <link rel="stylesheet" href="/index.css?v=22">
-<link rel="stylesheet" href="/home-layout.css?v=5">
+<link rel="stylesheet" href="/home-layout.css?v=6">
 <link rel="preload" as="image" href="/seal-display.png?v=8" fetchpriority="high">
 <meta name="copyright" content="© 2026 Orphograph. MIT — see /LICENSE">
 <script type="application/ld+json">
@@ -99,6 +99,20 @@
     <a href="/verify/" class="nav-verify">Verify</a>
     <a href="/access" class="nav-signin">Sign in</a>
     <a href="/status" id="live-status-badge" class="live-status-badge" data-state="checking" aria-label="Live service status"><span class="dot" aria-hidden="true"></span><span class="label">status</span></a>
+    <details class="nav-dd home-mobile-nav">
+      <summary>Menu</summary>
+      <div class="nav-dd-panel">
+        <a href="/learn">Why it matters</a>
+        <a href="/method">Procedure</a>
+        <a href="/writers">Whom it serves</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/about-the-office">Office</a>
+        <a href="/docs/agents">Agents</a>
+        <a href="/lp/">Guides</a>
+        <a href="/verify/">Verify</a>
+        <a href="/access">Sign in</a>
+      </div>
+    </details>
     <a href="#drop" class="orpho-btn orpho-btn--primary cta cta-btn">Anchor a file</a>
   </nav>
 </header>
@@ -149,17 +163,17 @@
              returned by GET /api/receipt/XwTULwlh76PcCst9. Anyone can check
              it. A notary that prints invented figures beside a real receipt
              id has published the exact thing it sells protection against, so
-             tests/test_hero_receipt_is_real.py fails the build if any of
-             these drift from the live API. Fields the API does not return
+             tests/test_hero_receipt_is_real.py pins the sample identity,
+             while the linked live receipt provides current proof counts. Fields the API does not return
              (block height, confirmation count, file size) are NOT shown —
              they were fabricated here until 2026-08-25. -->
         <dl class="orpho-receipt__meta">
           <dt>Label</dt>           <dd>orphograph-sample-v1</dd>
           <dt>Hash (SHA256)</dt>   <dd>7accf9e90453280e6fb081fd9d83dfb1eeef3bd64e0d680826989ba79bccac88</dd>
-          <dt>Anchored (UTC)</dt>  <dd>2026-05-12 17:41:58</dd>
-          <dt>Bitcoin attested</dt><dd>2026-05-18 01:18:38</dd>
+          <dt>Receipt issued (UTC)</dt> <dd>2026-05-12 17:41:58</dd>
+          <dt>Bitcoin proof observed (UTC)</dt><dd>2026-05-18 01:18:38</dd>
           <dt>Calendars</dt>       <dd>5 of 5 accepted</dd>
-          <dt>Bitcoin proofs</dt>  <dd>3 of 5 upgraded</dd>
+          <dt>Bitcoin proof status</dt> <dd>Attestation recorded</dd>
           <dt>Receipt ID</dt>      <dd>XwTULwlh76PcCst9</dd>
         </dl>
         <p class="orpho-receipt__sig">Orphograph</p>
@@ -422,7 +436,7 @@
     <div class="orpho-sample__record">
       <div class="eyebrow">Live Orphograph receipt</div>
       <div class="receipt-id"><code>XwTULwlh76PcCst9</code></div>
-      <p class="receipt-status" id="live-receipt-title">Confirmed &middot; 5/5 calendars &middot; Bitcoin-attested</p>
+      <p class="receipt-status" id="live-receipt-title">5 of 5 calendar endpoints accepted &middot; Bitcoin attestation recorded</p>
       <div class="cta-row">
         <a href="/r/XwTULwlh76PcCst9" class="cta cta-primary cta-btn">Open the receipt</a>
         <a href="/verify/" class="cta cta-secondary cta-btn">Verify it yourself</a>
