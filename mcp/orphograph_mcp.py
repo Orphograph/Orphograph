@@ -60,7 +60,9 @@ Tools exposed
 - orphograph_anchor_run(steps, label?)
     Anchor every step of an agent run under one receipt, as a folder
     manifest with paths "step-NNNNNN" (POST /api/anchor_folder,
-    paths_public). Only one SHA-256 per step and the root are sent.
+    paths_public). The request includes step and leaf digests, byte lengths
+    (zero for prehashed steps), tree format, root and any optional label.
+    No raw step text is included in that request.
 
 - orphograph_verify_output(receipt_id, text | sha256_hex)
     For the agent receiving an output: does this receipt cover it?
@@ -1395,11 +1397,16 @@ def tool_list_vault(args: dict) -> dict:
 # zero-padding keeps UTF-8 byte order equal to step order, which is the
 # canonical leaf order). paths_public is set because the paths carry no
 # content and the receiving side needs them to bind a step's digest to its
-# leaf. Only digests leave the device.
+# leaf. The manifest also carries byte lengths and tree metadata.
 
 _RUN_STEP_WIDTH = 6
 _RUN_MAX_STEPS = 50_000  # the office's MAX_FOLDER_LEAVES
 _HEX64 = frozenset("0123456789abcdef")
+_RUN_METADATA_DISCLOSURE = (
+    "No raw step text is sent to Orphograph. The request sends numbered step "
+    "paths, step and leaf SHA-256 digests, byte lengths (zero for prehashed "
+    "steps), the tree format and Merkle root, and the optional label if supplied."
+)
 
 
 def _step_digest(step: Any) -> bytes:
@@ -1445,7 +1452,7 @@ def tool_anchor_run(args: dict) -> dict:
     if isinstance(label, str) and label.strip():
         body["client_label"] = label.strip()[:200]
     log(f"anchor_run: {len(manifest['leaves'])} steps, "
-        f"root {manifest['root_hex'][:12]}…, submitting digests …")
+        f"root {manifest['root_hex'][:12]}…, submitting run manifest …")
     result = _http("POST", "/api/anchor_folder", body)
     if result.get("error"):
         return {"ok": False, "error": result.get("error"),
@@ -1465,10 +1472,9 @@ def tool_anchor_run(args: dict) -> dict:
         "calendars_ok": result.get("calendars_ok"),
         "calendars_distinct_ok": result.get("calendars_distinct_ok"),
         "low_redundancy": result.get("low_redundancy", False),
-        "note": ("No step text left this device: only one SHA-256 digest per "
-                 "step and the Merkle root were transmitted. Any single step "
-                 "can later be checked with orphograph_verify_output. The "
-                 "digests and the step count are public on the receipt, so a "
+        "note": (_RUN_METADATA_DISCLOSURE + " Any single step can later be "
+                 "checked with orphograph_verify_output. The digests and the "
+                 "step count are public on the receipt, so a "
                  "short or guessable step (\"approved\") can be confirmed by "
                  "anyone who guesses it; put a random nonce in such steps."),
     }
@@ -1781,9 +1787,9 @@ TOOL_DEFINITIONS = [
         "name": "orphograph_anchor_run",
         "description": (
             "Submit every step of an AI agent run under one OpenTimestamps "
-            "Bitcoin timestamp. Each step is hashed locally; only one SHA-256 "
-            "digest per step and the Merkle root are transmitted, never the "
-            "step text. Any single step stays provable on its own with "
+            "Bitcoin timestamp. Each step is hashed locally. "
+            + _RUN_METADATA_DISCLOSURE
+            + " Any single step stays provable on its own with "
             "orphograph_verify_output. A new receipt stays pending until the "
             "office records a calendar commit. This tool does not check Bitcoin "
             "and does not show who produced the steps. Step digests are public "
