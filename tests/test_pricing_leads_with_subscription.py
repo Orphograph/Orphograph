@@ -44,3 +44,14 @@ def test_no_page_claims_popularity() -> None:
             if POPULARITY.search(re.sub(r"<!--.*?-->", "", p.read_text(encoding="utf-8", errors="ignore"), flags=re.S))]
     assert not hits, f"popularity claim with no external sales behind it: {hits}"
     assert POPULARITY.search('<span class="ribbon">Most Popular</span>')
+
+
+def test_pricing_separates_pending_receipts_from_bitcoin_confirmation() -> None:
+    html = _html()
+    preview = re.search(r'<meta property="og:description" content="([^"]+)">', html)
+    assert preview and "Bitcoin confirmation can remain pending." in preview[1]
+    assert "A receipt may be issued before Bitcoin confirmation." in html
+    free_tier = html.split('<div class="t-name">Free</div>', 1)[1].split('<div class="tier', 1)[0]
+    assert "Bitcoin confirmation can remain pending." in free_tier
+    assert '<a href="/docs/quickstart">Verify the Bitcoin proof separately</a>' in free_tier
+    assert not re.search(r"perpetual|forever|full bitcoin attestation", free_tier, re.I)
