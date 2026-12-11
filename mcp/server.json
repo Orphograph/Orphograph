@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Orphograph/orphograph",
   "description": "Local package timestamps hashes (may be pending). Hosted /mcp is free read-only verify.",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "repository": {
     "url": "https://github.com/Orphograph/Orphograph",
     "source": "github",
@@ -18,9 +18,9 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.7/orphograph-mcp-0.1.7.mcpb",
-      "version": "0.1.7",
-      "fileSha256": "997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198",
+      "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.8/orphograph-mcp-0.1.8.mcpb",
+      "version": "0.1.8",
+      "fileSha256": "52ddfa701c9d3b1d48f5529ea3b9c457676bacc443913e74a571ef7c69669122",
       "transport": {
         "type": "stdio"
       },
@@ -94,8 +94,9 @@
         "name": "orphograph_verify_receipt"
       }
     ],
-    "sourceFileSha256": "6f34b1ad547b716e2d28d240eb60dea62eeb268c070a2390ecc616494de009e3",
-    "mcpbBuildDate": "2026-12-10",
+    "sourceFileSha256": "23e2909998d08402152397c0fadd5317571823421e59f089ea3ffc3deb2abf86",
+    "mcpbIncludeLicense": true,
+    "mcpbBuildDate": "2026-12-11",
     "mcpbZipMethod": "stored"
   },
   "title": "Orphograph"

@@ -16,7 +16,7 @@ check Bitcoin.
 
 - **License:** MIT
 - **Dependencies:** Python ≥ 3.9 standard library only. See [PyPI release history](https://pypi.org/project/orphograph-mcp/#history) for published package versions.
-- **Implementation:** Single Python file, version 0.1.7. x402 requires 0.1.6 or later and stays off unless a payer key and a daily cap are both set. The [MCPB 0.1.7 bundle](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7) is this same local server.
+- **Implementation:** Single Python file, version 0.1.8. x402 requires 0.1.6 or later and stays off unless a payer key and a daily cap are both set. The [MCP release notes](https://github.com/Orphograph/Orphograph/releases) describe the corresponding local bundle.
 - **Protocol:** MCP 2024-11-05 over stdio.
 
 ## Install
