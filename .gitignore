@@ -35,6 +35,10 @@ data/
 **/refund_requests.jsonl
 **/recovery_gaps.jsonl
 **/credits.ledger
+# Operator exclusion list for the founder funnel. Copy
+# config/internal_payers.example.json and fill it in locally. Real wallets,
+# emails, and customer ids must not be committed.
+config/internal_payers.json
 
 # python
 __pycache__/

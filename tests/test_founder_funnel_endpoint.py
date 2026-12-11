@@ -218,6 +218,12 @@ class TestFunnelEndpointTokenSet(unittest.TestCase):
         self.assertGreaterEqual(totals["file_anchored"], 1)
         self.assertGreaterEqual(totals["checkout_clicked"], 1)
         self.assertGreaterEqual(totals["checkout_returned_success"], 1)
+        # A browser return is not a payment. The stub has no verified
+        # webhook and no settled transfer.
+        payments = data["payments_30d"]
+        self.assertEqual(payments["confirmed_live"], 0)
+        self.assertEqual(payments["paid_net"], 0)
+        self.assertEqual(payments["refunds"], 0)
 
         rates = data["rates_30d_pct"]
         for k in ("visible_to_anchored", "anchored_to_checkout"):
@@ -227,6 +233,49 @@ class TestFunnelEndpointTokenSet(unittest.TestCase):
             self.assertIn("browser return events are not payments", data["unmeasured_reason"][k])
 
         self.assertIsInstance(data["series_by_day"], list)
+
+    def test_verified_payment_counts_once_and_hides_payer(self):
+        """The dashboard counts a verified payment, not the browser return.
+
+        Two webhook facts for one payment_intent are one confirmed payment.
+        The response has the counts and none of the payer identifiers.
+        """
+        import payment_facts
+        email = "dashboard-payer@example.test"
+        created = int(datetime.now(timezone.utc).timestamp())
+        event = {
+            "livemode": True,
+            "created": created,
+            "data": {"object": {
+                "payment_status": "paid",
+                "payment_intent": "pi_dashpayer",
+                "customer_email": email,
+                "customer": "cus_dashpayer",
+            }},
+        }
+        payment_facts.observe_stripe_event({"id": "evt_dash_1", "type": "checkout.session.completed", **event})
+        payment_facts.observe_stripe_event({
+            "id": "evt_dash_2",
+            "type": "payment_intent.succeeded",
+            "livemode": True,
+            "created": created,
+            "data": {"object": {"id": "pi_dashpayer", "status": "succeeded", "receipt_email": email}},
+        })
+        try:
+            status, body, _ = _get(self._base, "/api/founder/funnel",
+                                   headers={"X-Orpho-Founder": self.TOKEN})
+            self.assertEqual(status, 200)
+            text = body.decode()
+            data = json.loads(text)
+            self.assertGreaterEqual(data["totals_30d"]["checkout_returned_success"], 1)
+            self.assertEqual(data["payments_30d"]["confirmed_live"], 1)
+            self.assertEqual(data["payments_30d"]["paid_net"], 1)
+            self.assertIsNone(data["rates_30d_pct"]["checkout_to_paid"])
+            self.assertIsNone(data["rates_30d_pct"]["visible_to_paid"])
+            for secret in (email, "pi_dashpayer", "cus_dashpayer"):
+                self.assertNotIn(secret, text)
+        finally:
+            payment_facts.facts_path().unlink(missing_ok=True)
 
     def test_a_rate_with_no_observations_is_null_not_zero(self):
         """NOTHING OBSERVED IS NOT ZERO PERCENT.

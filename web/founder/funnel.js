@@ -20,6 +20,22 @@
     ["checkout_clicked",           "Checkout clicked"],
     ["checkout_returned_success",  "Checkout return events"]
   ];
+  // Counts only. The server summary is aggregate; these keys are the only
+  // payment fields this page reads. A null value is "not measured", never 0.
+  var PAYMENTS = [
+    ["confirmed_live", "Confirmed payment", "live, deduped"],
+    ["paid_net", "Paid (net of refunds)", "refunds removed"],
+    ["refunds", "Refunds", "full, or extent unknown"],
+    ["partial_refunds", "Partial refunds", "still in paid"],
+    ["test_mode_excluded", "Test mode (excluded)", "not in live paid"],
+    ["internal_excluded", "Internal (excluded)", "exclusion file"]
+  ];
+  var MEASURES = [
+    ["delivered_with_receipt", "Receipt issued"],
+    ["delivery_not_measured", "Delivery not measured"],
+    ["repeats", "Repeat order"],
+    ["repeats_not_measured", "Repeat not measured"]
+  ];
   var RATES = [
     ["visible_to_anchored",  "visible → anchored"],
     ["anchored_to_checkout", "anchored → checkout"]
@@ -91,6 +107,57 @@
     root.appendChild(tbl);
   }
 
+  function paintCount(root, label, value, sub) {
+    var shown = typeof value === "number" ? value.toLocaleString() : "not measured";
+    root.appendChild(el("div", {class: "stat"}, [
+      el("div", {class: "label", text: label}),
+      el("div", {class: "val", text: shown}),
+      el("div", {class: "sub", text: sub || ""})
+    ]));
+  }
+
+  function paintPayments(payments) {
+    var root = $("payments");
+    var measures = $("payment-measures");
+    var notes = $("payment-notes");
+    if (!root || !measures || !notes) return;
+    clear(root); clear(measures); clear(notes);
+    if (!payments || typeof payments !== "object") {
+      paintCount(root, "Confirmed payment", null, "payment ledger could not be read");
+      return;
+    }
+    var reasons = payments.reasons || {};
+    PAYMENTS.forEach(function (kv) {
+      paintCount(root, kv[1], payments[kv[0]], kv[2]);
+    });
+    MEASURES.forEach(function (kv) {
+      var value = payments[kv[0]];
+      if (kv[0] === "delivery_not_measured" && value === 0) return;
+      if (kv[0] === "repeats_not_measured" && value === 0) return;
+      if (typeof value !== "number") {
+        measures.appendChild(el("div", {class: "rate-row"}, [
+          el("div", {class: "name", text: kv[1]}),
+          el("div", {class: "pct rate-unmeasured", text: "not measured"}),
+          el("div", {class: "sub", text: reasons[kv[0]] || "not measured"})
+        ]));
+        return;
+      }
+      measures.appendChild(el("div", {class: "rate-row"}, [
+        el("div", {class: "name", text: kv[1]}),
+        el("div", {class: "pct", text: value.toLocaleString()}),
+        el("div", {class: "sub", text: reasons[kv[0]] || ""})
+      ]));
+    });
+    var list = payments.notes;
+    if (list && list.length) {
+      list.forEach(function (note) {
+        if (typeof note === "string" && note) {
+          notes.appendChild(el("p", {class: "sub", text: note}));
+        }
+      });
+    }
+  }
+
   function paint(data) {
     $("auth-card").hidden = true;
     $("content").hidden = false;
@@ -98,6 +165,7 @@
     $("ts").textContent = ts ? ("updated " + ts.replace("T", " ").replace("Z", " UTC").substring(0, 19)) : "";
     paintTotals(data.totals_30d);
     paintRates(data.rates_30d_pct, data.unmeasured_reason);
+    paintPayments(data.payments_30d);
     paintSeries(data.series_by_day);
     $("meta").textContent =
       "events_scanned=" + (data.events_scanned || 0) +
