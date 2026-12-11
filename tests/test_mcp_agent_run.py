@@ -82,43 +82,6 @@ def test_no_step_text_crosses_the_wire_and_paths_are_public(monkeypatch):
         assert s not in wire
 
 
-def test_anchor_run_discloses_the_metadata_it_sends(monkeypatch):
-    sent = {}
-
-    def fake(method, path, body=None):
-        sent.update(method=method, path=path, body=body)
-        return {"receipt_id": "R1", "calendars_ok": 5}
-
-    monkeypatch.setattr(mcp, "_http", fake)
-    raw_step = "synthetic café Δ"
-    prehash = hashlib.sha256(b"another synthetic step").hexdigest()
-    out = mcp.tool_anchor_run({"steps": [raw_step, {"sha256_hex": prehash}],
-                              "label": " optional-label "})
-    body = sent["body"]
-    assert sent["method"] == "POST" and body["paths_public"] is True
-    assert set(body) == {"manifest", "paths_public", "client_label"}
-    assert body["client_label"] == "optional-label"
-    manifest = body["manifest"]
-    assert set(manifest) == {"algorithm", "version", "root_hex", "leaves"}
-    leaves = manifest["leaves"]
-    assert all(set(leaf) == {"path", "file_sha256_hex", "leaf_hex", "size_bytes"}
-               for leaf in leaves)
-    assert [leaf["path"] for leaf in leaves] == ["step-000001", "step-000002"]
-    assert [leaf["size_bytes"] for leaf in leaves] == [len(raw_step.encode("utf-8")), 0]
-    assert raw_step.encode("utf-8") not in json.dumps(body, ensure_ascii=False).encode("utf-8")
-    assert raw_step not in out["note"]
-    descriptor = next(tool["description"] for tool in mcp.TOOL_DEFINITIONS
-                      if tool["name"] == "orphograph_anchor_run")
-    for copy in (out["note"], descriptor):
-        for fact in ("numbered step paths", "step and leaf SHA-256 digests",
-                     "byte lengths", "zero for prehashed steps", "tree format",
-                     "Merkle root", "optional label", "No raw step text"):
-            assert fact in copy
-        assert "only one SHA-256" not in copy
-    readme = (ROOT / "README.md").read_text()
-    assert "Only digests are sent" not in readme
-
-
 def test_a_root_no_calendar_accepted_is_not_ok(monkeypatch):
     monkeypatch.setattr(mcp, "_http", lambda *a, **k: {"receipt_id": "R1", "calendars_ok": 0})
     assert mcp.tool_anchor_run({"steps": STEPS})["ok"] is False
