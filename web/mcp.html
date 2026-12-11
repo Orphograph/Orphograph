@@ -179,7 +179,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
         </tr>
         <tr>
           <td>orphograph_anchor_run(steps)</td>
-          <td>Hashes each step of an agent run in the local process and anchors them under one receipt as a Merkle tree. Only one fingerprint per step and the root are transmitted. Any single step can later be checked on its own.</td>
+          <td>The local MCP tool hashes each step. It sends a manifest to <code>POST /api/anchor_folder</code> with public numbered step IDs, step and Merkle leaf SHA-256 digests, byte lengths (zero for prehashed steps), tree format and Merkle root, plus a label if supplied. The request does not include raw step text. A recipient can check one step without obtaining the others’ raw contents.</td>
         </tr>
         <tr>
           <td>orphograph_verify_output(receipt_id, text)</td>
@@ -200,7 +200,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
       The file remains on the device. For a single file only the SHA-256 and SHA-512 fingerprints are transmitted, with a label if one is given (a folder anchor also sends its manifest of relative paths, sizes and digests), and only the SHA-256 (for a folder, its Merkle root) is committed to Bitcoin via the OpenTimestamps calendars. This is the same structural privacy contract observed by the web interface: the office does not see the bytes, the network does not see the bytes, the chain does not see the bytes. The MIT verifier that checks a receipt produced from the website also checks a receipt produced through the MCP server; the receipt is the instrument, regardless of the path that produced it.
     </p>
     <div class="mcp-callout">
-      <p>Nothing in the assistant's transcript causes the file to be exfiltrated by the office. For a single file nothing but the fingerprint, and a label if one is given, leaves the local process; for a folder, its manifest leaves with it.</p>
+      <p>Nothing in the assistant's transcript causes the file to be exfiltrated by the office. A single-file request sends fingerprints and any label; folder and agent-run requests also send their metadata manifests. Avoid putting private information in labels.</p>
     </div>
   </section>
 
