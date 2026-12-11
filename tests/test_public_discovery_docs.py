@@ -111,3 +111,20 @@ def test_agent_receipts_landing_links_recipient_to_the_file_verifier():
     assert "A mismatch means the file and receipt do not correspond" in answers[2]
     assert "The browser does not verify Bitcoin" in answers[2]
     assert "the log changed" not in landing
+
+
+def test_run_anchor_docs_disclose_manifest_metadata():
+    for path in ("web/docs/agents.html", "web/mcp.html"):
+        doc = (ROOT / path).read_text(encoding="utf-8")
+        for term in (
+            "<code>POST /api/anchor_folder</code>",
+            "public numbered step IDs",
+            "step and Merkle leaf SHA-256 digests",
+            "byte lengths (zero for prehashed steps)",
+            "tree format and Merkle root",
+            "plus a label if supplied",
+            "does not include raw step text",
+        ):
+            assert term in doc, (path, term)
+        assert "only one sha-256 per step" not in doc.lower(), path
+        assert "only one fingerprint per step" not in doc.lower(), path
