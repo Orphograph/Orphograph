@@ -14,7 +14,7 @@ HTML = (Path(__file__).resolve().parent.parent / "web" / "receipt.html").read_te
 
 class TestCertificatePresentation(unittest.TestCase):
     def test_certificate_titling(self):
-        self.assertIn('class="cert-title">Certificate of Existence<', HTML)
+        self.assertIn('class="cert-title">File Timestamp Receipt<', HTML)
         self.assertIn("Empirical Notary", HTML)
 
     def test_evidence_package_button_kept_its_hook(self):
@@ -30,3 +30,21 @@ class TestCertificatePresentation(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_home_and_receipt_templates_report_artifacts_without_future_promises():
+    ROOT = Path(__file__).resolve().parents[1]
+    home = (ROOT / "web/index.html").read_text(encoding="utf-8")
+    receipt = (ROOT / "web/receipt.html").read_text(encoding="utf-8")
+    folder = (ROOT / "web/certificate.html").read_text(encoding="utf-8")
+    assert "A receipt may not yet have a Bitcoin proof." in home
+    assert "If a Bitcoin proof becomes available" in home
+    for stale in ("For all time.", "The free tier is permanent.", "Verify it. Forever.",
+                  "receive a Bitcoin-chain-anchored receipt"):
+        assert stale not in home
+    assert "Certificate of Existence" not in receipt
+    assert "updates in real time once the Bitcoin pin lands" not in receipt
+    assert "An explorer link alone does not verify your file." in receipt
+    assert folder.count('content="{{OG_SEALED}}"') == 2
+    assert "every file independently verifiable against the Bitcoin chain" not in folder
