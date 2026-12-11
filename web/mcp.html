@@ -5,10 +5,10 @@
 <title>Orphograph — Model Context Protocol server</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A local-only Model Context Protocol server that grants a coding assistant the ability to anchor, verify, and list Orphograph receipts. Files do not leave the device: a single file sends only its fingerprint (and a label, if given), and a folder anchor also sends its manifest of relative paths and sizes.">
+<meta name="description" content="Orphograph offers a local MCP package and a free hosted read-only verifier for public receipts. Anchoring is local-client only; depending on the tool, it sends digests, manifest metadata and an optional label, not file contents.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph — Model Context Protocol server">
-<meta property="og:description" content="A local-only MCP server that lets a coding assistant anchor files to Bitcoin without transmitting their contents.">
+<meta property="og:description" content="Local MCP tools can request anchors without uploading file contents. Hosted Orphograph MCP is read-only and checks public receipts.">
 <meta property="og:url" content="https://orphograph.com/mcp">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -72,7 +72,7 @@
       access private vaults, or independently verify a Bitcoin proof.</p>
     <p>Compute the SHA-256 digest yourself before a hosted output check. The hosted tool takes
       <code class="inline">sha256_hex</code>, not the raw <code class="inline">text</code>
-      used by the local MCPB 0.1.7 tool of the same name. Do not send files, output text,
+      used by the local MCPB 0.1.8 tool of the same name. Do not send files, output text,
       account credentials, payment headers or private receipt IDs to the hosted endpoint.
       A version returned by a hosted connection describes that server, not a PyPI release
       or a downloadable MCPB bundle.</p>
@@ -104,8 +104,8 @@
       Check the published version on <a href="https://pypi.org/project/orphograph-mcp/">PyPI</a>
       before installing. Older package releases do not support x402; a GitHub or hosted server
       version does not imply the same version is available on PyPI.
-      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7">MCPB
-      0.1.7 bundle on GitHub</a> is the current local package and supports x402 with a compatible host.
+      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.8">MCPB
+      0.1.8 bundle on GitHub</a> is the current local package and supports x402 with a compatible host.
       Installing it does not enable payment by itself; see the <a href="/docs/agents">agent payment guide</a>.
     </p>
 <pre><code>pip install orphograph-mcp
@@ -159,7 +159,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </section>
 
   <section class="mcp-section">
-    <h2>Local tool reference for MCPB 0.1.7</h2>
+    <h2>Local tool reference for MCPB 0.1.8</h2>
     <div class="mcp-rule"></div>
     <p>
       Each tool is registered with the host on startup and made available to the assistant. The file is read locally for the anchor operation; the script never transmits the file body to any external endpoint.
