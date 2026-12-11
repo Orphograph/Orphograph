@@ -159,6 +159,10 @@
     "version": "8",
     "sha256": "a091bac901d1f31dac42fc721bd8800ba1bac0cea03ffc86b60f26b0cb80dd72"
   },
+  "/compact-nav.css": {
+    "version": "1",
+    "sha256": "b96652bf6cc4ac28b75499dba1acba5292d2d56d1beaffae18a2ef28d77d588e"
+  },
   "/continuity.css": {
     "version": "1",
     "sha256": "bcb6a63263005dbc4a5fa4f987c0e1d211df5b706e0c32aedacfb7d423c40f8c"
@@ -352,8 +356,8 @@
     "sha256": "9c2f71e3ab73f70f454ce30acf8ef5400c1991341522782e4fac2cdc86c36e03"
   },
   "/mcp.css": {
-    "version": "1",
-    "sha256": "3107d3f4ffb504c1bed774b8a7fd872c9fa66e7457878f6f22f2fd2ee105d4af"
+    "version": "2",
+    "sha256": "bb350889129cec527a7ce7cfc327df7b2a153f09916a76671eef4c71a7fbfd0a"
   },
   "/method/architecture.css": {
     "version": "1",
