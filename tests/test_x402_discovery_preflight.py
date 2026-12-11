@@ -84,10 +84,11 @@ def test_actual_discovery_endpoints_publish_configured_rails_and_original_png(se
     resource = required["resource"]
     description = resource["description"]
     assert listing["description"] == description
+    assert description == (
+        "Submit a SHA-256 hash for an OpenTimestamps Bitcoin timestamp (starts pending)."
+    )
     assert 0 < len(description) <= 500
-    for term in ("Verification data", "client-computed SHA-256", "public timestamp receipt",
-                 "verification URL", "OpenTimestamps", "Bitcoin confirmation", "not authorship"):
-        assert term in description
+    assert "OpenTimestamps" in description and "starts pending" in description
     assert listing["tags"] == resource["tags"] == [
         "data", "verification", "opentimestamps", "bitcoin", "proof-of-existence"]
     assert "category" not in resource and "category" not in required["extensions"]["bazaar"]["info"]

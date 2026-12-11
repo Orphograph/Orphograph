@@ -74,7 +74,7 @@
   wrapper.target = "_blank";
   wrapper.rel = "noopener";
   wrapper.setAttribute("aria-label",
-    "Verified on Bitcoin via Orphograph. View the receipt.");
+    "Orphograph receipt. View the receipt.");
   wrapper.style.cssText = [
     "display: inline-flex",
     "align-items: center",
@@ -102,7 +102,7 @@
   wrapper.appendChild(seal);
 
   var label = document.createElement("span");
-  label.textContent = "Verified on Bitcoin via Orphograph";
+  label.textContent = "Orphograph receipt";
   label.style.cssText = "font-family:'EB Garamond',Georgia,serif;";
   wrapper.appendChild(label);
 

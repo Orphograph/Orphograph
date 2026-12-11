@@ -330,7 +330,10 @@ function renderVerdict(rec) {
 
   if (rec.private) {
     const p = $("#verdict-private");
-    if (p) p.hidden = false;
+    if (p) {
+      p.textContent = "This receipt is private. You are seeing it because you are signed in as its owner.";
+      p.hidden = false;
+    }
   }
 
   // The /api/verify endpoint re-checks the stored proofs on every request,
@@ -577,8 +580,8 @@ function initShareBlock(rec) {
   if (badgeImg) badgeImg.src = badgeUrl;
   if (embedTa) {
     embedTa.value =
-      '<a href="' + receiptUrl + '" rel="noopener" aria-label="Verifiable proof of existence">\n' +
-      '  <img src="' + badgeUrl + '" alt="Bitcoin-anchored proof of existence" height="32">\n' +
+      '<a href="' + receiptUrl + '" rel="noopener" aria-label="Orphograph receipt">\n' +
+      '  <img src="' + badgeUrl + '" alt="Orphograph receipt" height="32">\n' +
       '</a>';
   }
 
@@ -621,7 +624,7 @@ function initShareBlock(rec) {
       try {
         await navigator.share({
           title: "Orphograph receipt " + rid,
-          text: "A verifiable Bitcoin-anchored proof of existence.",
+          text: "Orphograph receipt. Its Bitcoin timestamp may still be pending.",
           url: receiptUrl,
         });
       } catch (_) { /* user dismissed; no-op */ }

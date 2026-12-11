@@ -1837,6 +1837,57 @@ def _anchor_response_body(record: dict, *, distinct: dict, low_redundancy: bool,
     }
 
 
+def bitcoin_timestamp_confirmed(record: dict) -> bool:
+    """True when the office has recorded a Bitcoin attestation.
+
+    Stored status is pending, partial, or pinned. Pinned means every
+    calendar proof carries an attestation. A partial receipt can still
+    have bitcoin_attested or btc_pinned_at once at least one proof is
+    recorded. The word confirmed is accepted for callers that use it.
+    None of these values is an independent check of the Bitcoin chain.
+    """
+    if not isinstance(record, dict):
+        return False
+    if record.get("bitcoin_attested") is True:
+        return True
+    pinned_at = record.get("btc_pinned_at")
+    if isinstance(pinned_at, str) and pinned_at.strip():
+        return True
+    return record.get("status") in ("pinned", "confirmed")
+
+
+def nft_description(record: dict) -> str:
+    """NFT metadata text. The existence sentence is only for a recorded attestation."""
+    if bitcoin_timestamp_confirmed(record):
+        return (
+            "Bitcoin-anchored proof, via the OpenTimestamps "
+            "protocol, that a file with the SHA-256 fingerprint "
+            "below existed on or before the recorded Bitcoin "
+            "block. Orphograph issues no claim of authorship, "
+            "ownership, or legality; the instrument is a "
+            "verifiable empirical fact."
+        )
+    return (
+        "The Bitcoin timestamp for the SHA-256 fingerprint "
+        "below is pending. Orphograph issues no claim of "
+        "authorship, ownership, or legality."
+    )
+
+
+def receipt_unfurl_text(record: dict) -> str:
+    """Social-card text. A pending timestamp is not a completed proof."""
+    if not isinstance(record, dict) or not record.get("found") or record.get("private"):
+        return "No record with this id."
+    created = str(record.get("created_at") or "")[:10]
+    prefix = f"Sealed {created}. " if created else ""
+    if bitcoin_timestamp_confirmed(record):
+        return prefix + (
+            "A confirmed OpenTimestamps proof shows matching bytes existed "
+            "by the recorded Bitcoin time."
+        )
+    return prefix + "Its Bitcoin timestamp is pending."
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "orphograph/0.1"
     timeout = REQUEST_TIMEOUT_SEC  # close slow / dead connections so a thread isn't pinned
@@ -2517,14 +2568,7 @@ class Handler(BaseHTTPRequestHandler):
                 site = os.environ.get("SITE_URL", "https://orphograph.com").rstrip("/")
                 nft = {
                     "name": f"Orphograph attestation {rid}",
-                    "description": (
-                        "Bitcoin-anchored proof, via the OpenTimestamps "
-                        "protocol, that a file with the SHA-256 fingerprint "
-                        "below existed on or before the recorded Bitcoin "
-                        "block. Orphograph issues no claim of authorship, "
-                        "ownership, or legality; the instrument is a "
-                        "verifiable empirical fact."
-                    ),
+                    "description": nft_description(record),
                     "external_url": f"{site}/r/{rid}",
                     "attributes": [
                         {"trait_type": "Receipt ID", "value": rid},
@@ -2582,9 +2626,10 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/badge/") and path.endswith(".svg"):
             # Embeddable verification badge. Single GET, public, cacheable.
-            # Privacy: badge_svg.render() reads only receipt_id + created_at
-            # — no filename, no email, no hash bytes — so the SVG CONTENT is
-            # safe to expose without authentication.
+            # Privacy: badge_svg.render() reads receipt_id, created_at, kind,
+            # leaf_count, and whether a Bitcoin attestation is recorded. It
+            # does not read a filename, email, or hash bytes, so the SVG
+            # content is safe to expose without authentication.
             #
             # Content was not the whole question. The STATUS CODE was an
             # existence oracle: a private receipt rendered 200 while an
@@ -2654,22 +2699,13 @@ class Handler(BaseHTTPRequestHandler):
                 # Per-receipt unfurl text: the sealed date travels in the
                 # og/twitter description (stdlib templating — the branded
                 # card image is static). Private receipts leak nothing.
-                _tail = " Verified against the Bitcoin chain — check it yourself, no account required."
-                sealed = "A file existed at the recorded moment." + _tail
+                # A pending timestamp must not read as a completed proof.
+                sealed = "Orphograph receipt."
                 lineage_html = ""
                 try:
                     _rec = engine.verify_receipt(rid)
-                    if not _rec.get("found") or _rec.get("private"):
-                        # honest unfurl for dead links: claim nothing. A
-                        # private receipt reads the same, as its page does
-                        # to anyone but the owner, or the unfurl confirms it.
-                        sealed = "No record with this id."
-                    else:
-                        _d = str(_rec.get("created_at", ""))[:10]
-                        if _d:
-                            sealed = f"Sealed {_d}." + _tail
-                            if _rec.get("btc_pinned_at"):
-                                sealed = f"Sealed {_d} — anchored in Bitcoin." + _tail
+                    sealed = receipt_unfurl_text(_rec)
+                    if _rec.get("found") and not _rec.get("private"):
                         # Edit-lineage "Version history" — server-rendered so
                         # the section (incl. the parent link) travels in the
                         # HTML itself, no JS required. Public receipts only:
@@ -2702,42 +2738,17 @@ class Handler(BaseHTTPRequestHandler):
             if not RECEIPT_ID_RE.match(rid):
                 self.send_error(400, "invalid receipt id")
                 return
-            _cert_missing = False
-            try:
-                # Private renders as missing: the page is public and cached
-                # (max-age=300), so it cannot depend on who is looking, and a
-                # difference here confirmed that a private receipt exists.
-                # The owner's own view is the JS, via /api/verify_folder.
-                _cert_rec = engine.verify_receipt(rid)
-                _cert_missing = not _cert_rec.get("found") or bool(_cert_rec.get("private"))
-            except Exception:
-                pass
             try:
                 html_path = WEB_DIR / "certificate.html"
                 body = html_path.read_text()
                 body = body.replace("{{RECEIPT_ID}}", rid)
-                if _cert_missing:
-                    body = body.replace(
-                        "A dataset existed in this exact form by the anchored date — every file independently verifiable against the Bitcoin chain.",
-                        "No certificate with this id.")
-                # Per-receipt unfurl text: the sealed date travels in the
-                # og/twitter description (stdlib templating — the branded
-                # card image is static). Private receipts leak nothing.
-                _tail = " Verified against the Bitcoin chain — check it yourself, no account required."
-                sealed = "A file existed at the recorded moment." + _tail
+                # Same honesty rule as /r/<id>: pending is not a completed proof.
+                # Private renders as missing: the page is public and cached
+                # (max-age=300), so it cannot depend on who is looking.
+                sealed = "Orphograph receipt."
                 try:
                     _rec = engine.verify_receipt(rid)
-                    if not _rec.get("found") or _rec.get("private"):
-                        # honest unfurl for dead links: claim nothing. A
-                        # private receipt reads the same, as its page does
-                        # to anyone but the owner, or the unfurl confirms it.
-                        sealed = "No record with this id."
-                    else:
-                        _d = str(_rec.get("created_at", ""))[:10]
-                        if _d:
-                            sealed = f"Sealed {_d}." + _tail
-                            if _rec.get("btc_pinned_at"):
-                                sealed = f"Sealed {_d} — anchored in Bitcoin." + _tail
+                    sealed = receipt_unfurl_text(_rec)
                 except Exception:
                     pass
                 body = body.replace("{{OG_SEALED}}", sealed)

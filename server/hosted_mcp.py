@@ -155,8 +155,7 @@ class HostedMCP:
                       "serverInfo": {"name": "Orphograph", "version": SERVER_VERSION},
                       "instructions": (
                           "Read-only office record. A receipt can show that a SHA-256 "
-                          "was committed by a time. It does not show authorship. "
-                          "Bitcoin, Base, XRPL, and Ed25519 are not post-quantum."
+                          "was committed by a time. It does not show authorship."
                       )}
         elif method == "ping":
             result = {}

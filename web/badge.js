@@ -63,7 +63,7 @@
   wrapper.target = "_blank";
   wrapper.rel = "noopener";
   wrapper.setAttribute("aria-label",
-    "View the Bitcoin-anchored proof-of-existence receipt for this image on Orphograph");
+    "View this Orphograph receipt");
 
   // Inline styles only — no external stylesheet. Keep this scoped to
   // the wrapper to avoid colliding with the host site's CSS.

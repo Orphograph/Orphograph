@@ -1,5 +1,8 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+# Pinned below 77 so the wheel metadata stays on the License field that
+# twine 6.2.0 --strict accepts. setuptools still copies LICENSE into the
+# sdist and the wheel's dist-info.
+requires = ["setuptools==75.8.2", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -54,3 +57,4 @@ mcp_name = "io.github.Orphograph/orphograph"
 
 [tool.setuptools]
 py-modules = ["orphograph_mcp"]
+license-files = ["LICENSE"]

@@ -73,13 +73,13 @@ Or edit `~/.claude/settings.json` and add the same `mcpServers` block.
 
 | Tool | Purpose | Auth |
 |---|---|---|
-| `orphograph_anchor_file(path)` | Hash a local file and submit the fingerprint for an OpenTimestamps Bitcoin timestamp. The reply's `bitcoin_status` stays `pending` until the office records a pin time. | Optional API key |
-| `orphograph_anchor_folder(path)` | Hash a whole folder into an RFC-6962 Merkle tree and submit one root. The reply may still be pending. | Optional API key |
-| `orphograph_anchor_output(text, …)` | Hash generated output in-process and submit the fingerprint. Accepts an optional `zk_proof`. For short or guessable output pass `salt: true`: it submits SHA-256(salt + text), returns `salt_hex` (never transmitted), and needs it to verify. `bitcoin_status` stays `pending` until the office records a pin time. A later `confirmed` value is that office record, not an independent chain check. | Optional API key |
+| `orphograph_anchor_file(path)` | Use when you have a local file to timestamp. Hash it and submit the fingerprint for an OpenTimestamps Bitcoin timestamp. The Bitcoin timestamp starts pending until the office records a pin time. | Optional API key |
+| `orphograph_anchor_folder(path)` | Use when you have a folder to timestamp as one set. Hash it into an RFC-6962 Merkle tree and submit one root. The Bitcoin timestamp starts pending. | Optional API key |
+| `orphograph_anchor_output(text, …)` | Use when you have generated text to timestamp. Hash it in-process and submit the fingerprint. Accepts an optional `zk_proof`. For short or guessable output pass `salt: true`: it submits SHA-256(salt + text), returns `salt_hex` (never transmitted), and needs it to verify. The Bitcoin timestamp starts pending until the office records a pin time. A later `confirmed` value is that office record, not an independent chain check. | Optional API key |
 | `orphograph_verify_receipt(receipt_id)` | Look up what the office recorded for a receipt. A lookup. It does not consult the chain; run `ots verify` for that. The Bitcoin timestamp may still be pending. | None |
 | `orphograph_verify_lineage(receipt_id)` | Walk an edit-lineage chain back through its committed parents. Local package only. | None |
 | `orphograph_list_vault(limit?)` | List the subscriber's receipts. Local package only. | API key required |
-| `orphograph_anchor_run(steps, label?)` | Submit every step of an agent run under one receipt; each step provable alone. The reply may still be pending. | None |
+| `orphograph_anchor_run(steps, label?)` | Use when you have an agent run to timestamp. Submit every step under one receipt; each step stays provable alone. The Bitcoin timestamp starts pending. | None |
 | `orphograph_verify_output(receipt_id, text \| sha256_hex, salt_hex?)` | Check whether a receipt covers an exact output, trusting only the anchored hash. Pass `salt_hex` for an output anchored with a salt. Accepts text or a digest. The hosted tool of the same name accepts only `sha256_hex`. | None |
 
 ## Privacy contract

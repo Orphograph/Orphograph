@@ -6,16 +6,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#14110F">
 <meta name="copyright" content="© 2026 Orphograph. MIT — see /LICENSE">
-<meta name="description" content="Bitcoin-anchored proof of existence. Drop a file in your browser and get a timestamp anyone can verify — the file never leaves your device.">
+<meta name="description" content="Drop a file in your browser and get a receipt whose OpenTimestamps proof is committed to Bitcoin once it completes. The file never leaves your machine.">
 <link rel="canonical" href="https://orphograph.com/">
 <meta property="og:title" content="Orphograph — Prove it existed. Forever.">
-<meta property="og:description" content="Bitcoin-anchored proof a file existed. The file never leaves your browser; the receipt verifies against Bitcoin without us.">
+<meta property="og:description" content="Drop a file in your browser and get a receipt whose OpenTimestamps proof is committed to Bitcoin once it completes. The file never leaves your machine.">
 <meta property="og:image" content="https://orphograph.com/og-image-dark.png?v=1">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orphograph.com/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Orphograph — Prove it existed. Forever.">
-<meta name="twitter:description" content="Bitcoin-anchored proof a file existed. The file never leaves your browser.">
+<meta name="twitter:description" content="Drop a file in your browser and get a receipt whose OpenTimestamps proof is committed to Bitcoin once it completes. The file never leaves your machine.">
 <meta name="twitter:image" content="https://orphograph.com/og-image-dark.png?v=1">
 <script type="application/ld+json">
 {
@@ -26,12 +26,12 @@
       "@id": "https://orphograph.com/#org",
       "name": "Orphograph",
       "alternateName": "Orphograph — Empirical Notary",
-      "disambiguatingDescription": "Orphograph (spelled with a 'ph', at orphograph.com) is a browser-based, Bitcoin-anchored proof-of-existence notary. Files are hashed locally in the browser and never uploaded; only the fingerprint is anchored to the Bitcoin blockchain via OpenTimestamps, returning a receipt anyone can verify independently.",
+      "disambiguatingDescription": "Orphograph (spelled with a 'ph', at orphograph.com) is a browser-based proof-of-existence notary. Files are hashed locally in the browser and never uploaded; only the fingerprint is submitted. The OpenTimestamps proof is committed to Bitcoin once it completes, and the receipt can then be checked independently.",
       "sameAs": ["https://github.com/Orphograph/Orphograph"],
       "foundingDate": "2026",
       "url": "https://orphograph.com/",
       "logo": "https://orphograph.com/seal.png?v=8",
-      "description": "An empirical notary that issues Bitcoin-anchored receipts of file existence without the file leaving the customer's device.",
+      "description": "Drop a file in your browser and get a receipt whose OpenTimestamps proof is committed to Bitcoin once it completes. The file never leaves your machine.",
       "email": "hello@orphograph.com",
       "contactPoint": [
         {
@@ -58,7 +58,7 @@
       "@type": "Service",
       "@id": "https://orphograph.com/#service",
       "name": "Bitcoin-anchored file timestamping",
-      "description": "Compute a SHA-256 fingerprint of a file in the browser, submit only the fingerprint, and receive a Bitcoin-chain-anchored receipt that the file existed at the recorded time.",
+      "description": "Drop a file in your browser and get a receipt whose OpenTimestamps proof is committed to Bitcoin once it completes. The file never leaves your machine.",
       "provider": { "@id": "https://orphograph.com/#org" },
       "areaServed": "Worldwide"
     }
@@ -103,15 +103,15 @@
     </div>
     <div class="hero-grid">
     <div>
-      <div class="eyebrow">Bitcoin-anchored proof of existence</div>
+      <div class="eyebrow">OpenTimestamps Bitcoin timestamp</div>
       <h1>Prove it existed.<br><em>Forever.</em></h1>
       <p class="lede">Drop in any file and walk away with a timestamp that anyone can check — and that keeps working even if this site disappears.</p>
-      <p class="sub">Your file never leaves your device. We only ever see its fingerprint, anchored to Bitcoin so the date can't be forged or revoked.</p>
+      <p class="sub">Your file never leaves your device. We only ever see its fingerprint. The Bitcoin timestamp starts pending and completes later.</p>
       <div class="hero-cta-row">
         <button class="btn-primary" id="ctaAnchor">Anchor a file free</button>
         <a href="#how" class="btn-ghost">See how it works</a>
       </div>
-      <div class="counter"><span class="dot"></span><span>Every receipt verifies independently against Bitcoin — no account, no trust required</span></div>
+      <div class="counter"><span class="dot"></span><span>After the Bitcoin timestamp completes, anyone can check the receipt with an OpenTimestamps client</span></div>
     </div>
 
     <!-- live demo -->
@@ -173,12 +173,12 @@
       <div class="step">
         <div class="n">02 / Anchor</div>
         <h3>The fingerprint goes to Bitcoin</h3>
-        <p>We commit that fingerprint into the Bitcoin blockchain through OpenTimestamps. Once it's in, the date is fixed and can't be backdated, edited, or quietly removed.</p>
+        <p>We submit that fingerprint for an OpenTimestamps Bitcoin timestamp. It starts pending. Once it completes, the time is fixed to Bitcoin and can't be backdated, edited, or quietly removed.</p>
       </div>
       <div class="step">
         <div class="n">03 / Verify</div>
         <h3>Anyone can check it, anytime</h3>
-        <p>You get a receipt that proves your file existed by that date. It checks out against Bitcoin directly — no Orphograph account, server, or company needed.</p>
+        <p>You keep a receipt. After the Bitcoin timestamp completes, anyone can check it with an OpenTimestamps client — no Orphograph account required. A pending receipt is not that check.</p>
       </div>
     </div>
   </div>
@@ -196,8 +196,8 @@
       <div class="col can">
         <h3>It proves</h3>
         <ul>
-          <li><span class="glyph">✓</span><span>This exact file existed in this exact form on or before a specific date.</span></li>
-          <li><span class="glyph">✓</span><span>The date is fixed to Bitcoin and can't be moved earlier or later after the fact.</span></li>
+          <li><span class="glyph">✓</span><span>Once the Bitcoin timestamp completes, a confirmed OpenTimestamps proof shows this exact file existed in this exact form by the recorded Bitcoin time. A pending receipt does not show that yet.</span></li>
+          <li><span class="glyph">✓</span><span>After it completes, that time is fixed to Bitcoin and can't be moved earlier or later.</span></li>
           <li><span class="glyph">✓</span><span>The proof survives you, the platform you stored it on, and us.</span></li>
         </ul>
       </div>
@@ -319,7 +319,7 @@
 <section class="pt-40">
   <div class="wrap">
     <p><strong>Version history.</strong> A revision can be anchored so that it commits to the prior draft&rsquo;s receipt, and the receipt page shows the chain &mdash; draft two provably committed to draft one. The chain proves the order of commitment only: never what changed, when the edit happened, or who made it. Like every receipt, it verifies with our service gone. <a href="/docs/api">Notes for integrators &rarr;</a></p>
-    <p><strong>Receipts for agent output.</strong> AI agents anchor what they produce through the <a href="/mcp">MCP server</a> or the <a href="/anchor-output">agent-output counter</a> &mdash; the same portable, Bitcoin-anchored proof of when, issued to software. <a href="/lp/agent-receipts">How operators use it &rarr;</a></p>
+    <p><strong>Receipts for agent output.</strong> AI agents anchor what they produce through the <a href="/mcp">MCP server</a> or the <a href="/anchor-output">agent-output counter</a>. The Bitcoin timestamp starts pending and completes later. <a href="/lp/agent-receipts">How operators use it &rarr;</a></p>
   </div>
 </section>
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """build_mcpb.py — build the MCP release package (.mcpb) reproducibly.
 
-The .mcpb is a zip of mcp/manifest.json and mcp/orphograph_mcp.py. Until
+The .mcpb is a zip of mcp/manifest.json, mcp/orphograph_mcp.py, and
+mcp/LICENSE. Until
 2026-11-04 it was built by hand and the procedure was written down nowhere.
 This script was checked by rebuilding the published 0.1.3 package from the
 0.1.3 sources: the bytes matched the released file's sha256
@@ -39,19 +40,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MCP = ROOT / "mcp"
-MEMBERS = ("manifest.json", "orphograph_mcp.py")
+MEMBERS = ("manifest.json", "orphograph_mcp.py", "LICENSE")
 
 
 METHODS = {"stored": zipfile.ZIP_STORED, "deflate": zipfile.ZIP_DEFLATED}
 
 
-def build_bytes(manifest: bytes, source: bytes, date: _dt.date,
+def build_bytes(files: list[tuple[str, bytes]], date: _dt.date,
                 method: str = "stored") -> bytes:
-    """The package bytes for these two members on this date."""
+    """The package bytes for these members on this date, in the given order."""
     kind = METHODS[method]
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", kind) as zf:
-        for name, data in zip(MEMBERS, (manifest, source)):
+        for name, data in files:
             info = zipfile.ZipInfo(name, (date.year, date.month, date.day, 0, 0, 0))
             info.compress_type = kind
             info.external_attr = 0o644 << 16
@@ -68,10 +69,9 @@ def build_from_tree(date: _dt.date | None = None,
         date = _dt.date.fromisoformat(meta["mcpbBuildDate"])
     if method is None:
         method = meta.get("mcpbZipMethod", "stored")
-    manifest = (MCP / "manifest.json").read_bytes()
-    version = json.loads(manifest)["version"]
-    data = build_bytes(manifest, (MCP / "orphograph_mcp.py").read_bytes(), date,
-                       method)
+    files = [(name, (MCP / name).read_bytes()) for name in MEMBERS]
+    version = json.loads(files[0][1])["version"]
+    data = build_bytes(files, date, method)
     return version, data, hashlib.sha256(data).hexdigest()
 
 

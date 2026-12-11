@@ -20,15 +20,15 @@
   "tools": [
     {
       "name": "orphograph_anchor_file",
-      "description": "Local stdio only. Hash a file in-process, submit the fingerprints for an OpenTimestamps Bitcoin timestamp, and return a receipt id. A new receipt stays pending until the office records a calendar commit. This tool does not check Bitcoin. The hosted endpoint does not offer it."
+      "description": "Use when you have a local file and want an OpenTimestamps Bitcoin timestamp for it. Hash it in-process and submit the fingerprints. A new receipt starts pending until the office records a calendar commit. This tool does not check Bitcoin. Local stdio only. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_anchor_folder",
-      "description": "Local stdio only. Hash a folder into an RFC-6962 Merkle tree and submit the manifest. A new receipt stays pending. This tool does not check Bitcoin. The hosted endpoint does not offer it."
+      "description": "Use when you have a folder or dataset and want one OpenTimestamps Bitcoin timestamp for the set. Hash it into an RFC-6962 Merkle tree and submit the manifest. A new receipt starts pending. This tool does not check Bitcoin. Local stdio only. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_anchor_output",
-      "description": "Local stdio only. Hash generated text in-process and submit the fingerprints. A new receipt stays pending. The text is not transmitted. The hosted endpoint does not offer it."
+      "description": "Use when you have generated text and want an OpenTimestamps Bitcoin timestamp without writing a file. Hash it in-process and submit the fingerprints. A new receipt starts pending. The text is not transmitted. This tool does not check Bitcoin. Local stdio only. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_verify_receipt",
@@ -44,7 +44,7 @@
     },
     {
       "name": "orphograph_anchor_run",
-      "description": "Local stdio only. Submit one digest per step and a Merkle root. A new receipt stays pending. This tool does not check Bitcoin. The hosted endpoint does not offer it."
+      "description": "Use when you have an agent run and want one OpenTimestamps Bitcoin timestamp over its steps. Submit one digest per step and a Merkle root. A new receipt starts pending. This tool does not check Bitcoin. Local stdio only. The hosted endpoint does not offer it."
     },
     {
       "name": "orphograph_verify_output",

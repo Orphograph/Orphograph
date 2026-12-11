@@ -144,8 +144,8 @@
     "sha256": "a831d5740e2c9286873e933dbe85d90756350282fa2a2a670f6a284e2ef3f8df"
   },
   "/certificate.js": {
-    "version": "7",
-    "sha256": "12849748b274c2dc363cfdc9cf86091443f654fc49a54cb8da22f1255869a728"
+    "version": "8",
+    "sha256": "81c0e222bb3cf3b31652b9c24bcce46e9f37be36421799de6c51125ee93b75a6"
   },
   "/changelog.css": {
     "version": "1",
@@ -428,8 +428,8 @@
     "sha256": "b4ec3bb15e88b287a225d760a08f594c81fcb58bdacee4317bfd1419000f2094"
   },
   "/receipt.js": {
-    "version": "12",
-    "sha256": "2057ed202de9846742ac630725d4c66ff8448f8d32bbbdf820053e4b30fb4185"
+    "version": "13",
+    "sha256": "00dfd0e236a2a519a1ecaa6a8158d7e8663d3429167a3c177798b6e0556e3500"
   },
   "/recover.css": {
     "version": "2",
@@ -528,8 +528,8 @@
     "sha256": "76b2d92951c97222e542510cc33335ea2de486e0771aa4e1fb9e5d16a2ab1995"
   },
   "/widget.js": {
-    "version": "1",
-    "sha256": "dc1d647b7c26078bd0e52e733ff98499c59a52b1203ed9d12d7609c64df39b14"
+    "version": "2",
+    "sha256": "9e21775d765256a61eb0e0c5c8d695a5e8e7f524ca7e91c03d348687d61f5268"
   },
   "/workpapers/index.css": {
     "version": "1",

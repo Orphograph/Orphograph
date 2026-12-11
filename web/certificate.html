@@ -5,9 +5,9 @@
 <title>Provenance Certificate {{RECEIPT_ID}}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="description" content="Dataset provenance certificate. The dataset, its licenses, and its acquisition log, bound into one Bitcoin-anchored Merkle receipt. Verifies independently of Orphograph.">
+<meta name="description" content="Dataset provenance certificate. The file bytes stay on the machine. The Bitcoin timestamp starts pending and completes later.">
 <meta property="og:title" content="Dataset Provenance Certificate {{RECEIPT_ID}}">
-<meta property="og:description" content="A dataset existed in this exact form by the anchored date — every file independently verifiable against the Bitcoin chain.">
+<meta property="og:description" content="{{OG_SEALED}}">
 <meta property="og:url" content="https://orphograph.com/certificate/{{RECEIPT_ID}}">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -15,7 +15,7 @@
 <meta property="og:image:height" content="512">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Dataset Provenance Certificate {{RECEIPT_ID}}">
-<meta name="twitter:description" content="A dataset existed in this exact form by the anchored date — every file independently verifiable against the Bitcoin chain.">
+<meta name="twitter:description" content="{{OG_SEALED}}">
 <meta name="twitter:image" content="https://orphograph.com/og-image.png?v=8">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -48,7 +48,7 @@
     </div>
     <div class="brand-stamp">
       <img src="/seal-display.png?v=8" alt="Orphograph seal" class="receipt-seal">
-      <p class="muted small">anchored to Bitcoin via<br>OpenTimestamps</p>
+      <p class="muted small">OpenTimestamps<br>Bitcoin timestamp</p>
     </div>
   </div>
 
@@ -86,7 +86,7 @@
     <div class="scope-col scope-proves">
       <h2>What this certifies</h2>
       <ul>
-        <li>This dataset, its license/consent documents, and its acquisition log all existed in this exact form by the anchored date.</li>
+        <li>Once the Bitcoin timestamp completes, a confirmed OpenTimestamps proof can show that this dataset and its recorded license, consent, and acquisition-log paths existed in this exact form by that Bitcoin time. Until then, the timestamp is pending.</li>
         <li>No file has been added, removed, or modified since — any change alters the Merkle root.</li>
         <li>Each file is independently verifiable below, without re-disclosing the rest of the set.</li>
       </ul>
@@ -154,7 +154,7 @@
   </section>
 
   <section class="checks">
-    <h2>OpenTimestamps proofs — the root, anchored to Bitcoin</h2>
+    <h2>OpenTimestamps proofs</h2>
     <ul id="ots-list"></ul>
   </section>
 
@@ -170,11 +170,11 @@
 
   <section class="footnote">
     <p>
-      This certificate proves the Merkle root above was submitted to the
+      This certificate records that the Merkle root above was submitted to the
       listed OpenTimestamps calendars at the time shown, and that every listed
-      file hashes into that root. The calendars aggregate the root into a
-      Bitcoin transaction; each <code>.ots</code> file is independently
-      verifiable against the public chain.
+      file hashes into that root. The Bitcoin timestamp starts pending. Once it
+      completes, each <code>.ots</code> file can be checked against the public
+      chain with an OpenTimestamps client.
     </p>
     <p>
       To verify without trusting us: download the receipt JSON + the
@@ -221,7 +221,7 @@
   </small>
 </footer>
 
-<script src="/certificate.js?v=7"></script>
+<script src="/certificate.js?v=8"></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>
 </html>

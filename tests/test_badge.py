@@ -162,8 +162,10 @@ def test_render_omits_client_label_and_email_and_hash():
 
 def test_render_handles_missing_created_at():
     svg = badge_svg.render({"receipt_id": "abc123_xyz"})
-    # No date → subtitle should still read; should not throw.
-    assert "anchored to Bitcoin" in svg
+    # No date and no recorded attestation → the badge must not say the
+    # timestamp is already on Bitcoin.
+    assert "Bitcoin timestamp pending" in svg
+    assert "anchored to Bitcoin" not in svg
 
 
 def test_render_handles_malformed_created_at():
@@ -187,8 +189,22 @@ def test_render_contains_brand_wordmark():
         "receipt_id": "abc123_xyz",
         "created_at": "2026-05-14T12:34:56+00:00",
     })
-    assert "Verified by Orphograph" in svg
-    assert "anchored to Bitcoin" in svg
+    assert "Orphograph receipt" in svg
+    assert "Bitcoin timestamp pending" in svg
+    assert " ".join(("Verified", "on", "Bitcoin")) not in svg
+
+
+def test_render_recorded_attestation_states_the_time_bound():
+    svg = badge_svg.render({
+        "receipt_id": "abc123_xyz",
+        "created_at": "2026-05-14T12:34:56+00:00",
+        "status": "pinned",
+        "btc_pinned_at": "2026-05-14T18:00:00+00:00",
+        "bitcoin_attested": True,
+    })
+    assert "Bitcoin time recorded" in svg
+    assert "existed by the recorded Bitcoin time" in svg
+    assert "Bitcoin timestamp pending" not in svg
 
 
 def test_render_no_external_assets():

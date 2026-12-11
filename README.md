@@ -103,13 +103,13 @@ Listed in the official MCP registry as `io.github.Orphograph/orphograph`.
 
 | Tool | What it does |
 | --- | --- |
-| `orphograph_anchor_file` | Hash a local file (SHA-256/SHA-512 in-process) and submit the fingerprints for an OpenTimestamps Bitcoin timestamp. The file body never leaves the machine. The reply may still be pending. |
-| `orphograph_anchor_folder` | Build an RFC-6962 Merkle manifest over a folder and submit one root. The reply may still be pending. |
-| `orphograph_anchor_output` | Submit an AI agent's generated output. The text stays local. The reply may still be pending. |
+| `orphograph_anchor_file` | Use when you have a local file to timestamp. Hash it (SHA-256/SHA-512 in-process) and submit the fingerprints for an OpenTimestamps Bitcoin timestamp. The file body never leaves the machine. The Bitcoin timestamp starts pending. |
+| `orphograph_anchor_folder` | Use when you have a folder to timestamp as one set. Build an RFC-6962 Merkle manifest and submit one root. The Bitcoin timestamp starts pending. |
+| `orphograph_anchor_output` | Use when you have generated text to timestamp. The text stays local. The Bitcoin timestamp starts pending. |
 | `orphograph_verify_receipt` | Look up what this office recorded for a receipt: anchored hashes, calendar attestation counts, and, when the office has recorded one, the time it observed a Bitcoin pin. A lookup, not a chain check. No API key required. |
 | `orphograph_verify_lineage` | Walk an edit-lineage chain back through its committed parents and report the ordering the anchors establish. Local package only. |
 | `orphograph_list_vault` | List the authenticated subscriber's anchored receipts. Requires an API key. Local package only. |
-| `orphograph_anchor_run` | Submit every step of an agent run under one receipt. Only digests are sent. The reply may still be pending. |
+| `orphograph_anchor_run` | Use when you have an agent run to timestamp. Submit every step under one receipt. Only digests are sent. The Bitcoin timestamp starts pending. |
 | `orphograph_verify_output` | For the agent receiving an output: does this receipt cover it? Accepts text or a SHA-256 and trusts only the anchored hash. The hosted tool of the same name accepts only `sha256_hex`. |
 
 Quickstart (stdio transport):

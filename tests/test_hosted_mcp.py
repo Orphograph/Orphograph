@@ -39,7 +39,8 @@ def test_initialize_and_tools_list_and_get_page_stays_html(tmp_path):
         result = json.loads(raw)["result"]
         assert result["protocolVersion"] == "2025-03-26"
         assert result["serverInfo"]["name"] == "Orphograph"
-        assert "not post-quantum" in result["instructions"]
+        assert "post-quantum" not in result["instructions"]
+        assert "does not show authorship" in result["instructions"]
         status, raw, _ = _post(base, {"jsonrpc": "2.0", "method": "notifications/initialized"})
         assert status == 202 and raw == b""
         status, raw, _ = _post(base, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})

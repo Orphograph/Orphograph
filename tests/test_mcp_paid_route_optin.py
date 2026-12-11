@@ -2,9 +2,8 @@
 
 Free installs must keep the legacy route; ORPHO_X402_PAID_ONLY=1 is the
 documented switch to /api/anchor/paid. The shipped source and its web mirror
-stay byte-identical. The 2026-12-10 description correction rolled the mcpb
-digest; this pin is that rebuilt package, and the assertions above keep the
-paid route opt-in.
+stay byte-identical. The .mcpb pin is the rebuild of these sources, including
+LICENSE, and the assertions above keep the paid route opt-in.
 """
 from __future__ import annotations
 
@@ -29,7 +28,16 @@ def test_docs_name_the_opt_in_and_keep_the_default():
     assert "ORPHO_X402_PAID_ONLY" in (REPO / "mcp" / "README.md").read_text()
 
 
-def test_mcpb_descriptor_digest_is_unchanged():
+def test_mcpb_includes_the_license_and_matches_its_pin():
+    import io
+    import sys
+    import zipfile
+    sys.path.insert(0, str(REPO / "scripts"))
+    import build_mcpb
+    version, data, digest = build_mcpb.build_from_tree()
     server = json.loads((REPO / "mcp" / "server.json").read_text())
-    digests = {p.get("fileSha256") for p in server.get("packages", []) if p.get("fileSha256")}
-    assert digests == {"997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198"}
+    assert version == server["version"]
+    assert digest == server["packages"][0]["fileSha256"]
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        assert archive.namelist() == ["manifest.json", "orphograph_mcp.py", "LICENSE"]
+        assert archive.read("LICENSE") == (REPO / "LICENSE").read_bytes()

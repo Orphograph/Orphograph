@@ -458,22 +458,23 @@ def bazaar_extension(resource_url: str) -> dict:
     }}
 
 
+# Advertised on both the default resource and the paid 402 challenge
+# (build_payment_required_body(..., paid_only=True) from /api/anchor/paid).
+# Not an environment variable or a production setting outside this file.
+_ANCHOR_RESOURCE_DESCRIPTION = (
+    "Submit a SHA-256 hash for an OpenTimestamps Bitcoin timestamp (starts pending)."
+)
+
+
 def _anchor_resource_info(resource_url: str, *, paid_only: bool) -> dict:
-    resource = {"url": resource_url, "description": "Anchor a SHA-256 hash to Bitcoin",
+    resource = {"url": resource_url, "description": _ANCHOR_RESOURCE_DESCRIPTION,
                 "mimeType": "application/json"}
     if paid_only:
         # Bazaar indexes ResourceInfo.description and ResourceInfo.tags.
         # Data/verification are discovery tags, not a marketplace category
         # override. Keep the standard ResourceInfo shape.
         resource.update({
-            "description": (
-                "Verification data for files, datasets, and AI agent outputs. Orphograph "
-                "takes a client-computed SHA-256 hash without a file upload and returns a "
-                "public timestamp receipt and verification URL. OpenTimestamps (.ots) proofs "
-                "are available when a calendar accepts the commitment. Bitcoin confirmation "
-                "is asynchronous. A confirmed proof can establish that matching bytes existed "
-                "by the attested time, not authorship, ownership, or content accuracy."
-            ),
+            "description": _ANCHOR_RESOURCE_DESCRIPTION,
             "serviceName": "Orphograph",
             "tags": ["data", "verification", "opentimestamps", "bitcoin", "proof-of-existence"],
             "iconUrl": "https://orphograph.com/seal-display.png",

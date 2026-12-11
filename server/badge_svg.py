@@ -79,6 +79,18 @@ def _short_date(created_at: str | None) -> str:
 
 # ── Public API ─────────────────────────────────────────────────────────
 
+def _timestamp_recorded(receipt: dict) -> bool:
+    """A recorded Bitcoin attestation, not an independent chain check."""
+    if not isinstance(receipt, dict):
+        return False
+    if receipt.get("bitcoin_attested") is True:
+        return True
+    pinned = receipt.get("btc_pinned_at")
+    if isinstance(pinned, str) and pinned.strip():
+        return True
+    return receipt.get("status") in ("pinned", "confirmed")
+
+
 def render(receipt: dict, *, base_url: str = "") -> str:
     """Render the verification badge as a self-contained SVG string.
 
@@ -122,12 +134,20 @@ def render(receipt: dict, *, base_url: str = "") -> str:
     safe_id = _xml_escape(short_id)
     safe_date = _xml_escape(date)
 
+    confirmed = _timestamp_recorded(receipt if isinstance(receipt, dict) else {})
+    state = "Bitcoin time recorded" if confirmed else "Bitcoin timestamp pending"
     if is_folder and isinstance(leaf_count, int) and leaf_count > 0:
-        subtitle = f"dataset &#183; {leaf_count} files &#183; anchored to Bitcoin"
+        subtitle = f"dataset &#183; {leaf_count} files &#183; {state}"
     elif safe_date:
-        subtitle = f"anchored to Bitcoin &#183; {safe_date}"
+        subtitle = f"{state} &#183; {safe_date}"
     else:
-        subtitle = "anchored to Bitcoin"
+        subtitle = state
+    aria = (
+        "Orphograph receipt. A confirmed OpenTimestamps proof shows these bytes existed by the recorded Bitcoin time."
+        if confirmed else
+        "Orphograph receipt. Bitcoin timestamp pending."
+    )
+    safe_aria = _xml_escape(aria)
 
     parts: list[str] = []
     parts.append('<?xml version="1.0" encoding="UTF-8"?>')
@@ -135,7 +155,7 @@ def render(receipt: dict, *, base_url: str = "") -> str:
         '<svg xmlns="http://www.w3.org/2000/svg" '
         'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'viewBox="0 0 300 80" width="300" height="80" '
-        'role="img" aria-label="Verified by Orphograph, anchored to Bitcoin">'
+        'role="img" aria-label="' + safe_aria + '">'
     )
     # ── Wrap the whole composition in an anchor so click-through works
     # ── for inline embeds (no-op when the SVG is loaded as <img>).
@@ -174,7 +194,7 @@ def render(receipt: dict, *, base_url: str = "") -> str:
     # ── Wordmark: "Verified by Orphograph" ─────────────────────────────
     parts.append(
         f'<text x="50" y="32" font-family="serif" font-size="16" '
-        f'font-weight="600" fill="{TEXT}">Verified by Orphograph</text>'
+        f'font-weight="600" fill="{TEXT}">Orphograph receipt</text>'
     )
 
     # ── Subtitle: "anchored to Bitcoin · YYYY-MM-DD" ───────────────────

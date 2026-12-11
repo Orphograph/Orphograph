@@ -389,14 +389,14 @@ function initShareBlock(rid) {
     }
   });
 
-  // Embeddable dataset badge — the server renders a folder-aware
-  // "dataset · N files · anchored to Bitcoin" SVG that links here.
+  // Embeddable dataset badge — the server renders a folder-aware SVG
+  // that says the Bitcoin timestamp is pending until an attestation is recorded.
   const badgeUrl = window.location.origin + "/api/badge/" + encodeURIComponent(rid) + ".svg";
   const badgeImg = $("#badge-preview"), embedTa = $("#embed-code"), copyEmbedBtn = $("#copy-embed-btn");
   if (badgeImg) badgeImg.src = badgeUrl;
   if (embedTa) embedTa.value =
-    '<a href="' + receiptUrl + '" rel="noopener" aria-label="Verifiable dataset provenance">\n' +
-    '  <img src="' + badgeUrl + '" alt="Dataset anchored to Bitcoin — Orphograph" height="40">\n' +
+    '<a href="' + receiptUrl + '" rel="noopener" aria-label="Orphograph dataset receipt">\n' +
+    '  <img src="' + badgeUrl + '" alt="Orphograph dataset receipt" height="40">\n' +
     '</a>';
   if (copyEmbedBtn && embedTa) {
     copyEmbedBtn.addEventListener("click", async () => {

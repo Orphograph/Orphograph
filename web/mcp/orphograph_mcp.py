@@ -1596,14 +1596,14 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_file",
         "description": (
-            "Submit a local file's fingerprints for an OpenTimestamps Bitcoin "
-            "timestamp via Orphograph. Reads the file locally, computes SHA-256 "
-            "and SHA-512 in-process, and transmits ONLY those fingerprints. The "
-            "file body never leaves the device. Returns a receipt id, a receipt "
-            "URL, calendar attestation counts, and bitcoin_status. A new receipt "
-            "stays pending until the office records a calendar commit. This tool "
-            "does not check Bitcoin. Local stdio only; the hosted endpoint does "
-            "not offer it."
+            "Use when you have a local file and want an OpenTimestamps Bitcoin "
+            "timestamp for it. Reads the file locally, computes SHA-256 and "
+            "SHA-512 in-process, and transmits ONLY those fingerprints. The file "
+            "body never leaves the device. Returns a receipt id, a receipt URL, "
+            "calendar attestation counts, and bitcoin_status. A new receipt starts "
+            "pending until the office records a calendar commit. This tool does "
+            "not check Bitcoin. Local stdio only; the hosted endpoint does not "
+            "offer it."
         ),
         "inputSchema": {
             "type": "object",
@@ -1627,12 +1627,12 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_folder",
         "description": (
-            "Submit a folder's Merkle root for an OpenTimestamps Bitcoin "
-            "timestamp via Orphograph. Every file is hashed locally into an "
+            "Use when you have a folder or dataset and want one OpenTimestamps "
+            "Bitcoin timestamp for the set. Every file is hashed locally into an "
             "RFC-6962 Merkle tree; ONLY the manifest (relative paths + SHA-256 "
             "digests + the root) is transmitted — no file body leaves the device. "
             "Returns a receipt id and a hosted certificate URL. A new receipt "
-            "stays pending until the office records a calendar commit. This tool "
+            "starts pending until the office records a calendar commit. This tool "
             "does not check Bitcoin. Each file stays independently verifiable "
             "via an inclusion proof. Local stdio only; the hosted endpoint does "
             "not offer it."
@@ -1655,14 +1655,13 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_output",
         "description": (
-            "Submit a string of generated output (an agent's result, a model "
-            "response, a transcript, any text) for an OpenTimestamps Bitcoin "
-            "timestamp, without writing a file first. Hashes the UTF-8 text "
-            "in-process and transmits ONLY the SHA-256/512 fingerprints; the text "
-            "never leaves the device. Returns a receipt id, a receipt URL, and "
-            "calendar attestation counts. A new receipt stays pending until the "
-            "office records a calendar commit. This tool does not check Bitcoin. "
-            "Local stdio only; the hosted endpoint does not offer it."
+            "Use when you have generated text and want an OpenTimestamps Bitcoin "
+            "timestamp without writing a file. Hashes the UTF-8 text in-process "
+            "and transmits ONLY the SHA-256/512 fingerprints; the text never "
+            "leaves the device. Returns a receipt id, a receipt URL, and calendar "
+            "attestation counts. A new receipt starts pending until the office "
+            "records a calendar commit. This tool does not check Bitcoin. Local "
+            "stdio only; the hosted endpoint does not offer it."
         ),
         "inputSchema": {
             "type": "object",
@@ -1780,11 +1779,11 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_run",
         "description": (
-            "Submit every step of an AI agent run under one OpenTimestamps "
-            "Bitcoin timestamp. Each step is hashed locally; only one SHA-256 "
-            "digest per step and the Merkle root are transmitted, never the "
-            "step text. Any single step stays provable on its own with "
-            "orphograph_verify_output. A new receipt stays pending until the "
+            "Use when you have an agent run and want one OpenTimestamps Bitcoin "
+            "timestamp over its steps. Each step is hashed locally; only one "
+            "SHA-256 digest per step and the Merkle root are transmitted, never "
+            "the step text. Any single step stays provable on its own with "
+            "orphograph_verify_output. A new receipt starts pending until the "
             "office records a calendar commit. This tool does not check Bitcoin "
             "and does not show who produced the steps. Step digests are public "
             "on the receipt: add a random nonce to short or guessable steps. "

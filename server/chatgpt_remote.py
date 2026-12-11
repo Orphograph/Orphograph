@@ -72,13 +72,26 @@ OUTPUT = obj_schema({"status": {"type": "string", "enum": [
         "recorded_attestation", "pending", "no_usable_proof", "inconsistent", "unavailable"]},
     "match": {"type": "boolean"}}, ["status", "scope"])
 TOOLS = [{
-    "name": STATUS, "title": "Look up public receipt status",
-    "description": "Use when asked what Orphograph records for one public receipt. No independent Bitcoin or authorship verification.",
+    "name": STATUS, "title": "Look up a public Orphograph receipt",
+    "description": (
+        "Look up what Orphograph recorded for one public receipt ID, including whether "
+        "its Bitcoin timestamp is still pending or an attestation has been recorded. "
+        "Use when someone gives you an Orphograph receipt ID or link and asks whether "
+        "it is real or finished. This reads Orphograph's own record. It does not check "
+        "the Bitcoin chain or say who made the file. For an independent check, run an "
+        "OpenTimestamps client on the receipt's .ots file."
+    ),
     "inputSchema": obj_schema({"receipt_id": ID_ARG}, ["receipt_id"]),
     "outputSchema": OUTPUT, "annotations": HINTS,
 }, {
-    "name": MATCH, "title": "Match a SHA-256 to a public receipt",
-    "description": "Compare a locally computed digest to a known public single-file receipt. No raw content, folders, payment or independent Bitcoin validation.",
+    "name": MATCH, "title": "Check content against a public receipt",
+    "description": (
+        "Check whether a file or output you received matches a public single-file "
+        "Orphograph receipt. Compute the SHA-256 of the exact bytes yourself and pass "
+        "the hex digest with the receipt ID; the content itself is never sent. Returns "
+        "whether the digest matches what Orphograph recorded. It does not check the "
+        "Bitcoin chain, folder or salted receipts, or who made the content."
+    ),
     "inputSchema": obj_schema({"receipt_id": ID_ARG, "sha256_hex": SHA_ARG}, ["receipt_id", "sha256_hex"]),
     "outputSchema": OUTPUT, "annotations": HINTS,
 }]

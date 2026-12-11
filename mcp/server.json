@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Orphograph/orphograph",
-  "description": "Local package timestamps hashes (may be pending). Hosted /mcp is free read-only verify.",
+  "description": "Timestamps file and output hashes via OpenTimestamps (pending until Bitcoin). Free read-only verify.",
   "version": "0.1.7",
   "repository": {
     "url": "https://github.com/Orphograph/Orphograph",
@@ -20,7 +20,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.7/orphograph-mcp-0.1.7.mcpb",
       "version": "0.1.7",
-      "fileSha256": "997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198",
+      "fileSha256": "44790a25e4b9fca2808e384da066536a8d66f2f3c8193b0e5c2cf2adea59b440",
       "transport": {
         "type": "stdio"
       },
@@ -94,7 +94,7 @@
         "name": "orphograph_verify_receipt"
       }
     ],
-    "sourceFileSha256": "6f34b1ad547b716e2d28d240eb60dea62eeb268c070a2390ecc616494de009e3",
+    "sourceFileSha256": "bbd0a5f7014ac5a86b85622c66e18c6971bf69fe777ddd55cf328dfa80456b36",
     "mcpbBuildDate": "2026-12-10",
     "mcpbZipMethod": "stored"
   },

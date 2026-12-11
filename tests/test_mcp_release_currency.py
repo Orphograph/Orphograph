@@ -85,6 +85,6 @@ def test_package_rebuilds_from_source_to_the_pinned_sha():
     pkg = _server_json()["packages"][0]
     assert version == pkg["version"]
     assert digest == pkg["fileSha256"], (
-        "rebuilding the .mcpb from mcp/manifest.json + mcp/orphograph_mcp.py "
+        "rebuilding the .mcpb from mcp/manifest.json, mcp/orphograph_mcp.py, and mcp/LICENSE "
         "on _meta.mcpbBuildDate does not give packages[0].fileSha256 — run "
         "scripts/build_mcpb.py and roll the pin (and the release asset)")

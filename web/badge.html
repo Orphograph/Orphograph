@@ -78,13 +78,13 @@
     <p>The pure-SVG form. No JavaScript on the embedding page, no extra fetches, suitable for any static site, RSS reader, or email client.</p>
 <pre class="snippet"><code>&lt;a href="https://orphograph.com/r/{ID}"&gt;
   &lt;img src="https://orphograph.com/api/badge/{ID}.svg"
-       alt="Verified on Bitcoin via Orphograph"
+       alt="Orphograph receipt"
        width="220" height="40"&gt;
 &lt;/a&gt;</code></pre>
 
     <h3>Markdown</h3>
     <p>For source-controlled READMEs and Markdown-rendered blogs.</p>
-<pre class="snippet"><code>[![Verified on Bitcoin via Orphograph](https://orphograph.com/api/badge/{ID}.svg)](https://orphograph.com/r/{ID})</code></pre>
+<pre class="snippet"><code>[![Orphograph receipt](https://orphograph.com/api/badge/{ID}.svg)](https://orphograph.com/r/{ID})</code></pre>
 
     <h3>HTML widget, with live verification</h3>
     <p>
@@ -151,13 +151,13 @@
     <div class="demo-box">
       <a href="/r/ZlZXKD4CGxkOzx-T">
         <img src="/api/badge/ZlZXKD4CGxkOzx-T.svg"
-             alt="Verified on Bitcoin via Orphograph"
+             alt="Orphograph receipt"
              width="300" height="80">
       </a>
     </div>
     <p>The same receipt rendered with the live-verifying widget:</p>
     <div class="demo-box">
-      <script src="/widget.js?v=1" data-receipt="ZlZXKD4CGxkOzx-T" async></script>
+      <script src="/widget.js?v=2" data-receipt="ZlZXKD4CGxkOzx-T" async></script>
     </div>
     <p>
       A full side-by-side gallery, with light and dark variants and
