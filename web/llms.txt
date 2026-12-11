@@ -1,10 +1,12 @@
 # Orphograph
 
-> Bitcoin-anchored proof of existence at https://orphograph.com. Orphograph anchors a
-> file's SHA-256 fingerprint to the Bitcoin blockchain via OpenTimestamps and issues a
-> verifiable receipt. It proves WHEN, not who: a receipt establishes that a file or hash
-> existed at a point in time. It does not establish authorship, ownership, or
-> originality. Records are tamper-evident, not tamper-proof. Orphograph is not a notary
+> Deliver a file with evidence of its exact version. Share the original file through
+> your delivery channel. Submit its locally computed SHA-256 to https://orphograph.com
+> and keep the receipt and available OpenTimestamps proofs. A fresh receipt is pending.
+> The recipient can recompute the file hash to check the bytes. Once independently
+> verified against Bitcoin, the timestamp proves WHEN, not who: matching bytes
+> existed by the attesting block. It does not establish authorship or ownership.
+> Records are tamper-evident, not tamper-proof. Orphograph is not a notary
 > and does not provide legal advice.
 
 Orphograph never receives file contents. Hashing happens on the client; only the
@@ -38,7 +40,8 @@ X-Pack-Token header.
   asset, payee and resource from PAYMENT-REQUIRED. Only resend the same
   request with PAYMENT-SIGNATURE if these match local payment policy.
 - POST https://orphograph.com/api/anchor/paid — paid-only for a single public
-  SHA-256 fingerprint. When enabled, HTTP 402 can quote Base USDC plus
+  SHA-256 fingerprint. Send JSON {"hash_hex":"<64 lowercase hex characters>"} and keep
+  the returned receipt_id and verify_url. When enabled, HTTP 402 can quote Base USDC plus
   XRPL RLUSD if configured; RLUSD is not XRP. An external compatible x402
   client is required to pay on XRPL. The 0.1.7 MCP repository source opts in
   to paid-only single-hash requests using supported USDC networks; it does
@@ -56,7 +59,7 @@ X-Pack-Token header.
 - GET https://orphograph.com/api/verify_output/<receipt_id>?sha256=<64 hex> — check an
   output you received against a receipt, no MCP needed: match for a single anchor, or
   for one leaf of a folder/agent run with an inclusion proof to the anchored root.
-  Shows the output existed by the anchor time, not who produced it or that it is correct
+  A digest match checks the delivered bytes. The Bitcoin time bound requires a confirmed proof.
 
 ## MCP server
 
