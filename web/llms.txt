@@ -98,18 +98,20 @@ make this claim in any certified sense.
 
 ## Independent verification
 
-Every receipt carries an OpenTimestamps proof. The verifier at
-https://orphograph.com/verify/ is MIT-licensed Python (verify.py) that checks the
-proof's structure offline — it makes no network call and does not itself
-consult Bitcoin; run the OpenTimestamps client (ots verify) for the chain
-check. Relaying agents should preserve that distinction. Verification does
-not depend on
-Orphograph's continued existence: with the service gone, the receipt file, the
-proof, and the open-source verifier are sufficient.
+A receipt can be issued before Bitcoin confirmation. If no calendar accepted
+the submission, the receipt has no calendar proof. Keep the original file and
+the receipt bundle, including any upgraded OpenTimestamps (.ots) proof.
+The MIT-licensed Python verifier at https://orphograph.com/verify/ checks the
+file match and proof structure offline; it does not consult Bitcoin. For the
+independent time check, use the OpenTimestamps client (ots verify), the
+matching file or committed root, an upgraded proof, and validated Bitcoin
+chain data. For a folder or run, also keep the applicable inclusion proof.
+That check does not require Orphograph. Pending or missing proofs do not
+establish a Bitcoin time bound.
 
 ## What a receipt does not claim
 
-- It proves WHEN a hash existed — never who created the content, authorship,
+- An independently verified proof shows matching bytes existed by a time — never who created the content, authorship,
   ownership, or originality.
 - It performs no AI-versus-human detection of any kind.
 - It is not court admissibility and not legal advice; Orphograph is not a notary.

@@ -87,3 +87,32 @@ def test_the_checker_flags_a_bare_offline_claim() -> None:
     assert [ok for _, ok in _claims(bare)] == [False]
     assert [ok for _, ok in _claims(fixed)] == [True]
     assert _claims("Download the offline verifier kit.") == []
+
+def test_receipt_portability_names_the_required_evidence() -> None:
+    pages = {
+        "learn.html": ("independently validated Bitcoin chain data", "Pending proofs may never upgrade",
+                       "no fixed number makes a block immutable", "Each file needs its own valid proof path"),
+        "method/architecture.html": ("an upgraded proof and Bitcoin chain data", "Pending or missing proofs",
+                                     "can receive fewer acceptances or none"),
+        "v2/index.html": ("A receipt may be issued before Bitcoin confirmation", "Pending or missing proofs",
+                          "The fingerprint is submitted for timestamping", "proof may still need to upgrade"),
+        "llms.txt": ("an upgraded proof, and validated Bitcoin", "the receipt has no calendar proof"),
+    }
+    for page, required in pages.items():
+        raw = (WEB / page).read_text(encoding="utf-8")
+        visible = _visible_text(raw)
+        for phrase in required:
+            assert phrase in visible, (page, phrase)
+        for unsupported in ("87 bytes", "every receipt verifies", "every receipt ever issued",
+                            "every receipt carries an opentimestamps proof", "reorganized beyond ~6 blocks",
+                            "for any practical purpose, immutable", "if the proof for one is good",
+                            "ensures any single failure is invisible", "the fingerprint goes to bitcoin",
+                            "the same portable, bitcoin-anchored proof of when"):
+            assert unsupported not in visible.lower(), (page, unsupported)
+    landing = (WEB / "v2/index.html").read_text(encoding="utf-8")
+    for attr, name in (("property", "og:description"), ("name", "twitter:description")):
+        assert re.search(
+            rf'<meta {attr}="{name}" content="[^"]*Bitcoin confirmation can remain pending',
+            landing,
+        ), name
+
