@@ -328,9 +328,13 @@ function renderVerdict(rec) {
     ? new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long", day: "numeric" }).format(d)
     : rec.created_at || "the recorded date";
 
-  if (rec.private) {
-    const p = $("#verdict-private");
-    if (p) p.hidden = false;
+  const privateBanner = $("#verdict-private");
+  if (privateBanner) {
+    const isPrivate = rec.private === true;
+    privateBanner.textContent = isPrivate
+      ? "This receipt is private. You are seeing it because you are signed in as its owner."
+      : "";
+    privateBanner.hidden = !isPrivate;
   }
 
   // The /api/verify endpoint re-checks the stored proofs on every request,
