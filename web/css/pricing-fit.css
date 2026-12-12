@@ -1,0 +1,4 @@
+/* Let the pricing grid shrink past the email field's intrinsic width. */
+@media (max-width: 560px) {
+  #tiers .tiers.tiers-4 { grid-template-columns: minmax(0, 1fr); }
+}
