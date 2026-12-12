@@ -29,7 +29,15 @@ def test_docs_name_the_opt_in_and_keep_the_default():
     assert "ORPHO_X402_PAID_ONLY" in (REPO / "mcp" / "README.md").read_text()
 
 
-def test_mcpb_descriptor_digest_is_unchanged():
+def test_mcpb_descriptor_digest_is_pinned_to_its_release():
     server = json.loads((REPO / "mcp" / "server.json").read_text())
-    digests = {p.get("fileSha256") for p in server.get("packages", []) if p.get("fileSha256")}
-    assert digests == {"997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198"}
+    expected_by_version = {
+        "0.1.7": "997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198",
+        "0.1.8": "e174cf40421e5830f0bb8d4614b4c12bab3551ba06fe0b452a9be86e7e1c3ab9",
+    }
+    bundles = [p for p in server["packages"] if p["registryType"] == "mcpb"]
+    assert len(bundles) == 1
+    bundle = bundles[0]
+    version = server["version"]
+    assert bundle["version"] == version
+    assert bundle["fileSha256"] == expected_by_version[version]

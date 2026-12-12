@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orphograph-mcp"
-version = "0.1.7"
-description = "Local stdio MCP server. Submits file hashes for an OpenTimestamps Bitcoin timestamp that may still be pending. Not the free read-only hosted endpoint."
+version = "0.1.8"
+description = "Local stdio sends fingerprints and tool-specific metadata or labels; proofs may still be pending. The hosted endpoint is read-only."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [

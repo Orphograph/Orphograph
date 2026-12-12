@@ -16,7 +16,7 @@
       "url": "https://orphograph.com/mcp"
     }
   ],
-  "version": "0.1.7",
+  "version": "0.1.8",
   "tools": [
     {
       "name": "orphograph_anchor_file",

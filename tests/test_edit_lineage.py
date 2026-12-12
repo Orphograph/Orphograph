@@ -616,7 +616,13 @@ class TestMcpVerifyLineage(unittest.TestCase):
         self.assertEqual(result["depth"], 3)
         self.assertIsNone(result["broken_at"])
         self.assertEqual(result["forks_seen"], [])
-        self.assertIn("does not establish", result["note"])
+        note = result["note"]
+        self.assertIn("reports office timestamps", note)
+        self.assertIn(
+            "does not verify anchor-time ordering, Bitcoin, derivation, "
+            "or whether other versions exist",
+            note,
+        )
         links = [(entry["receipt_id"], entry["link"], entry["checks_ok"])
                  for entry in result["chain"]]
         self.assertEqual(links, [
