@@ -421,7 +421,10 @@ Content-Type: application/json
   </p>
 
   <h3>Auth</h3>
-  <p>None. Receipts are world-readable by ID — the ID itself is the unguessable bearer credential (96 bits of entropy from <code>secrets.token_urlsafe(12)</code>).</p>
+  <p>
+    Public receipts require no sign-in. Private receipts require the
+    authenticated owner's browser session; knowing the ID is not enough.
+  </p>
 
   <h3>Request</h3>
 <pre>GET /api/receipt/XwTULwlh76PcCst9</pre>
@@ -464,7 +467,7 @@ Content-Type: application/json
   <h3>Errors</h3>
   <ul>
     <li><code>400</code> — receipt ID does not match <code>^[A-Za-z0-9_-]{1,64}$</code>.</li>
-    <li><code>404</code> — no receipt exists with that ID.</li>
+    <li><code>404</code> — The receipt is missing or is a private receipt not accessible to you. A 404 response does not distinguish these cases.</li>
   </ul>
 
   <h3>curl</h3>
@@ -508,7 +511,10 @@ print(receipt["status"], receipt.get("btc_pinned_at"))</pre>
   </div>
 
   <h3>Auth</h3>
-  <p>None.</p>
+  <p>
+    Public receipts require no sign-in. Private receipts require the
+    authenticated owner's browser session; knowing the ID is not enough.
+  </p>
 
   <h3>Request</h3>
 <pre>GET /api/verify/XwTULwlh76PcCst9</pre>
@@ -532,7 +538,7 @@ print(receipt["status"], receipt.get("btc_pinned_at"))</pre>
   <h3>Errors</h3>
   <ul>
     <li><code>400</code> — receipt ID does not match the allowed pattern.</li>
-    <li><code>404</code> — receipt not found.</li>
+    <li><code>404</code> — The receipt is missing or is a private receipt not accessible to you. A 404 response does not distinguish these cases.</li>
   </ul>
 
   <h3>curl</h3>
@@ -779,11 +785,11 @@ activity source cannot be read reliably. Activity never changes health.</p>
   <li>Five OTS proof blobs (binary, ~600 bytes each).</li>
 </ul>
 <p>
-  Receipts are world-readable by ID. The ID itself is the bearer
-  credential — anyone you give it to can read the receipt, but the
-  receipt does not bind to any specific identity unless you put your
-  identity into <code>client_label</code>. Pack tokens and API keys are
-  stored only as SHA-256 hashes; we cannot retrieve them after issuance.
+  Anyone with a public receipt ID can read that record without signing in.
+  Knowing the ID alone does not grant access to a private receipt, which
+  requires the authenticated owner's browser session. A receipt does not
+  establish authorship or the truth of a label. Pack tokens and API keys
+  are stored only as SHA-256 hashes; we cannot retrieve them after issuance.
 </p>
 
 <h2 id="versioning">Versioning</h2>
@@ -938,7 +944,10 @@ python3 verify_cli.py receipt.json</code></pre>
 <section class="endpoint" id="get-api-receipt-summary">
   <h2><code>GET /api/receipt/&lt;id&gt;/summary</code></h2>
   <h3>Auth</h3>
-  <p>None.</p>
+  <p>
+    Public receipts require no sign-in. Private receipts require the
+    authenticated owner's browser session; knowing the ID is not enough.
+  </p>
   <h3>Response</h3>
   <p>
     Returns the receipt JSON with extra human-readable fields:
@@ -947,6 +956,8 @@ python3 verify_cli.py receipt.json</code></pre>
     Intended for client UIs that want to show users the precise scope of
     what a receipt is and isn't.
   </p>
+  <h3>Errors</h3>
+  <p><code>404</code> — The receipt is missing or is a private receipt not accessible to you. A 404 response does not distinguish these cases.</p>
 </section>
 
 <section class="endpoint" id="get-api-config">
