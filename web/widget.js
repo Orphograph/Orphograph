@@ -152,7 +152,7 @@
         })
         .then(function (body) {
           if (!body || typeof body !== "object") return;
-          if (body.found !== true) return;
+          if (body.found !== true || body.receipt_id !== receiptId) return;
           if (body.bitcoin_attested === true) {
             setStatus("BITCOIN ATTESTATION REPORTED");
             pill.style.background = "#e6efe5";
