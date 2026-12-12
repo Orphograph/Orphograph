@@ -70,7 +70,7 @@
     <li><a href="#get-api-health"><code>GET /api/health</code></a> — public health snapshot</li>
     <li><a href="#get-api-status"><code>GET /api/status</code></a> — coarse health and activity only</li>
     <li><a href="#get-api-stats"><code>GET /api/stats</code></a> — public counts (privacy-safe)</li>
-    <li><a href="#get-api-badge"><code>GET /api/badge/&lt;id&gt;.svg</code></a> — server-rendered verification badge</li>
+    <li><a href="#get-api-badge"><code>GET /api/badge/&lt;id&gt;.svg</code></a> — server-rendered receipt badge</li>
     <li><a href="#get-api-receipt-zip"><code>GET /api/receipt/&lt;id&gt;.zip</code></a> — download receipt + .ots files as ZIP</li>
     <li><a href="#get-api-receipt-summary"><code>GET /api/receipt/&lt;id&gt;/summary</code></a> — human-readable receipt with disclaimers</li>
     <li><a href="#get-api-config"><code>GET /api/config</code></a> — public config (Stripe URLs, pricing, toggles)</li>
@@ -712,25 +712,20 @@ activity source cannot be read reliably. Activity never changes health.</p>
   <h2>
     <span class="method get">GET</span>
     <span class="path">/api/badge/&lt;receipt_id&gt;.svg</span>
-    <span class="pill planned">planned v0.2</span>
     <a class="anchor-link" href="#get-api-badge">#</a>
   </h2>
   <p class="lede">
-    Planned server-rendered "Anchored to Bitcoin · view receipt" SVG badge,
-    suitable for static embeds in README files, photo portfolios, and
-    galleries where you need an image rather than a script tag.
+    Embed a public receipt badge as an image. This endpoint returns
+    <code>image/svg+xml</code>. The static badge identifies the receipt;
+    it does not report Bitcoin status or independently verify the proof.
   </p>
-  <p>
-    Until v0.2, use the existing JavaScript badge — one line of HTML
-    pastes a live badge that links to the print-friendly receipt page,
-    with no external fetches and no tracking:
-  </p>
-<pre>&lt;script src="https://orphograph.com/badge.js"
-        data-receipt="XwTULwlh76PcCst9"
-        async&gt;&lt;/script&gt;</pre>
-  <p>
-    See the <a href="/badge-demo">badge demo</a> for the live rendered
-    output and tampering notes.
+  <p>Wrap the image in a link to the public receipt, as shown below:</p>
+<pre>&lt;a href="https://orphograph.com/r/XwTULwlh76PcCst9"&gt;
+  &lt;img src="https://orphograph.com/api/badge/XwTULwlh76PcCst9.svg"
+       alt="Orphograph receipt"&gt;
+&lt;/a&gt;</pre>
+  <p>For a dataset, link to its certificate at <code>/certificate/&lt;receipt_id&gt;</code>.
+    See the <a href="/badge-demo">badge demo</a> for live examples and verification notes.
   </p>
 </section>
 

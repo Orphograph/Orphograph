@@ -389,14 +389,13 @@ function initShareBlock(rid) {
     }
   });
 
-  // Embeddable dataset badge — the server renders a folder-aware
-  // "dataset · N files · anchored to Bitcoin" SVG that links here.
+  // The server renders a folder-aware SVG that links to the certificate.
   const badgeUrl = window.location.origin + "/api/badge/" + encodeURIComponent(rid) + ".svg";
   const badgeImg = $("#badge-preview"), embedTa = $("#embed-code"), copyEmbedBtn = $("#copy-embed-btn");
   if (badgeImg) badgeImg.src = badgeUrl;
   if (embedTa) embedTa.value =
-    '<a href="' + receiptUrl + '" rel="noopener" aria-label="Verifiable dataset provenance">\n' +
-    '  <img src="' + badgeUrl + '" alt="Dataset anchored to Bitcoin — Orphograph" height="40">\n' +
+    '<a href="' + receiptUrl + '" rel="noopener" aria-label="View the dataset certificate">\n' +
+    '  <img src="' + badgeUrl + '" alt="Orphograph dataset certificate" height="40">\n' +
     '</a>';
   if (copyEmbedBtn && embedTa) {
     copyEmbedBtn.addEventListener("click", async () => {
@@ -408,7 +407,7 @@ function initShareBlock(rid) {
   if (nativeBtn && "share" in navigator) {
     nativeBtn.hidden = false;
     nativeBtn.addEventListener("click", async () => {
-      try { await navigator.share({ title: "Dataset Provenance Certificate " + rid, text: "A Bitcoin-anchored dataset provenance certificate.", url: receiptUrl }); }
+      try { await navigator.share({ title: "Dataset Provenance Certificate " + rid, text: "View the dataset provenance certificate on Orphograph.", url: receiptUrl }); }
       catch (_) { /* dismissed */ }
     });
   }
