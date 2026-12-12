@@ -79,3 +79,12 @@ def test_actual_public_route_serves_corrected_source(page, base):
     assert status == 200
     assert headers.get_content_type() == "text/html"
     assert body == (WEB / f"{page}.html").read_bytes()
+
+
+def test_homepage_receipt_offer_does_not_promise_a_completed_timestamp(base):
+    status, body, headers = request(base, "/", timeout=5)
+    assert status == 200
+    assert headers.get_content_type() == "text/html"
+    text = claims(body.decode("utf-8"))
+    assert "you get a receipt first. its bitcoin timestamp may still be pending." in text
+    assert "with the time it existed, anchored in bitcoin" not in text
