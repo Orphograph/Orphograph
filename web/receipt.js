@@ -581,8 +581,8 @@ function initShareBlock(rec) {
   if (badgeImg) badgeImg.src = badgeUrl;
   if (embedTa) {
     embedTa.value =
-      '<a href="' + receiptUrl + '" rel="noopener" aria-label="Verifiable proof of existence">\n' +
-      '  <img src="' + badgeUrl + '" alt="Bitcoin-anchored proof of existence" height="32">\n' +
+      '<a href="' + receiptUrl + '" rel="noopener" aria-label="View the Orphograph receipt">\n' +
+      '  <img src="' + badgeUrl + '" alt="Orphograph receipt" height="32">\n' +
       '</a>';
   }
 
@@ -625,7 +625,7 @@ function initShareBlock(rec) {
       try {
         await navigator.share({
           title: "Orphograph receipt " + rid,
-          text: "A verifiable Bitcoin-anchored proof of existence.",
+          text: "View the receipt on Orphograph.",
           url: receiptUrl,
         });
       } catch (_) { /* user dismissed; no-op */ }
