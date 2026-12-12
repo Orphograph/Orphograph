@@ -2,11 +2,10 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
-from urllib.request import urlopen
 
 import pytest
 
-from _srv import server_processes
+from _srv import request, server_processes
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 PAGES = ("experience", "press-kit", "privacy")
@@ -76,7 +75,7 @@ def base(tmp_path_factory):
 
 @pytest.mark.parametrize("page", PAGES)
 def test_actual_public_route_serves_corrected_source(page, base):
-    with urlopen(f"{base}/{page}", timeout=5) as response:
-        assert response.status == 200
-        assert response.headers.get_content_type() == "text/html"
-        assert response.read() == (WEB / f"{page}.html").read_bytes()
+    status, body, headers = request(base, f"/{page}", timeout=5)
+    assert status == 200
+    assert headers.get_content_type() == "text/html"
+    assert body == (WEB / f"{page}.html").read_bytes()
