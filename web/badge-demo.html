@@ -57,7 +57,7 @@
         <span class="panel-label">Snippet</span>
 <pre>&lt;a href="https://orphograph.com/r/ZlZXKD4CGxkOzx-T"&gt;
   &lt;img src="https://orphograph.com/api/badge/ZlZXKD4CGxkOzx-T.svg"
-       alt="Verified on Bitcoin via Orphograph"
+       alt="Orphograph receipt"
        width="300" height="80"&gt;
 &lt;/a&gt;</pre>
       </div>
@@ -66,7 +66,7 @@
         <div class="render">
           <a href="/r/ZlZXKD4CGxkOzx-T">
             <img src="/api/badge/ZlZXKD4CGxkOzx-T.svg"
-                 alt="Verified on Bitcoin via Orphograph"
+                 alt="Orphograph receipt"
                  width="300" height="80">
           </a>
         </div>
@@ -83,7 +83,7 @@
         <span class="panel-label">Snippet</span>
 <pre>&lt;a href="https://orphograph.com/r/ZlZXKD4CGxkOzx-T"&gt;
   &lt;img src="https://orphograph.com/api/badge/ZlZXKD4CGxkOzx-T.svg?variant=dark"
-       alt="Verified on Bitcoin via Orphograph"
+       alt="Orphograph receipt"
        width="300" height="80"&gt;
 &lt;/a&gt;</pre>
       </div>
@@ -92,7 +92,7 @@
         <div class="render">
           <a href="/r/ZlZXKD4CGxkOzx-T">
             <img src="/api/badge/ZlZXKD4CGxkOzx-T.svg?variant=dark"
-                 alt="Verified on Bitcoin via Orphograph"
+                 alt="Orphograph receipt"
                  width="300" height="80">
           </a>
         </div>
@@ -101,26 +101,25 @@
   </section>
 
   <section class="demo-section">
-    <h2>Live-verifying widget</h2>
+    <h2>Widget with office-reported status</h2>
     <div class="section-rule"></div>
     <p>
       A small script that renders an in-page pill and best-effort
-      queries the office for VERIFIED status. If the live status
-      cannot be retrieved from the embedding origin, the pill
-      displays <code class="inline">PENDING</code> and the receipt
-      page remains authoritative.
+      queries the office for its reported Bitcoin attestation status. An unavailable
+      or invalid response displays <code class="inline">STATUS UNKNOWN</code>.
+      The widget does not independently verify any proof.
     </p>
     <div class="split">
       <div class="panel">
         <span class="panel-label">Snippet</span>
-<pre>&lt;script src="https://orphograph.com/widget.js"
+<pre>&lt;script src="https://orphograph.com/widget.js?v=2"
         data-receipt="ZlZXKD4CGxkOzx-T"
         async&gt;&lt;/script&gt;</pre>
       </div>
       <div class="panel">
         <span class="panel-label">Rendered</span>
         <div class="render">
-          <script src="/widget.js?v=1" data-receipt="ZlZXKD4CGxkOzx-T" async></script>
+          <script src="/widget.js?v=2" data-receipt="ZlZXKD4CGxkOzx-T" async></script>
         </div>
       </div>
     </div>
@@ -136,14 +135,14 @@
     <div class="split">
       <div class="panel">
         <span class="panel-label">Snippet</span>
-<pre>[![Verified on Bitcoin via Orphograph](https://orphograph.com/api/badge/ZlZXKD4CGxkOzx-T.svg)](https://orphograph.com/r/ZlZXKD4CGxkOzx-T)</pre>
+<pre>[![Orphograph receipt](https://orphograph.com/api/badge/ZlZXKD4CGxkOzx-T.svg)](https://orphograph.com/r/ZlZXKD4CGxkOzx-T)</pre>
       </div>
       <div class="panel">
         <span class="panel-label">Rendered</span>
         <div class="render">
           <a href="/r/ZlZXKD4CGxkOzx-T">
             <img src="/api/badge/ZlZXKD4CGxkOzx-T.svg"
-                 alt="Verified on Bitcoin via Orphograph">
+                 alt="Orphograph receipt">
           </a>
         </div>
       </div>
@@ -169,7 +168,7 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A completed proof can show that matching bytes existed by a time. A pending receipt does not confirm that timestamp.
   </div>
 </footer>
 

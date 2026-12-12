@@ -8,7 +8,7 @@
 <meta name="description" content="Embed an Orphograph verifier badge on a portfolio, blog, or README. The badge displays the public receipt id and links to the canonical receipt page.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph — Verifier Badge">
-<meta property="og:description" content="Embed a Bitcoin-anchored verifier badge on any page.">
+<meta property="og:description" content="Embed a badge that links to a public Orphograph receipt.">
 <meta property="og:url" content="https://orphograph.com/badge">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -45,8 +45,7 @@
   <p class="pre-label">Verifier Badge</p>
   <h1 class="badge-h1">A small public mark, linked to the receipt.</h1>
   <p class="badge-lede">
-    The badge is a discreet visual cue that a work has been anchored
-    to Bitcoin through the office. It is intended for portfolios,
+    The badge links to a public Orphograph receipt. It is intended for portfolios,
     blogs, and source repositories, where a single click leads to the
     canonical receipt page and the full record of attestations.
   </p>
@@ -55,12 +54,10 @@
     <h2>What the badge does</h2>
     <div class="section-rule"></div>
     <p>
-      The badge is a visual mark that the file behind it has been
-      anchored to the Bitcoin chain through the office. It carries
+      The badge does not confirm a Bitcoin timestamp. It carries
       one piece of information — the public receipt identifier — and
       links to the receipt page at <code class="inline">/r/&lt;id&gt;</code>,
-      where the OpenTimestamps proofs are presented in full and are
-      independently verifiable against the chain. The badge itself
+      where available proofs can be checked independently. The badge itself
       is decorative; the receipt is the instrument.
     </p>
   </section>
@@ -78,26 +75,25 @@
     <p>The pure-SVG form. No JavaScript on the embedding page, no extra fetches, suitable for any static site, RSS reader, or email client.</p>
 <pre class="snippet"><code>&lt;a href="https://orphograph.com/r/{ID}"&gt;
   &lt;img src="https://orphograph.com/api/badge/{ID}.svg"
-       alt="Verified on Bitcoin via Orphograph"
+       alt="Orphograph receipt"
        width="220" height="40"&gt;
 &lt;/a&gt;</code></pre>
 
     <h3>Markdown</h3>
     <p>For source-controlled READMEs and Markdown-rendered blogs.</p>
-<pre class="snippet"><code>[![Verified on Bitcoin via Orphograph](https://orphograph.com/api/badge/{ID}.svg)](https://orphograph.com/r/{ID})</code></pre>
+<pre class="snippet"><code>[![Orphograph receipt](https://orphograph.com/api/badge/{ID}.svg)](https://orphograph.com/r/{ID})</code></pre>
 
-    <h3>HTML widget, with live verification</h3>
+    <h3>HTML widget, with office-reported status</h3>
     <p>
       A script tag that renders a small in-page pill after itself.
       The widget reads the receipt id from its
       <code class="inline">data-receipt</code> attribute, validates
       it, draws a cream-and-serif pill, and best-effort queries the
-      office for a live VERIFIED status. If the live check is
-      unavailable from the embedding origin, the pill displays
-      <code class="inline">PENDING</code> and the receipt page
-      remains the authoritative source.
+      office for its reported Bitcoin attestation status. An unavailable
+      or invalid response displays <code class="inline">STATUS UNKNOWN</code>.
+      The widget does not independently verify any proof.
     </p>
-<pre class="snippet"><code>&lt;script src="https://orphograph.com/widget.js"
+<pre class="snippet"><code>&lt;script src="https://orphograph.com/widget.js?v=2"
         data-receipt="{ID}"
         async&gt;&lt;/script&gt;</code></pre>
   </section>
@@ -108,8 +104,7 @@
     <p>
       The badge is a visual reference and not itself an attestation.
       The verifiable instrument is the receipt at
-      <code class="inline">/r/&lt;id&gt;</code>, which presents the
-      five OpenTimestamps attestations and the on-chain commitment.
+      <code class="inline">/r/&lt;id&gt;</code>, where proof status is shown and completed proofs can be downloaded.
       A reader who wishes to confirm a badge follows its link and
       reads the receipt; the MIT-licensed verifier checks the receipt's
       structure offline, and an OpenTimestamps client confirms the
@@ -151,13 +146,13 @@
     <div class="demo-box">
       <a href="/r/ZlZXKD4CGxkOzx-T">
         <img src="/api/badge/ZlZXKD4CGxkOzx-T.svg"
-             alt="Verified on Bitcoin via Orphograph"
+             alt="Orphograph receipt"
              width="300" height="80">
       </a>
     </div>
-    <p>The same receipt rendered with the live-verifying widget:</p>
+    <p>The same receipt rendered with the status widget:</p>
     <div class="demo-box">
-      <script src="/widget.js?v=1" data-receipt="ZlZXKD4CGxkOzx-T" async></script>
+      <script src="/widget.js?v=2" data-receipt="ZlZXKD4CGxkOzx-T" async></script>
     </div>
     <p>
       A full side-by-side gallery, with light and dark variants and
@@ -196,7 +191,7 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A completed proof can show that matching bytes existed by a time. A pending receipt does not confirm that timestamp.
   </div>
 </footer>
 

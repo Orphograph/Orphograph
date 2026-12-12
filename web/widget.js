@@ -6,9 +6,9 @@
 //           async></script>
 //
 // Renders a small, cream-and-serif pill right after the <script> tag.
-// The pill shows the seal, the truncated receipt id, and a status —
-// PENDING by default, upgraded to VERIFIED if /api/verify/<id> answers
-// 200 with a sufficient calendar count. Clicking the pill opens the
+// The pill shows the seal, truncated receipt id, and office-reported
+// Bitcoin attestation status, or UNKNOWN when that status is unavailable.
+// Clicking the pill opens the
 // canonical receipt page at /r/<id>.
 //
 // Defensive design:
@@ -18,7 +18,7 @@
 //     strings; the DOM is built with createElement and textContent.
 //     The widget NEVER writes innerHTML.
 //   - The verification fetch is best-effort. Any non-200, network
-//     failure, or CORS rejection leaves the badge in the PENDING state
+//     failure, or CORS rejection leaves the badge in the STATUS UNKNOWN state
 //     and the receipt page remains the authoritative instrument.
 //   - No cookies, no analytics beacon, no third-party calls.
 //   - Stdlib JavaScript only. No framework, no build step.
@@ -73,8 +73,6 @@
   wrapper.href = receiptUrl;
   wrapper.target = "_blank";
   wrapper.rel = "noopener";
-  wrapper.setAttribute("aria-label",
-    "Verified on Bitcoin via Orphograph. View the receipt.");
   wrapper.style.cssText = [
     "display: inline-flex",
     "align-items: center",
@@ -86,7 +84,7 @@
     "color: #14110d",
     "font: 500 13px/1.3 'EB Garamond', 'Iowan Old Style', Georgia, serif",
     "text-decoration: none",
-    "white-space: nowrap",
+    "flex-wrap: wrap",
     "max-width: 100%",
     "vertical-align: middle",
     "box-shadow: 0 1px 2px rgba(60,40,20,0.06)"
@@ -102,7 +100,7 @@
   wrapper.appendChild(seal);
 
   var label = document.createElement("span");
-  label.textContent = "Verified on Bitcoin via Orphograph";
+  label.textContent = "Orphograph receipt";
   label.style.cssText = "font-family:'EB Garamond',Georgia,serif;";
   wrapper.appendChild(label);
 
@@ -117,7 +115,6 @@
   wrapper.appendChild(idEl);
 
   var pill = document.createElement("span");
-  pill.textContent = "PENDING";
   pill.style.cssText = [
     "margin-left: 4px",
     "padding: 2px 8px",
@@ -128,6 +125,12 @@
     "letter-spacing: 0.08em",
     "text-transform: uppercase"
   ].join("; ");
+  function setStatus(text) {
+    pill.textContent = text;
+    wrapper.setAttribute("aria-label",
+      "Orphograph receipt. " + text.charAt(0) + text.slice(1).toLowerCase() + ". View the receipt.");
+  }
+  setStatus("STATUS UNKNOWN");
   wrapper.appendChild(pill);
 
   // ── Insert directly after the script tag ─────────────────────────────
@@ -138,10 +141,8 @@
     parent.appendChild(wrapper);
   }
 
-  // ── Live verification (best-effort, CORS-permitting) ─────────────────
-  // If /api/verify returns 200 and reports five calendar attestations,
-  // upgrade the pill to VERIFIED. Any error path leaves PENDING in place;
-  // the receipt page at /r/<id> remains the authoritative instrument.
+  // Read office-reported status only. Calendar acceptance is not
+  // Bitcoin confirmation, and the widget does not verify a proof.
   try {
     if (typeof fetch === "function") {
       fetch(verifyUrl, { method: "GET", credentials: "omit", mode: "cors" })
@@ -152,14 +153,15 @@
         .then(function (body) {
           if (!body || typeof body !== "object") return;
           if (body.found !== true) return;
-          var ok = typeof body.calendars_ok === "number" ? body.calendars_ok : 0;
-          if (ok >= 1) {
-            pill.textContent = "VERIFIED";
+          if (body.bitcoin_attested === true) {
+            setStatus("BITCOIN ATTESTATION REPORTED");
             pill.style.background = "#e6efe5";
             pill.style.color = "#3a6a4c";
+          } else if (body.bitcoin_attested === false) {
+            setStatus("NO ATTESTATION REPORTED");
           }
         })
-        .catch(function () { /* graceful: leave as PENDING */ });
+        .catch(function () { /* graceful: leave as STATUS UNKNOWN */ });
     }
   } catch (_e) { /* graceful */ }
 })();
