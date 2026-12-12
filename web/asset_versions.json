@@ -476,8 +476,8 @@
     "sha256": "06a6d95395f56f3aa6e1ea4e536187eb6fa2393089f07b1f1b0cc502874f730b"
   },
   "/status-page.js": {
-    "version": "1",
-    "sha256": "42a1611dbbe5f75be3a5f9ae17f9fac68a9710f7229f4448fedd9364d8c5fbff"
+    "version": "2",
+    "sha256": "0da568776f8c1268ded5114a5baf11bb6a52224adb16513cbd6737b50a2b337a"
   },
   "/status.css": {
     "version": "1",

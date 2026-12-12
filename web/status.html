@@ -5,9 +5,9 @@
 <title>Orphograph — Service status and transparency record</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A plain-English summary of how the office monitors itself, how a visitor or customer can verify the live state of the service, and where the public record of recent automated checks lives.">
+<meta name="description" content="What a browser health check can show, where to find dated public probe results, and how to check receipt evidence separately.">
 <meta property="og:title" content="Orphograph — Service status">
-<meta property="og:description" content="The office's transparency record: health checks, verifier integrity, and on-chain attestation.">
+<meta property="og:description" content="A browser health check, public probe logs, and tools for checking receipt evidence.">
 <meta property="og:url" content="https://orphograph.com/status">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -57,42 +57,42 @@
   <p class="status-kicker">Status &middot; Transparency record</p>
   <h1>How the office watches itself.</h1>
   <p class="arch-lede">
-    A service that issues notarial records about other people's files should be willing to publish its own. This page describes, in plain English, the three independent checks the office runs against itself, where the results live, and how a visitor can confirm the live state without trusting anything on this page.
+    This page explains what your browser can check, where to find public probe results, and how to verify a receipt separately.
   </p>
 
   <section>
     <h2>1 &middot; Live state, right now</h2>
     <div class="arch-rule"></div>
-    <p>The strip below updates on page load by hitting the public health endpoint from your own browser. If the endpoint is reachable you will see <span class="status-pill ok">reachable</span>; if not, <span class="status-pill fail">unreachable</span>. The check happens in your browser; the office sees only that you loaded the endpoint, the same way any visitor would.</p>
+    <p>This check runs once from your browser. A healthy result means the endpoint returned HTTP 200 with a JSON health response reporting <code>ok: true</code>. A missing or unreadable response does not establish a service outage.</p>
     <div class="status-grid">
       <div class="label">Service endpoint</div>
       <div class="value"><code>https://orphograph.com/api/health</code></div>
       <div class="label">Last response</div>
-      <div class="value"><span id="status-pill" class="status-pill pending">checking</span> <span id="status-detail"></span></div>
+      <div class="value"><span id="status-pill" role="status" class="status-pill pending">checking</span> <span id="status-detail"></span></div>
       <div class="label">Round-trip from your browser</div>
       <div class="value" id="status-rtt">&mdash;</div>
     </div>
   </section>
 
   <section>
-    <h2>2 &middot; The three independent checks</h2>
+    <h2>2 &middot; Public checks and their scope</h2>
     <div class="arch-rule"></div>
 
-    <p><strong>Continuous probe (every five minutes).</strong> A small process running on the founder's machine fetches <code>/</code> and <code>/api/health</code> every five minutes. On the second consecutive failure it asks the host to restart the production machine; on the third it raises an alert. The probe writes a per-tick record to an append-only log; the script is the one anyone can audit at <code>scripts/orphograph_watchdog.py</code> in the public repository.</p>
+    <p><strong>Off-host probe.</strong> The <a href="https://github.com/Orphograph/Orphograph/actions/workflows/uptime.yml">public GitHub workflow</a> checks the health response and verifier download from a separate runner. Check the timestamp on each result. A past run does not establish current availability or receipt processing.</p>
 
-    <p><strong>On-demand transparency probe.</strong> A workflow runs against the live site from a different network than the founder's machine and verifies that every documented page returns 200 OK and that the served HTML contains none of the deny-listed terms. The workflow is at <code>.github/workflows/pii_probe.yml</code> and may be re-run by anyone with repository access; results land in the public Actions log.</p>
+    <p><strong>Transparency probe.</strong> The <a href="https://github.com/Orphograph/Orphograph/actions/workflows/pii_probe.yml">public workflow</a> checks a configured list of routes and searches their HTML for disallowed terms. It does not cover every route.</p>
 
-    <p><strong>Daily on-chain attestation.</strong> Each day the repository's working state is hashed into a Merkle root and the root is submitted to OpenTimestamps, which commits it to the Bitcoin chain. The receipt history is recorded locally with the founder; the on-chain commitments are recoverable by anyone from the Bitcoin block at the recorded time. This is the same instrument the office sells to customers, applied to the office's own working set.</p>
+    <p><strong>Timestamp evidence.</strong> Verify an individual receipt against its proof. A pending receipt or a script in the repository does not establish a confirmed Bitcoin timestamp or a daily attestation cadence.</p>
   </section>
 
   <section>
-    <h2>3 &middot; How a visitor can confirm the office without trusting this page</h2>
+    <h2>3 &middot; Check these results independently</h2>
     <div class="arch-rule"></div>
-    <p>The office does not ask anyone to trust the strip in section 1. Three steps reproduce the public state without any reference to this page:</p>
+    <p>You can make your own health request, see what public probes observed, and verify a receipt separately:</p>
     <ol>
-      <li>Open a terminal and run <code>curl -sS -o /dev/null -w "%{http_code}\n" https://orphograph.com/api/health</code>. A response code of 200 confirms the service is reachable.</li>
-      <li>Inspect the public source. The repository contains the watchdog script, the transparency-probe workflow, and the verifier itself. None of the three depend on any service the office runs.</li>
-      <li>For a customer with a receipt: run the MIT verifier under <code>dist/orphograph-verify/</code>. It reads the receipt and reproduces the Bitcoin proof locally with no call to the office.</li>
+      <li>Open a terminal and run <code>curl -sS -i https://orphograph.com/api/health</code>. HTTP 200 means an endpoint answered that request. Check the response body for a JSON health result before inferring more.</li>
+      <li>Inspect the public source. The repository contains the public probe workflows and verifier. A workflow file describes the check; its dated run log shows what was observed.</li>
+      <li>For receipt verification, use the <a href="/dist/orphograph-verify.zip">standalone verifier</a> with your saved proof files. A completed proof can be checked against Bitcoin without contacting Orphograph.</li>
     </ol>
 
     <div class="self-check-block">
@@ -109,9 +109,8 @@
       </thead>
       <tbody>
         <tr><td>Live health endpoint</td><td><code>orphograph.com/api/health</code></td></tr>
-        <tr><td>Continuous-probe script</td><td><code>github.com/Orphograph/Orphograph &mdash; scripts/orphograph_watchdog.py</code></td></tr>
+        <tr><td>Off-host probe logs</td><td><a href="https://github.com/Orphograph/Orphograph/actions/workflows/uptime.yml">Public GitHub Actions runs</a></td></tr>
         <tr><td>Transparency probe</td><td><code>github.com/Orphograph/Orphograph &mdash; .github/workflows/pii_probe.yml</code></td></tr>
-        <tr><td>Daily auto-anchor script</td><td><code>github.com/Orphograph/Orphograph &mdash; scripts/auto_anchor_repo.py</code></td></tr>
         <tr><td>Open-source verifier</td><td><code>github.com/Orphograph/Orphograph &mdash; dist/orphograph-verify/</code></td></tr>
         <tr><td>Public deploy log</td><td><code>github.com/Orphograph/Orphograph/actions</code></td></tr>
         <tr><td>Offline verifier kit</td><td><code>orphograph.com/dist/orphograph-verify.zip</code></td></tr>
@@ -122,7 +121,7 @@
   <section>
     <h2>5 &middot; Disclosures</h2>
     <div class="arch-rule"></div>
-    <p>The office uses one hosting provider, one transactional-mail provider, one payment processor, and one optional cryptocurrency payment processor, listed at <a href="/legal/" class="link-confirm">/legal/</a>. An outage at any of these may affect the office's ability to issue new receipts. Already-issued receipts do not depend on the office for verification &mdash; that is the property the protocol is designed to provide.</p>
+    <p>The office uses one hosting provider, one transactional-mail provider, one payment processor, and one optional cryptocurrency payment processor, listed at <a href="/legal/" class="link-confirm">/legal/</a>. An outage at any of these may affect the office's ability to issue new receipts. If you have saved a completed proof, you can verify it against Bitcoin without contacting Orphograph.</p>
     <p>Security findings and policy questions belong at <a href="mailto:security@orphograph.com" class="link-confirm">security@orphograph.com</a>; everything else at <a href="mailto:hello@orphograph.com" class="link-confirm">hello@orphograph.com</a>. No personal email address of any individual operator is published as a formal channel; see <a href="https://github.com/Orphograph/Orphograph/blob/master/SECURITY.md" class="link-confirm">SECURITY.md</a>.</p>
   </section>
 
@@ -134,12 +133,12 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified Bitcoin proof shows that matching bytes existed by the time evidenced by the proof. A pending receipt or a fingerprint match alone does not establish that time. This is not legal advice.
   </div>
   <div class="wrap legal-links"><a href="/terms">Terms</a> &#183; <a href="/privacy">Privacy</a></div>
 </footer>
 
-<script src="/status-page.js?v=1" defer></script>
+<script src="/status-page.js?v=2" defer></script>
 
 <script src="/assets/event.js?v=1" defer></script>
 </body>
