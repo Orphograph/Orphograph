@@ -69,6 +69,8 @@ jobs:
         run: python3 tools/generate_price_copy.py
       - name: Check matching MCP source versions
         run: python3 tools/check_mcp_release.py
+      - name: Exercise source privacy scanner with public synthetic policy
+        run: python3 -I tools/check_public_privacy.py all --fixture --policy-file tests/fixtures/synthetic_source_privacy.json
       - name: Compile check every server module
         run: python3 -m py_compile server/*.py
       - name: Run pytest (same command as the deploy gate)
