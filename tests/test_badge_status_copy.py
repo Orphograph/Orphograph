@@ -39,12 +39,17 @@ setImmediate(()=>{
 
 
 @pytest.mark.parametrize("reply,expected", [
-    ({"found":True,"calendars_ok":1,"bitcoin_attested":False}, "NO ATTESTATION REPORTED"),
-    ({"found":True,"calendars_ok":5,"bitcoin_attested":False}, "NO ATTESTATION REPORTED"),
-    ({"found":True,"calendars_ok":0,"bitcoin_attested":True}, "BITCOIN ATTESTATION REPORTED"),
-    ({"found":True,"calendars_ok":5}, "STATUS UNKNOWN"),
-    ({"found":True,"calendars_ok":5,"bitcoin_attested":"true"}, "STATUS UNKNOWN"),
+    ({"receipt_id":"ZlZXKD4CGxkOzx-T","found":True,"calendars_ok":1,"bitcoin_attested":False}, "NO ATTESTATION REPORTED"),
+    ({"receipt_id":"ZlZXKD4CGxkOzx-T","found":True,"calendars_ok":5,"bitcoin_attested":False}, "NO ATTESTATION REPORTED"),
+    ({"receipt_id":"ZlZXKD4CGxkOzx-T","found":True,"calendars_ok":0,"bitcoin_attested":True}, "BITCOIN ATTESTATION REPORTED"),
+    ({"receipt_id":"ZlZXKD4CGxkOzx-T","found":True,"calendars_ok":5}, "STATUS UNKNOWN"),
+    ({"receipt_id":"ZlZXKD4CGxkOzx-T","found":True,"calendars_ok":5,"bitcoin_attested":"true"}, "STATUS UNKNOWN"),
     ({"found":False,"bitcoin_attested":True}, "STATUS UNKNOWN"),
+    ({"receipt_id":"another-receipt","found":True,"bitcoin_attested":True}, "STATUS UNKNOWN"),
+    ({"found":True,"bitcoin_attested":True}, "STATUS UNKNOWN"),
+    ({"receipt_id":"another-receipt","found":True,"bitcoin_attested":False}, "STATUS UNKNOWN"),
+    ({"receipt_id":"zlZXKD4CGxkOzx-T","found":True,"bitcoin_attested":True}, "STATUS UNKNOWN"),
+    ({"receipt_id":"ZlZXKD4CGxkOzx-T ","found":True,"bitcoin_attested":True}, "STATUS UNKNOWN"),
     ("404", "STATUS UNKNOWN"),
     ("network", "STATUS UNKNOWN"),
     ("invalid-json", "STATUS UNKNOWN"),
@@ -69,5 +74,5 @@ def test_embed_examples_do_not_claim_proof_completion(page):
     text = (ROOT / "web" / page).read_text()
     assert "Verified on Bitcoin" not in text
     assert 'alt="Orphograph receipt"' in text
-    assert "widget.js?v=2" in text
+    assert "widget.js?v=3" in text
     assert "does not independently verify" in text
