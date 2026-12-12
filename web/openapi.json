@@ -139,12 +139,12 @@
       "get": {
         "operationId": "verifyReceipt",
         "security": [],
-        "summary": "Receipt status from the office's record (free, no account).",
-        "description": "Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
+        "summary": "Receipt status from the office's record (no account for public receipts).",
+        "description": "Public receipts require no sign-in. Private receipts require the authenticated owner's browser session. Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
           "200": {"description": "Receipt found.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerifyResponse"}}}},
-          "404": {"description": "No receipt with that id (private receipts answer the same way to everyone but their owner)."}
+          "404": {"description": "Not found, or a private receipt not accessible to this requester. A 404 response does not distinguish these cases."}
         }
       }
     },
@@ -213,10 +213,11 @@
         "operationId": "getReceipt",
         "security": [],
         "summary": "The receipt record (same body as /api/verify/{receipt_id}).",
+        "description": "Public receipts require no sign-in. Private receipts require the authenticated owner's browser session.",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
           "200": {"description": "Receipt found.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerifyResponse"}}}},
-          "404": {"description": "No receipt with that id."}
+          "404": {"description": "Not found, or a private receipt not accessible to this requester. A 404 response does not distinguish these cases."}
         }
       }
     },
