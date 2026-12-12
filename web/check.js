@@ -3,7 +3,7 @@
  * Whoever receives an output (a reply, a report, one step of an agent run)
  * checks it against a receipt in their own browser. The text or file is
  * hashed here and never sent; only the receipt id is used to fetch the
- * public record, and every hash in that record is recomputed, not believed.
+ * receipt record, which supplies the comparison fingerprint.
  *
  * The rules mirror mcp/orphograph_mcp.py tool_verify_output exactly
  * (tests/test_check_page.py runs both on the same fixtures):
@@ -12,8 +12,7 @@
  *                  node = sha256(0x01 || left || right), a lone last node promoted
  *                  the rebuilt root must equal the anchored hash, then the
  *                  digest must sit in a leaf whose path binds it.
- * It shows the output existed by the anchor time. It does not show who
- * produced it or that it is correct.
+ * This compares fingerprints, not Bitcoin timestamps, authorship, or accuracy.
  */
 (function () {
   "use strict";
@@ -247,14 +246,16 @@
     } else if (good) {
       setText(verdict, res.kind === "run"
         ? "Match. This exact output is " + res.matched_paths.join(", ") + " of a run of " + res.leaf_count + " anchored together."
-        : "Match. This exact output is what the receipt anchored.");
+        : "Match. This output matches the fingerprint recorded in the receipt.");
     } else {
       setText(verdict, "No match. " + (res.reason || "The hashes differ."));
     }
     var rows = [];
     if (res.ok) {
-      rows.push(["Anchored at", res.anchored_at_utc || "unknown"]);
-      rows.push(["In a Bitcoin block", res.btc_pinned_at_utc ? "yes, by " + res.btc_pinned_at_utc : "not yet; Bitcoin confirmation has taken from about an hour to several days"]);
+      rows.push(["Recorded by the office", res.anchored_at_utc || "Time not reported"]);
+      rows.push(["Office-reported Bitcoin status", res.btc_pinned_at_utc
+        ? "Pin observation: " + res.btc_pinned_at_utc + ". Not independently verified here."
+        : "No pin observation reported. Not independently verified here."]);
     }
     if (res.checked) rows.push(["Checked", res.checked]);
     if (res.output_sha256_hex) rows.push(["Your output's SHA-256", res.output_sha256_hex]);

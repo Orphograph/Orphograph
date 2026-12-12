@@ -190,13 +190,13 @@ def test_check_page_is_served_with_get_and_head_alike(server):
     h_status, h_body, h_headers = _srv.request(server, "/check", "HEAD")
     assert g_status == 200 and h_status == 200 and h_body in (b"", "")
     body = g_body.decode() if isinstance(g_body, bytes) else g_body
-    assert '<script src="/check.js?v=1"></script>' in body and "<script>" not in body
+    assert '<script src="/check.js?v=2"></script>' in body and "<script>" not in body
     for name in ("Content-Security-Policy", "Strict-Transport-Security"):
         assert g_headers.get(name) and g_headers.get(name) == h_headers.get(name), name
 
 
 def test_check_script_is_the_pinned_file(server):
-    status, body, _ = _srv.request(server, "/check.js?v=1")
+    status, body, _ = _srv.request(server, "/check.js?v=2")
     assert status == 200
     data = body if isinstance(body, bytes) else body.encode()
     pin = json.loads((ROOT / "web/asset_versions.json").read_text())["/check.js"]

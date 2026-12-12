@@ -153,7 +153,7 @@
         "operationId": "verifyOutput",
         "security": [],
         "summary": "Check an output you received against a receipt (free, no account).",
-        "description": "Send the SHA-256 of the output, computed by you. For a single anchor, match is true when it equals the anchored hash. For a folder or agent-run anchor, match is true when it equals one leaf's file digest; the answer then carries an inclusion proof for that leaf (RFC 6962 node hashing, the same proof /api/inclusion_proof serves) that you can recompute to anchored_hash_sha256 offline. When the receipt's paths are not visible to you, path_visible is false and the path is withheld; the proof starts from leaf_hex. A mismatch is still a 200 with match false. Shows this exact output existed by the anchor time. It does not show who produced it or that it is correct.",
+        "description": "Send the SHA-256 of the output, computed by you. For a single anchor, match is true when it equals the anchored hash. For a folder or agent-run anchor, match is true when it equals one leaf's file digest; the answer then carries an inclusion proof for that leaf (RFC 6962 node hashing, the same proof /api/inclusion_proof serves) that you can recompute to anchored_hash_sha256 offline. When the receipt's paths are not visible to you, path_visible is false and the path is withheld; the proof starts from leaf_hex. A mismatch is still a 200 with match false. A match compares your digest with the office's receipt record. It does not verify Bitcoin confirmation or time of existence, or establish who produced the output or whether it is correct.",
         "parameters": [
           {"$ref": "#/components/parameters/ReceiptId"},
           {"name": "sha256", "in": "query", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"}, "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "description": "SHA-256 of the output, 64 hex characters (any case)."}
@@ -428,7 +428,7 @@
           "kind": {"type": "string", "enum": ["single", "folder"]},
           "output_sha256_hex": {"type": "string", "description": "The sha256 you sent, lowercased."},
           "anchored_hash_sha256": {"type": ["string", "null"], "description": "The anchored hash: the fingerprint itself, or the folder's Merkle root."},
-          "anchored_at_utc": {"type": "string"},
+          "anchored_at_utc": {"type": "string", "description": "The office-recorded receipt creation time, not an independently verified time of existence."},
           "btc_pinned_at_utc": {"type": ["string", "null"], "description": "When the office observed the Bitcoin pin; not the block timestamp."},
           "calendars_ok": {"type": "integer"},
           "receipt_url": {"type": "string"},
