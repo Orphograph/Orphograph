@@ -58,7 +58,7 @@
         "operationId": "anchorFingerprintBatch",
         "security": [],
         "summary": "Anchor up to 50 SHA-256 fingerprints in one request.",
-        "description": "No credentials are required. An anonymous batch with at least one valid item uses one slot from the same free allowance as POST /api/anchor: three slots per IP prefix, with one slot refilling about every eight hours. An all-invalid batch uses no slot. Each valid item is attempted independently and can receive its own receipt; this is not a single Merkle commitment. Active Standing Order credentials bypass the free limit. Pack tokens consume one credit per submitted item while credits remain. This route does not offer x402.",
+        "description": "No credentials are required. An anonymous batch with at least one valid item uses one slot from the same free allowance as POST /api/anchor: three slots per IP prefix, with one slot refilling about every eight hours. An all-invalid batch uses no slot. Each valid item is attempted independently and can receive its own receipt; this is not a single Merkle commitment. Active Standing Order credentials bypass the free limit. Pack tokens consume one credit per submitted item while credits remain. This route does not offer x402. A response timeout or disconnect leaves the earlier outcome unknown. An identical anonymous retry is a new submission and may use another slot and create new receipts.",
         "parameters": [
           {"name": "X-Pack-Token", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Optional Pack claim code. If no active Standing Order applies, available credits are used per item."},
           {"name": "X-Orpho-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Optional key for an active Standing Order subscription."}
@@ -74,7 +74,7 @@
         },
         "responses": {
           "200": {
-            "description": "Batch processed, possibly with per-item errors. Top-level ok does not mean that every item succeeded. Calendar acceptance is not Bitcoin confirmation.",
+            "description": "Batch processed, possibly with per-item errors or zero successful items. Check succeeded and each item’s ok field. Calendar acceptance is not Bitcoin confirmation.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BatchAnchorResponse"}}}
           },
           "400": {"description": "Invalid JSON body, body size, or hashes array; no work was submitted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},

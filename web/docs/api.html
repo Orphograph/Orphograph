@@ -371,12 +371,11 @@ def anchor(path):
   <h3>Request</h3>
 <pre>POST /api/anchor/batch
 Content-Type: application/json
-X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
 
 {
   "hashes": [
-    {"hash_hex": "abc1…", "sha512_hex": "def1…", "client_label": "img_001.jpg"},
-    {"hash_hex": "abc2…", "sha512_hex": "def2…", "client_label": "img_002.jpg"}
+    {"hash_hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},
+    {"hash_hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   ]
 }</pre>
   <p>
@@ -394,6 +393,9 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
     {"index": 1, "ok": true,  "receipt_id": "def...", "created_at": "...", "calendars_ok": 5, "calendars_total": 5, "calendars_distinct_ok": 4, "calendars_distinct_total": 4, "low_redundancy": false, "client_label": "img_002.jpg"}
   ]
 }</pre>
+
+  <p>Read <code>succeeded</code> and each item’s <code>ok</code> field. HTTP 200 and top-level <code>ok: true</code> can accompany zero successful items, for example if you sent bare strings instead of item objects.</p>
+  <p>If the response times out or the connection drops, some receipts may already exist. Save any receipt IDs you received and reconcile the attempt before retrying. An identical anonymous retry is a new submission: it may use another slot and create new receipts.</p>
 
   <h3>Errors</h3>
   <ul>
