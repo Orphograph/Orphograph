@@ -13,13 +13,15 @@ def test_subscription_does_not_link_directly_to_pack_checkout():
 def test_subscription_calls_crypto_a_separate_one_time_product():
     assert 'href="#pack-of-two-hundred"' in FEATURED
     assert 'separate one-time $20 Pack of Two Hundred' in FEATURED
-    assert "It does not start a subscription." in FEATURED
+    assert "for that pack, not a subscription." in FEATURED
+    assert 'aria-label="Pay with crypto for the one-time $20 pack"' in FEATURED
 
 
 def test_pack_anchor_stays_at_the_correct_product():
-    pack = PAGE.split('id="pack-of-two-hundred"', 1)[1]
+    before, pack = PAGE.split('id="pack-of-two-hundred"', 1)
     assert PAGE.count('id="pack-of-two-hundred"') == 1
-    assert pack.index('Pack of Two Hundred') < pack.index(SKU)
+    assert 'Pack of Two Hundred</div>' in before.rsplit('<div class="tier">', 1)[-1]
+    assert 'no subscription.' in pack[:pack.index(SKU)]
     assert "200 anchor credits" in pack[:pack.index(SKU)]
 
 
