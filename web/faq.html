@@ -23,18 +23,18 @@
   "@type": "FAQPage",
   "mainEntity": [
     {"@type":"Question","name":"Does the file leave my machine?","acceptedAnswer":{"@type":"Answer","text":"No. The browser computes the file's SHA-256 and SHA-512 fingerprints locally and only those fingerprints are submitted. The SHA-256 is what the calendars commit to Bitcoin; the SHA-512 sibling is recorded in the receipt as cryptanalytic diversity and is not itself anchored. The file is never transmitted."}},
-    {"@type":"Question","name":"What does the receipt prove?","acceptedAnswer":{"@type":"Answer","text":"That a file with this fingerprint existed by the time of the recorded Bitcoin block. Nothing is claimed about authorship, ownership, originality, or content."}},
-    {"@type":"Question","name":"Why Bitcoin?","acceptedAnswer":{"@type":"Answer","text":"Bitcoin has not reorganized beyond a handful of blocks in sixteen years. A block from an hour ago is, for any practical purpose, immutable. Orphograph commits to that chain via the OpenTimestamps protocol, which aggregates many fingerprints into a single transaction so the marginal cost per anchor is effectively zero."}},
-    {"@type":"Question","name":"How is the receipt verified later?","acceptedAnswer":{"@type":"Answer","text":"Two tools, and it is worth knowing which does what. Our published one-hundred-line MIT verifier checks a receipt's structure offline: that each .ots proof is well-formed and commits to the receipt's hash. It makes no network call, so it does not itself consult Bitcoin. The OpenTimestamps client (ots verify) is what reads the chain and confirms the timestamp is in a block. Neither tool requires Orphograph; if this office were to close, every receipt remains independently checkable with both."}},
-    {"@type":"Question","name":"How long does it take?","acceptedAnswer":{"@type":"Answer","text":"Calendar attestations are immediate; a receipt is issued within a few seconds in a pending status. The calendars aggregate fingerprints in batches, and commitment to a Bitcoin block confirms from about an hour to several days later, at which point the receipt progresses to pinned. The receipt remains valid throughout that interval; the second notice formalizes the on-chain commitment."}},
-    {"@type":"Question","name":"What if the file is renamed or modified later?","acceptedAnswer":{"@type":"Answer","text":"Any change to the file produces a different fingerprint and therefore would not verify against the original receipt. The receipt attests to the exact bytes that were present at the time of anchoring; nothing more, nothing less."}},
-    {"@type":"Question","name":"Can the receipt be used in court?","acceptedAnswer":{"@type":"Answer","text":"Orphograph issues no opinion on evidentiary admissibility. The receipt is a mathematical attestation that a fingerprint existed by a given block, verifiable against the public Bitcoin chain. How a given jurisdiction weighs that attestation is a matter for counsel."}},
-    {"@type":"Question","name":"Is there an account requirement?","acceptedAnswer":{"@type":"Answer","text":"The free tier requires no account. Paid tiers use email-based sign-in for the receipt vault and unlimited anchoring; no password is created or stored."}},
+    {"@type":"Question","name":"What does the receipt prove?","acceptedAnswer":{"@type":"Answer","text":"A receipt records a fingerprint and the status reported by Orphograph. A file match checks the fingerprint against the receipt. A matching OpenTimestamps proof independently verified against Bitcoin shows that those bytes existed by the time evidenced by the proof. It does not establish authorship, ownership, originality or truth."}},
+    {"@type":"Question","name":"Why Bitcoin?","acceptedAnswer":{"@type":"Answer","text":"OpenTimestamps batches many commitments into a Bitcoin transaction. A matching, completed proof can be independently checked against a Bitcoin node. Bitcoin confirmation is separate from calendar acceptance and is not a guarantee of absolute finality."}},
+    {"@type":"Question","name":"How is the receipt verified later?","acceptedAnswer":{"@type":"Answer","text":"Use the original file and receipt to compare the fingerprint. The legacy Python script checks local digests and available proof headers, not the full proof or Bitcoin. To verify the timestamp separately, check the matching upgraded OpenTimestamps proof against a Bitcoin node. See the independent verification guide."}},
+    {"@type":"Question","name":"How long does it take?","acceptedAnswer":{"@type":"Answer","text":"A receipt may be issued while the Bitcoin proof is pending. Calendar acceptance is not Bitcoin confirmation. Timing varies. Check the receipt status and save a fresh proof bundle when it upgrades."}},
+    {"@type":"Question","name":"What if the file is renamed or modified later?","acceptedAnswer":{"@type":"Answer","text":"For a single-file receipt, renaming the file without changing its bytes does not affect the match. If the bytes change, the file will generally have a different fingerprint. Folder proofs also commit to relative paths, so renaming or moving a member within the folder can change the folder root."}},
+    {"@type":"Question","name":"Can the receipt be used in court?","acceptedAnswer":{"@type":"Answer","text":"Orphograph gives no opinion on admissibility. A matching proof independently verified against Bitcoin provides evidence about when bytes existed, not who made them or whether they are true. Consult qualified counsel for legal advice."}},
+    {"@type":"Question","name":"Is there an account requirement?","acceptedAnswer":{"@type":"Answer","text":"The free tier requires no account. The Standing Order subscription uses email sign-in and includes a private receipt vault. One-time packs buy a fixed number of credits and are not subscriptions."}},
     {"@type":"Question","name":"What is recorded about me?","acceptedAnswer":{"@type":"Answer","text":"For free-tier visitors, only a truncated network address is retained for rate-limiting, and only briefly. For account-holders, the email used at sign-in and a non-reversible identifier derived from it. No file names, no content, no full IP addresses, no behavioral profiles."}},
-    {"@type":"Question","name":"Does Orphograph attest that a file is human-made or not AI-generated?","acceptedAnswer":{"@type":"Answer","text":"No. The receipt records that a file existed at a given moment. Whether the file was created by a person, a model, or any other process is outside the scope of what is attested."}},
+    {"@type":"Question","name":"Does Orphograph attest that a file is human-made or not AI-generated?","acceptedAnswer":{"@type":"Answer","text":"No. Neither a file match nor an independently verified Bitcoin timestamp identifies who or what made the file."}},
     {"@type":"Question","name":"Can I anchor a Bitcoin transaction directly instead of using calendars?","acceptedAnswer":{"@type":"Answer","text":"A premium direct-transaction option is on the roadmap for cases where the standard one-block-window is unsuitable. For the common case, the OpenTimestamps aggregator path is more cost-efficient and equally final."}},
     {"@type":"Question","name":"Will quantum computers break this proof?","acceptedAnswer":{"@type":"Answer","text":"No, on current cryptographic understanding. Shor's algorithm threatens signatures, not hash structures — and an OpenTimestamps proof is a chain of hash commitments with no signature in the proof path. Grover's algorithm leaves SHA-256 preimage resistance at roughly 2^128 quantum operations, far beyond feasibility; NIST treats SHA-2 as secure for hashing in a post-quantum setting. A future quantum computer could disrupt Bitcoin's future operation — signature migration, mining economics — but it cannot silently falsify past commitments; rewriting history would mean publicly out-working the accumulated chain. Receipts anchored through this website also carry a SHA-512 sibling fingerprint for cryptanalytic diversity on a scale of decades; the sibling is optional on the API, so a receipt created by another client may record SHA-256 alone. The sibling is recorded in the receipt, not committed to Bitcoin — the anchored commitment is the SHA-256. The math your receipt rests on is the part quantum computers are worst at. This describes current cryptographic understanding, not a guarantee, and it covers only the hash-and-Bitcoin proof, not optional signatures or payment signatures."}},
-    {"@type":"Question","name":"What happens to the receipt if Orphograph closes?","acceptedAnswer":{"@type":"Answer","text":"Every receipt remains checkable without us: the published MIT verifier confirms the receipt's structure offline, and any OpenTimestamps client confirms the commitment against the Bitcoin chain itself. The receipt is the instrument; this office is the issuer, not the trust anchor."}}
+    {"@type":"Question","name":"What happens to the receipt if Orphograph closes?","acceptedAnswer":{"@type":"Answer","text":"Keep the original file, receipt and upgraded OpenTimestamps proof. You can check the saved files locally and verify a matching completed proof against your own Bitcoin node without Orphograph. A receipt link or pending proof alone does not give you a confirmed timestamp."}}
   ]
 }
 </script>
@@ -80,12 +80,12 @@
 
     <div class="faq-item">
       <p class="faq-q">What does the receipt prove?</p>
-      <p class="faq-a">That a file with this fingerprint existed by the time of the recorded Bitcoin block. Nothing is claimed about authorship, ownership, originality, or content.</p>
+      <p class="faq-a">A receipt records a fingerprint and the status reported by Orphograph. A file match checks the fingerprint against the receipt. A matching OpenTimestamps proof independently verified against Bitcoin shows that those bytes existed by the time evidenced by the proof. It does not establish authorship, ownership, originality or truth.</p>
     </div>
 
     <div class="faq-item">
       <p class="faq-q">What if the file is renamed or modified later?</p>
-      <p class="faq-a">Any change to the file produces a different fingerprint and would not verify against the original receipt. The receipt attests to the exact bytes that were present at the time of anchoring; nothing more, nothing less.</p>
+      <p class="faq-a">For a single-file receipt, renaming the file without changing its bytes does not affect the match. If the bytes change, the file will generally have a different fingerprint. Folder proofs also commit to relative paths, so renaming or moving a member within the folder can change the folder root.</p>
     </div>
   </section>
 
@@ -95,17 +95,17 @@
 
     <div class="faq-item">
       <p class="faq-q">Why Bitcoin?</p>
-      <p class="faq-a">Bitcoin has not reorganized beyond a handful of blocks in sixteen years. A block from an hour ago is, for any practical purpose, immutable. Orphograph commits to that chain via the OpenTimestamps protocol, which aggregates many fingerprints into a single transaction so the marginal cost per anchor is effectively zero.</p>
+      <p class="faq-a">OpenTimestamps batches many commitments into a Bitcoin transaction. A matching, completed proof can be independently checked against a Bitcoin node. Bitcoin confirmation is separate from calendar acceptance and is not a guarantee of absolute finality.</p>
     </div>
 
     <div class="faq-item">
       <p class="faq-q">How long does it take?</p>
-      <p class="faq-a">Calendar attestations are immediate; a receipt is issued within a few seconds in a pending status. The calendars aggregate fingerprints in batches, and commitment to a Bitcoin block confirms from about an hour to several days later, at which point the receipt progresses to pinned. The receipt remains valid throughout that interval; a second notice formalizes the on-chain commitment.</p>
+      <p class="faq-a">A receipt may be issued while the Bitcoin proof is pending. Calendar acceptance is not Bitcoin confirmation. Timing varies. Check the receipt status and save a fresh proof bundle when it upgrades.</p>
     </div>
 
     <div class="faq-item">
       <p class="faq-q">How is the receipt verified later?</p>
-      <p class="faq-a">Two tools, and it is worth knowing which does what. Our published one-hundred-line MIT verifier checks a receipt's structure offline: that each .ots proof is well-formed and commits to the receipt's hash. It makes no network call, so it does not itself consult Bitcoin. The OpenTimestamps client (ots verify) is what reads the chain and confirms the timestamp is in a block. Neither tool requires Orphograph; if this office were to close, every receipt remains independently checkable with both.</p>
+      <p class="faq-a">Use the original file and receipt to compare the fingerprint. The legacy Python script checks local digests and available proof headers, not the full proof or Bitcoin. To verify the timestamp separately, check the matching upgraded OpenTimestamps proof against a Bitcoin node. See the <a href="/docs/verify">independent verification guide</a>.</p>
     </div>
 
     <div class="faq-item">
@@ -130,7 +130,7 @@
 
     <div class="faq-item">
       <p class="faq-q">Is there an account requirement?</p>
-      <p class="faq-a">The free tier requires no account. Paid tiers use email-based sign-in for the receipt vault and unrestricted anchoring; no password is created or stored.</p>
+      <p class="faq-a">The free tier requires no account. The Standing Order subscription uses email sign-in and includes a private receipt vault. One-time packs buy a fixed number of credits and are not subscriptions.</p>
     </div>
   </section>
 
@@ -140,17 +140,17 @@
 
     <div class="faq-item">
       <p class="faq-q">Does Orphograph attest that a file is human-made or not AI-generated?</p>
-      <p class="faq-a">No. The receipt records that a file existed at a given moment. Whether the file was created by a person, a model, or any other process is outside the scope of what is attested.</p>
+      <p class="faq-a">No. Neither a file match nor an independently verified Bitcoin timestamp identifies who or what made the file.</p>
     </div>
 
     <div class="faq-item">
       <p class="faq-q">Can the receipt be used in court?</p>
-      <p class="faq-a">Orphograph issues no opinion on evidentiary admissibility. The receipt is a mathematical attestation that a fingerprint existed by a given block, verifiable against the public Bitcoin chain. How a given jurisdiction weighs that attestation is a matter for counsel.</p>
+      <p class="faq-a">Orphograph gives no opinion on admissibility. A matching proof independently verified against Bitcoin provides evidence about when bytes existed, not who made them or whether they are true. Consult qualified counsel for legal advice.</p>
     </div>
 
     <div class="faq-item">
       <p class="faq-q">What happens to the receipt if Orphograph closes?</p>
-      <p class="faq-a">Every receipt remains checkable without us: the published MIT verifier confirms the receipt's structure offline, and any OpenTimestamps client confirms the commitment against the Bitcoin chain itself. The receipt is the instrument; this office is the issuer, not the trust anchor.</p>
+      <p class="faq-a">Keep the original file, receipt and upgraded OpenTimestamps proof. You can check the saved files locally and verify a matching completed proof against your own Bitcoin node without Orphograph. A receipt link or pending proof alone does not give you a confirmed timestamp.</p>
     </div>
   </section>
 
@@ -171,7 +171,7 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A matching proof independently verified against Bitcoin supports existence by the attesting block. This is not legal advice.
   </div>
 </footer>
 
