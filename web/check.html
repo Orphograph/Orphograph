@@ -47,13 +47,13 @@
   <p class="v-lede">
     Someone sent you a reply, a report, a file, or one step of an AI agent's work, with an Orphograph receipt.
     Paste it or choose the file. This page hashes it in your browser and checks the hash against the public receipt.
-    What you paste is never sent; only the receipt id is used to fetch the public record, and every hash in that
-    record is recomputed here rather than believed.
+    What you paste is never sent. The browser uses the receipt ID to retrieve the record and compares
+    the fingerprint it computes with the one recorded there.
   </p>
 
   <div class="v-callout">
-    <strong>What a match means.</strong> This exact output existed by the time it was anchored, and has not changed
-    since. It does not show who produced it, or that it is correct.
+    <strong>What a match means.</strong> The fingerprint matches the receipt record. This check does not verify a Bitcoin timestamp,
+    establish when the output existed, or say who produced it or whether it is correct.
   </div>
 
   <form id="chk-form" autocomplete="off">
@@ -121,7 +121,7 @@
   </div>
 </footer>
 
-<script src="/check.js?v=1"></script>
+<script src="/check.js?v=2"></script>
 
 <script src="/statusbar.js?v=2" defer></script>
 <script src="/assets/event.js?v=1" defer></script>
