@@ -166,3 +166,16 @@ def test_webhook_guide_does_not_promise_unemitted_or_retried_events():
     assert "Fetch the current receipt" in docs
     assert "Dispatch is at-least-once" not in docs
     assert "anchor and subscription events" not in docs
+
+
+def test_agent_guide_discloses_folder_and_run_metadata():
+    guide = (ROOT / "web/llms.txt").read_text(encoding="utf-8")
+    folder, run = guide.split("- Folder anchors:", 1)[1].split("- Local MCP run anchors:", 1)
+    run = run.split("\n\n", 1)[0]
+    for term in ("relative paths", "file byte lengths", "file and Merkle leaf SHA-256",
+                 "tree format and Merkle root", "optional label"):
+        assert term in " ".join(folder.split())
+    for term in ("public numbered step IDs", "step and Merkle leaf SHA-256",
+                 "byte lengths (zero for prehashed steps)", "tree format and Merkle root",
+                 "optional label", "not raw step text"):
+        assert term in " ".join(run.split())
