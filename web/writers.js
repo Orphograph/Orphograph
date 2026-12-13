@@ -380,7 +380,7 @@ async function anchorChain() {
   }
 
   setStatus("writers-status",
-    "Anchored. Merkle root submitted to the calendars. From about an hour to several days from now, it will be committed in a Bitcoin block.",
+    "Anchored. A calendar accepted the Merkle root. Bitcoin confirmation is pending.",
     "ok");
 }
 
