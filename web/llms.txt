@@ -9,9 +9,17 @@
 > Records are tamper-evident, not tamper-proof. Orphograph is not a notary
 > and does not provide legal advice.
 
-Orphograph never receives file contents. Hashing happens on the client; only the
-SHA-256/SHA-512 fingerprints (or, for folders, a manifest of relative paths, per-file
-digests, and the RFC 6962 Merkle root) are transmitted. A free tier requires no
+Hashing happens on the client. Anchoring does not upload the file or body of
+the output. Metadata depends on the request:
+- Single-file anchors send SHA-256 and optionally SHA-512, with a label if supplied.
+- Folder anchors: the local MCP tool sends relative paths, file byte lengths,
+  file and Merkle leaf SHA-256 digests, the tree format and Merkle root, and an
+  optional label.
+- Local MCP run anchors: send public numbered step IDs, step and Merkle leaf
+  SHA-256 digests, byte lengths (zero for prehashed steps), the tree format and
+  Merkle root, and an optional label, not raw step text.
+
+Do not put sensitive information in paths or labels. A free tier requires no
 account: three anchors per twenty-four hours per IP, no sign-up. A Standing Order
 subscription raises the limit via an API key issued from the account page (keys go
 to active subscribers only); a credit pack raises it via its claim code, sent as the
