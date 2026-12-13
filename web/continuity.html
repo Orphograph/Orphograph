@@ -53,8 +53,8 @@
     <div class="faq-section-rule"></div>
 
     <div class="faq-item">
-      <p class="faq-a">Every receipt issued by Orphograph is verifiable against the Bitcoin chain independently of this office. The OpenTimestamps protocol is public; the standalone verifier is published at github.com/Orphograph/Orphograph under the MIT licence; the calendars relied upon (a.pool, b.pool, alice.btc.calendar, finney.calendar.eternitywall, btc.calendar.catallaxy) are operated by independent parties.</p>
-      <p class="faq-a">A receipt issued today continues to verify in 2050 without reference to the original issuer. The receipt is the instrument; this office is the registrar, not the trust anchor.</p>
+      <p class="faq-a">An upgraded OpenTimestamps proof containing a Bitcoin attestation can be verified independently of this office against a trusted view of the Bitcoin chain. The OpenTimestamps protocol is public; the standalone verifier is published at github.com/Orphograph/Orphograph under the MIT licence; the calendars relied upon (a.pool, b.pool, alice.btc.calendar, finney.calendar.eternitywall, btc.calendar.catallaxy) are operated by independent parties.</p>
+      <p class="faq-a">Keep the original file or manifest and the upgraded proof together. If the saved proof is still pending, obtain the missing calendar path while it is available and save the upgraded proof. Verification that used a calendar or local cache does not mean the saved proof itself was upgraded.</p>
     </div>
   </section>
 
@@ -65,11 +65,11 @@
     <div class="faq-item">
       <p class="faq-a">If orphograph.com becomes unreachable for reasons exceeding routine maintenance, the following remain in force:</p>
       <ul>
-        <li>Existing receipts remain valid and verifiable via any OpenTimestamps client.</li>
-        <li>Customers retain copies of their receipts within the account vault and may have already exported the vault as a ZIP archive.</li>
-        <li>The standalone verifier may be saved offline, as the page together with its verifier script, using the browser's complete-page option; see <a href="/verify-js" class="link-confirm">/verify-js.html</a>.</li>
+        <li>A saved, completed OpenTimestamps proof can be checked with its original file or manifest and trusted Bitcoin chain data.</li>
+        <li>Customers can use their previously saved receipt or vault exports; an outage may prevent new downloads.</li>
+        <li>The standalone verifier may be saved offline, as the page together with its verifier script, using the browser's complete-page option. It compares file digests, not Bitcoin confirmations; see <a href="/verify-js" class="link-confirm">/verify-js.html</a>.</li>
       </ul>
-      <p class="faq-a">No action by this office is required for a previously-issued receipt to retain its standing.</p>
+      <p class="faq-a">A saved, completed proof does not need this office to verify. A pending proof may still depend on access to its calendar path.</p>
     </div>
   </section>
 
@@ -99,7 +99,7 @@
 
     <div class="faq-item">
       <p class="faq-a">This document is not a service-level agreement. The office does not contract to remain available for any particular period and offers no warranty as to uptime, response, or continuity of operations.</p>
-      <p class="faq-a">The architecture of the receipt, together with the MIT licence under which the verifier is published, jointly ensure that the absence of the office does not compromise the standing of any receipt previously issued. The document is a statement of standing practice, not a binding commitment.</p>
+      <p class="faq-a">Having a copy of the verifier does not turn a pending receipt into a completed proof. The document is a statement of standing practice, not a binding commitment.</p>
     </div>
   </section>
 
@@ -130,7 +130,7 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A pending receipt is not Bitcoin confirmation. This is not legal advice.
   </div>
 </footer>
 
