@@ -163,7 +163,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
     <div class="mcp-rule"></div>
     <p>
       Each tool is registered with the host on startup and made available to the assistant. The file is read locally for the anchor operation; the script never transmits the file body to any external endpoint.
-      A new anchor's <code class="inline">bitcoin_status</code> stays pending until the office records a calendar commit. Pending means the timestamp still ends at the calendar servers. These tools do not check Bitcoin.
+      A new receipt's <code class="inline">bitcoin_status</code> stays pending until Orphograph records a Bitcoin anchor. Calendar acceptance is not Bitcoin confirmation. These tools report what Orphograph has recorded; they do not independently check Bitcoin.
     </p>
     <table class="mcp-table" aria-label="MCP tool reference">
       <thead>
@@ -196,7 +196,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
         </tr>
         <tr>
           <td>orphograph_verify_output(receipt_id, text)</td>
-          <td>For the agent receiving an output: checks whether the receipt covers that exact output. It trusts only the anchored fingerprint; for a run, it recomputes the tree locally before any step counts. It shows the output existed by the anchor time, not who produced it or that it is correct.</td>
+          <td>For the agent receiving an output: checks whether the receipt covers that exact output. It trusts only the anchored fingerprint; for a run, it recomputes the tree locally before any step counts. The match alone does not establish a time bound, who produced the output, or whether it is correct.</td>
         </tr>
         <tr>
           <td>orphograph_list_vault()</td>
@@ -270,7 +270,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt records a fingerprint. An independently verified Bitcoin proof shows that matching bytes existed by a time. This is not legal advice.
   </div>
 </footer>
 
