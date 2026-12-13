@@ -236,11 +236,12 @@
   <section>
     <h2>What the receipt settles later</h2>
     <div class="arch-rule"></div>
-    <p>Agent economies settle disputes with logs, and logs can be edited. A receipt cannot:
-    five OpenTimestamps calendars commit the digest toward Bitcoin, and anyone can check the
-    proof's structure offline with the MIT-licensed verifier and confirm it against Bitcoin with
-    any OpenTimestamps client — no account, no API call, no Orphograph.
-    The verification story for a counterparty is on
+    <p>Keep the receipt and proof file with the exact delivered bytes. A pending receipt
+    does not show Bitcoin confirmation, even if calendars accepted the digest.
+    Checking a proof file’s structure offline does not verify the Bitcoin anchor.
+    To establish a time bound for matching bytes, use a compatible OpenTimestamps client to
+    verify against Bitcoin chain data. No Orphograph account is required.
+    The verification steps for a counterparty are on
     <a href="/docs/verify">the verify page</a>; the case for anchoring agent work is at
     <a href="/lp/agent-receipts">agent receipts</a>.</p>
   </section>
@@ -259,7 +260,7 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider — a receipt is cryptographic proof that a file existed before a point in time, not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider — this is not legal advice. A pending receipt is not a verified Bitcoin proof. An independently verified proof can show that matching bytes existed by the time the proof establishes.
   </div>
   <div class="wrap legal-links"><a href="/terms">Terms</a> &#183; <a href="/privacy">Privacy</a></div>
 </footer>
