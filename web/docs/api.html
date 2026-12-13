@@ -395,6 +395,7 @@ Content-Type: application/json
 }</pre>
 
   <p>Read <code>succeeded</code> and each item’s <code>ok</code> field. HTTP 200 and top-level <code>ok: true</code> can accompany zero successful items, for example if you sent bare strings instead of item objects.</p>
+  <p>An item with <code>ok: true</code> has a recorded receipt and counts toward <code>succeeded</code>, even if no calendar accepted the submission (<code>calendars_ok: 0</code>). Check <code>calendars_ok</code> separately. A successful batch or item does not establish Bitcoin confirmation.</p>
   <p>If the response times out or the connection drops, some receipts may already exist. Save any receipt IDs you received and reconcile the attempt before retrying. An identical anonymous retry is a new submission: it may use another slot and create new receipts.</p>
 
   <h3>Errors</h3>

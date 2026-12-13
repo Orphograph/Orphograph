@@ -74,7 +74,7 @@
         },
         "responses": {
           "200": {
-            "description": "Batch processed, possibly with per-item errors or zero successful items. Check succeeded and each item’s ok field. Calendar acceptance is not Bitcoin confirmation.",
+            "description": "Batch processed, possibly with per-item errors or no recorded receipts. succeeded counts items with ok: true and a recorded receipt, even when no calendar accepted the submission (calendars_ok: 0). Inspect each item’s calendars_ok separately. A successful batch or item does not establish Bitcoin confirmation.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BatchAnchorResponse"}}}
           },
           "400": {"description": "Invalid JSON body, body size, or hashes array; no work was submitted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
@@ -353,7 +353,7 @@
           "receipt_id": {"type": "string"},
           "created_at": {"type": "string"},
           "client_label": {"type": ["string", "null"]},
-          "calendars_ok": {"type": "integer", "minimum": 0},
+          "calendars_ok": {"type": "integer", "minimum": 0, "description": "Number of calendar endpoints that accepted the submission. Zero means no calendar accepted it, even if the receipt was recorded."},
           "calendars_total": {"type": "integer", "minimum": 0},
           "calendars_distinct_ok": {"type": "integer", "minimum": 0},
           "calendars_distinct_total": {"type": "integer", "minimum": 0},
