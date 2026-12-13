@@ -10,10 +10,10 @@
     <managingEditor>hello@orphograph.com (Orphograph)</managingEditor>
     <lastBuildDate>Thu, 21 May 2026 00:00:00 +0000</lastBuildDate>
     <item>
-      <title>How to date-stamp a document permanently</title>
+      <title>How to verify a document’s timestamp</title>
       <link>https://orphograph.com/blog/date-stamp-a-document-permanently.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/date-stamp-a-document-permanently.html</guid>
-      <description>A plain-English guide to placing a permanent, third-party-verifiable date on a digital document — using a cryptographic fingerprint anchored to the Bitcoin chain, with no expiry and no trusted intermediary.</description>
+      <description>A matching file and an independently verified Bitcoin proof show the bytes existed by the referenced block.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
