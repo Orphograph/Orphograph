@@ -179,3 +179,20 @@ def test_agent_guide_discloses_folder_and_run_metadata():
                  "byte lengths (zero for prehashed steps)", "tree format and Merkle root",
                  "optional label", "not raw step text"):
         assert term in " ".join(run.split())
+
+
+def test_served_mcp_guide_distinguishes_receipt_match_and_bitcoin_proof(tmp_path):
+    with contextmanager(_srv.server_processes)(tmp_path, stub_calendars=True, egress_guard=True) as base:
+        status, page, _ = _srv.request(base, "/mcp")
+    assert status == 200
+    page = page if isinstance(page, str) else page.decode()
+    assert "Calendar acceptance is not Bitcoin confirmation." in page
+    assert "The match alone does not establish a time bound" in page
+    assert "An independently verified Bitcoin proof shows that matching bytes existed by a time." in page
+    assert "not a law firm, not a notary, and not a qualified electronic-trust-service provider" in page
+    for overclaim in (
+        "until the office records a calendar commit",
+        "It shows the output existed by the anchor time",
+        "A receipt is cryptographic proof that a file existed",
+    ):
+        assert overclaim not in page
