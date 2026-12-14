@@ -200,7 +200,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
         </tr>
         <tr>
           <td>orphograph_list_vault()</td>
-          <td>Lists the signed-in subscriber's anchored receipts. Requires an Orphograph API key supplied via the <code class="inline">ORPHO_API_KEY</code> environment variable; without the key, this tool returns an authentication notice and no listing.</td>
+          <td>Lists receipts associated with the subscriber’s account. A Vault entry does not make a receipt private. Requires an Orphograph API key supplied via the <code class="inline">ORPHO_API_KEY</code> environment variable; without the key, this tool returns an authentication notice and no listing.</td>
         </tr>
       </tbody>
     </table>
@@ -221,7 +221,10 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
     <h2>Tiers and limits</h2>
     <div class="mcp-rule"></div>
     <p>
-      Without an API key the local install is rate-limited to the free tier: three anchors per twenty-four hours per network address, the same allowance available to a free-tier visitor on the website. With an API key issued from <a href="/account" class="mcp-link-confirm">/account.html</a>, the subscriber's subscription tier and any pack credits attached to the account apply, and the receipts produced through the MCP server are recorded in the subscriber's vault.
+      For ordinary local anchor calls, the free tier allows three anchors per twenty-four hours per network address. An active Standing Order key from <a href="/account" class="mcp-link-confirm">your account</a> uses the subscription allowance through <code class="inline">X-Orpho-Api-Key</code>. Pack credits require <code class="inline">X-Pack-Token</code>, which the stock 0.1.7 local MCP anchor tools do not send. Optional x402 payment is configured separately; see the <a href="/docs/agents" class="mcp-link-confirm">agent payment guide</a>.
+    </p>
+    <p>
+      A subscription key alone does not make an anchor private. The stock 0.1.7 local tools do not send <code class="inline">private: true</code>; do not use them to create private receipts. Instead, send the JSON Boolean field <code class="inline">"private": true</code> to <a href="/docs/api#post-api-anchor" class="mcp-link-confirm">POST /api/anchor</a> with an active Standing Order key. If the request is refused, do not retry without the private flag.
     </p>
   </section>
 
