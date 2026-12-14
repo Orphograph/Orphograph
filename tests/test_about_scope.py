@@ -27,3 +27,8 @@ class TestAboutProofScope(unittest.TestCase):
         self.assertNotIn("The only record kept", ABOUT)
         self.assertNotIn("No proprietary fields", ABOUT)
         self.assertIn('href="/privacy"', ABOUT)
+
+    def test_footer_does_not_promote_pending_receipts(self):
+        footer = ABOUT.split("<footer>", 1)[1].split("</footer>", 1)[0]
+        self.assertIn("A pending receipt or a fingerprint match alone does not establish that time.", footer)
+        self.assertNotIn("A receipt is cryptographic proof", footer)

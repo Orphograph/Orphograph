@@ -92,9 +92,10 @@
     against the receipt. This comparison does not verify a Bitcoin attestation.
   </li>
   <li>
-    <strong>Files do not leave the user's machine.</strong> A browser file anchor sends a SHA-256 fingerprint, an optional SHA-512
-    fingerprint and a short label. A folder anchor also sends the Merkle root and
-    a manifest with relative paths, file digests and byte lengths. See the
+    <strong>Raw file contents stay on your device.</strong> A browser file anchor
+    sends fingerprints and may include a label or other information you
+    choose to share. A folder anchor also sends the Merkle root and a manifest
+    with relative paths, file digests and byte lengths. See the
     <a href="/privacy">privacy policy</a> for details.
   </li>
   <li>
@@ -182,12 +183,12 @@
     <a href="/terms">terms</a>
   </p>
   <p class="muted small">
-    Orphograph anchors SHA-256 fingerprints to Bitcoin via
-    OpenTimestamps. Files do not leave the browser.
+    Orphograph submits SHA-256 fingerprints to OpenTimestamps. Bitcoin
+    confirmation is not guaranteed.
   </p>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified Bitcoin proof shows that matching bytes existed by the time evidenced by the proof. A pending receipt or a fingerprint match alone does not establish that time. This is not legal advice.
   </div>
 </footer>
 
