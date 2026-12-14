@@ -5,15 +5,15 @@
 <title>Digital notary vs cryptographic timestamp — what each one proves — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.">
+<meta name="description" content="What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.">
 <meta property="og:title" content="Digital notary vs cryptographic timestamp — what each one proves">
-<meta property="og:description" content="Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.">
+<meta property="og:description" content="What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.">
 <meta property="og:url" content="https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Digital notary vs cryptographic timestamp — what each one proves">
-<meta name="twitter:description" content="Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.">
+<meta name="twitter:description" content="What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.">
 <link rel="canonical" href="https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -26,10 +26,10 @@
   "@context": "https://schema.org",
   "@type": "Article",
   "headline": "Digital notary vs cryptographic timestamp — what each one proves",
-  "description": "Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one a given use case needs.",
+  "description": "What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.",
   "url": "https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp",
   "datePublished": "2026-05-17",
-  "dateModified": "2026-05-17",
+  "dateModified": "2026-12-14",
   "author": { "@type": "Organization", "name": "Orphograph", "url": "https://orphograph.com" },
   "publisher": {
     "@type": "Organization",
@@ -165,7 +165,7 @@
   <p>A cryptographic timestamp carries less codified legal weight, but it is increasingly accepted as evidence. In the EU, qualified electronic timestamps under eIDAS have an explicit legal presumption of accuracy. In the U.S., a Bitcoin-anchored timestamp is treated as a form of self-authenticating digital evidence under the Federal Rules of Evidence — admissible, but the weight is up to the trier of fact.</p>
   <p>What the court treats it as depends on the dispute. In an AI training dispute, where the question is &quot;did this file exist before the training cutoff,&quot; a Bitcoin-anchored timestamp is often the strongest available evidence because the alternative is self-attested EXIF data, which is trivially editable. In a contract dispute over who signed what, a timestamp adds little — the notary is the load-bearing piece.</p>
   <h2>What Orphograph is and is not</h2>
-  <p>Orphograph is a cryptographic timestamping service. The browser computes a hash, submits it to five OpenTimestamps calendar servers, and returns a receipt that anchors to Bitcoin from about an hour to several days later. The receipt verifies against any Bitcoin node, with or without Orphograph&#x27;s servers.</p>
+  <p>Orphograph is a cryptographic timestamping service. The browser computes a digest locally and sends it for anchoring. The initial receipt can be pending. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion.</p>
   <p>Orphograph is not a notary public, not a qualified trust service provider under eIDAS, and not a court-authorized digital signature authority. It does not verify the identity of users. It does not witness signatures. It does not retain a notarial journal. It is a proof-of-existence service for files, and that is the entire scope.</p>
   <p>If a matter needs a notarial act, hire a notary. If it needs a qualified electronic timestamp under eIDAS, contact a qualified TSA in the relevant jurisdiction. If it needs a strong, free or low-cost, permissionless anchor of &quot;this file existed by this date&quot; — that is the thing Orphograph does well.</p>
   <hr>

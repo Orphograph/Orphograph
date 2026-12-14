@@ -76,7 +76,7 @@
       <title>Digital notary vs cryptographic timestamp — what each one proves</title>
       <link>https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp.html</guid>
-      <description>Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.</description>
+      <description>What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
@@ -97,7 +97,7 @@
       <title>How to prove your photo existed before AI scraped it (without a lawyer)</title>
       <link>https://orphograph.com/blog/prove-photo-existed-before-ai.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/prove-photo-existed-before-ai.html</guid>
-      <description>A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.</description>
+      <description>How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>

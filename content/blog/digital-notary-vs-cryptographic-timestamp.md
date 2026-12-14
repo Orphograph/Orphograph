@@ -2,10 +2,11 @@
 title: Digital notary vs cryptographic timestamp — what each one proves
 slug: digital-notary-vs-cryptographic-timestamp
 date: 2026-05-17
+updated: 2026-12-14
 canonical: https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp/
 author: Orphograph
-summary: Notaries verify a person signed a document. Cryptographic timestamps verify a file's bytes existed by a date. Different jobs, different proofs, no overlap.
-description: Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.
+summary: What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.
+description: What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.
 tags: [legal, notary, timestamps, evidence]
 ---
 
@@ -184,10 +185,7 @@ is the load-bearing piece.
 
 ## What Orphograph is and is not
 
-Orphograph is a cryptographic timestamping service. The browser
-computes a hash, submits it to five OpenTimestamps calendar
-servers, and returns a receipt that anchors to Bitcoin from about an hour to several days later. The receipt verifies against any Bitcoin node, with or
-without Orphograph's servers.
+Orphograph is a cryptographic timestamping service. The browser computes a digest locally and sends it for anchoring. The initial receipt can be pending. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion.
 
 Orphograph is not a notary public, not a qualified trust service
 provider under eIDAS, and not a court-authorized digital signature
