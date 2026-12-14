@@ -5,15 +5,15 @@
 <title>How to prove your photo existed before AI scraped it (without a lawyer) — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.">
+<meta name="description" content="How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.">
 <meta property="og:title" content="How to prove your photo existed before AI scraped it (without a lawyer)">
-<meta property="og:description" content="A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.">
+<meta property="og:description" content="How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.">
 <meta property="og:url" content="https://orphograph.com/blog/prove-photo-existed-before-ai">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="How to prove your photo existed before AI scraped it (without a lawyer)">
-<meta name="twitter:description" content="A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.">
+<meta name="twitter:description" content="How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.">
 <link rel="canonical" href="https://orphograph.com/blog/prove-photo-existed-before-ai">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -26,10 +26,10 @@
   "@context": "https://schema.org",
   "@type": "Article",
   "headline": "How to prove your photo existed before AI scraped it (without a lawyer)",
-  "description": "A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.",
+  "description": "How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.",
   "url": "https://orphograph.com/blog/prove-photo-existed-before-ai",
   "datePublished": "2026-05-17",
-  "dateModified": "2026-05-17",
+  "dateModified": "2026-12-14",
   "author": { "@type": "Organization", "name": "Orphograph", "url": "https://orphograph.com" },
   "publisher": {
     "@type": "Organization",
@@ -101,17 +101,12 @@
   <p>This post walks through the better answer: cryptographic timestamping — a way to lock today&#x27;s date to a file&#x27;s contents such that the only path to forge the claim is to re-mine the entire Bitcoin chain. No reasonable adversary will do that for a wedding shoot.</p>
   <h2>The fundamental tool: OpenTimestamps</h2>
   <p><a href="https://opentimestamps.org/">OpenTimestamps</a> is a free, open protocol that works like this:</p>
-  <p><strong>1.</strong> Compute the SHA-256 hash of the file. The hash is 32 bytes and reveals nothing about the photo.</p>
-  <p><strong>2.</strong> Submit the hash to one of roughly five &quot;calendar servers.&quot;</p>
-  <p><strong>3.</strong> Each calendar batches many users&#x27; hashes into a single Merkle root and writes that root into a Bitcoin transaction approximately once per hour.</p>
-  <p><strong>4.</strong> The submitter receives a small <code>.ots</code> proof file. The proof says: this hash is provably included in Bitcoin block N, mined at time T.</p>
-  <p>Verification is the inverse: given the original file plus the <code>.ots</code> proof, anyone with a Bitcoin node — or with the public chain — can confirm that the hash existed at time T. No trust in any server is required at verification time.</p>
-  <p>This is the strongest available proof-of-existence anchor. It is free, it is permissionless, and it does not go away if any single company disappears.</p>
+  <p>Compute the file digest and submit it to an OpenTimestamps calendar. The initial <code>.ots</code> can be pending. A calendar can batch digests and commit the shared root in a Bitcoin transaction. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion. A verified proof supports that the exact bytes existed by the attested block; it does not establish authorship or exact capture time.</p>
   <h2>The catch with raw OpenTimestamps</h2>
   <p>OpenTimestamps is a strong protocol, but the default interface is a CLI:</p>
   <pre><code>pip install opentimestamps-client
   ots stamp photo.jpg
-  # ... wait for the calendar to publish the block (an hour to several days) ...
+  # If the calendar has published, try upgrading the pending proof:
   ots upgrade photo.jpg.ots
   ots verify photo.jpg.ots</code></pre>
   <p>A reader who is comfortable in a Python shell can stop here and run it directly. For the working photographer who does not live in <code>pip install</code>, the CLI is a wall — a Python environment, a working build chain for native bindings, terminal comfort, and the discipline to file <code>.ots</code> files alongside RAW photos. Most photographers will not do any of that. So most photos go unanchored, and the AI-vs-real disputes happen with no usable evidence on either side.</p>
@@ -120,8 +115,7 @@
   <p><strong>1.</strong> Open the site, drag the file onto the drop zone.</p>
   <p><strong>2.</strong> The hash is computed locally in the browser using WebCrypto. The image bytes never leave the device.</p>
   <p><strong>3.</strong> The receipt — a JSON file plus five OpenTimestamps proofs — downloads as a single bundle.</p>
-  <p><strong>4.</strong> The block-pinning upgrade happens automatically, from about an hour to several days later; the receipt page then reads &quot;Anchored to Bitcoin&quot;.</p>
-  <p>The receipt verifies later against any Bitcoin node using the open-source verifier published at <a href="/verify/">orphograph.com/verify/</a> — no Orphograph dependency. The receipt is designed to outlive the issuing service.</p>
+  <p><strong>4.</strong> Check the receipt status. If the proof upgrades, save the upgraded proof separately from the original file. See the <a href="/docs/verify">verification guide</a> to distinguish a file match from Bitcoin confirmation.</p>
   <p>Pricing: the free tier covers three anchors per 24 hours. A Pack of Two Hundred is $20 (one-time, credits never expire); a Standing Order is $9/month for unlimited. Packs are one-time purchases, credits never expire.</p>
   <h2>Three working paths for a portfolio</h2>
   <p>Pick the path that matches the reader&#x27;s comfort level. The defensibility is identical across all three — the same OpenTimestamps proofs land in the same Bitcoin blocks.</p>
@@ -130,7 +124,7 @@
   # anchor:
   ots stamp my_photo.jpg
   # returns my_photo.jpg.ots — save it next to the photo
-  # upgrade once the calendar has published (an hour to several days) to get the full Bitcoin merkle proof:
+  # If the calendar has published, try upgrading the pending proof:
   ots upgrade my_photo.jpg.ots
   # verify any time:
   ots verify my_photo.jpg.ots</code></pre>
@@ -144,7 +138,7 @@
   <p>The limits matter — disputes around AI training are being litigated, and a holder of a receipt should know exactly what it will and will not prove.</p>
   <p>A timestamped hash proves:</p>
   <ul>
-  <li>A specific byte sequence existed at or before time T.</li>
+  <li>An independently verified proof supports existence of the exact bytes by the attested block, not an exact creation time.</li>
   </ul>
   <p>A timestamped hash does not prove:</p>
   <ul>
