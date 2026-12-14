@@ -508,7 +508,7 @@
     <p>For file anchoring, the fingerprint is computed locally and the file bytes stay on your device. Folder anchoring also sends manifest metadata such as paths, digests, sizes and an optional label. Keep sensitive names and labels out of online submissions. The reasoning is at <a href="/about-the-office.html">/about-the-office.html</a> and <a href="/method/folder-merkle.html">/method/folder-merkle.html</a>.</p>
 
     <h3>What if the office is gone by the time the dispute appears?</h3>
-    <p>You can check offline whether the retained file matches. To verify its Bitcoin time bound independently of Orphograph, keep the complete upgraded proof and access to a compatible verifier and Bitcoin data. A pending receipt alone is not enough.</p>
+    <p>You can recompute the file’s fingerprint without a network call. The offline verifier checks proof structure only, not Bitcoin confirmation. To verify a Bitcoin time bound independently of Orphograph, keep the complete upgraded proof and use an OpenTimestamps client with independently validated Bitcoin node data. A pending receipt alone is not enough.</p>
 
     <h3>How much does it cost?</h3>
     <p>Check <a href="/pricing">current pricing</a> for the free tier and paid plans.</p>
