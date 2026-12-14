@@ -5,11 +5,11 @@
 <title>Orphograph — Access your account</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Return to your Orphograph credits and receipts. Enter a pack claim code to see remaining anchors, or sign in with your Standing Order email to reach your receipt vault. No account is required to anchor — three free every day.">
+<meta name="description" content="Return to your Orphograph credits and receipts. Enter a pack claim code to see remaining anchors, or use your Standing Order email to request a one-time sign-in link. No account is required to anchor — three free every day.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="canonical" href="https://orphograph.com/access">
 <meta property="og:title" content="Orphograph — Access your account">
-<meta property="og:description" content="Two doors, no password: a pack claim code is the key to your anchors; a Standing Order email opens your receipt vault.">
+<meta property="og:description" content="Two doors, no password: a pack claim code is the key to your anchors; subscribers request a one-time sign-in link by email.">
 <meta property="og:url" content="https://orphograph.com/access">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -48,7 +48,7 @@
   <p class="ax-lede">
     Orphograph keeps no passwords and, for most customers, no account at all. What you return with is a
     single instrument — a pack claim code, or the email on a Standing Order. Choose the door that matches
-    what you hold. Everything you anchored verifies against Bitcoin on its own, with or without this office.
+    what you hold. You do not need an account to use the public receipt verifier.
   </p>
 
   <div class="ax-doors">
@@ -96,11 +96,10 @@
     <p>
       Orphograph holds no files and, for pack customers, no account. A pack code is a bearer instrument —
       the code itself is the authority to spend, the way a bearer note is. A Standing Order is the one place
-      an email stands in for an account, and even there the email only summons a one-time link; nothing is
-      stored that could be taken to impersonate you. If you hold neither, you have lost nothing: a receipt
-      and its <code>.ots</code> file stand on their own: <a href="/verify/">Verify receipt</a> re-checks the
-      file&rarr;receipt binding here forever, and an OpenTimestamps client confirms the Bitcoin commitment
-      without this office at all.
+      you use an email address to request a one-time sign-in link. A receipt can be checked without an account. <a href="/verify/">Verify receipt</a> checks whether your file matches the recorded digest.
+      Matching a file to a receipt does not establish Bitcoin confirmation. A pending proof is not a Bitcoin confirmation.
+      Keep the original file and the upgraded <code>.ots</code> proof to
+      <a href="/docs/verify">verify the Bitcoin commitment independently</a>.
     </p>
   </section>
 
