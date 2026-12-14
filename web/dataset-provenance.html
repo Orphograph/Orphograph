@@ -2,17 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Orphograph — Dataset provenance, anchored to Bitcoin</title>
+<title>Orphograph — Dataset commitments and timestamp verification</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Commit a dataset bundle, supporting documents, and acquisition log to a Merkle receipt. Dataset bytes stay local; manifest paths, digests, sizes, the root and the bundle name (or its --label) are submitted when anchoring online.">
-<meta property="og:title" content="Orphograph — Dataset provenance, anchored to Bitcoin">
-<meta property="og:description" content="Commit a dataset bundle to a path-bound Merkle root and verify disclosed files against a confirmed timestamp receipt.">
+<meta name="description" content="Commit a dataset bundle, supporting documents, and acquisition log to a Merkle receipt. Dataset bytes stay local; manifest paths, digests, sizes, the root and the bundle name (or its --label) are submitted when anchoring online. Match bytes locally and verify a Bitcoin time bound separately.">
+<meta property="og:title" content="Orphograph — Dataset commitments and timestamp verification">
+<meta property="og:description" content="Commit a dataset bundle to a path-bound Merkle root and check disclosed file matches. Establish a time bound only after independently verifying the Bitcoin proof.">
 <meta property="og:url" content="https://orphograph.com/dataset-provenance">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Orphograph — Dataset provenance, anchored to Bitcoin">
+<meta name="twitter:title" content="Orphograph — Dataset commitments and timestamp verification">
 <link rel="canonical" href="https://orphograph.com/dataset-provenance">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -24,7 +24,7 @@
 {
   "@context": "https://schema.org",
   "@type": "TechArticle",
-  "headline": "Dataset provenance, anchored to Bitcoin",
+  "headline": "Dataset commitments and timestamp verification",
   "description": "Bind a dataset, supporting documents, and an acquisition log into one Merkle receipt. File bytes stay local while manifest metadata is submitted for online anchoring.",
   "about": ["dataset provenance", "data governance", "machine learning", "Merkle tree", "OpenTimestamps", "Bitcoin timestamping"],
   "publisher": { "@type": "Organization", "name": "Orphograph", "url": "https://orphograph.com" },
@@ -56,15 +56,15 @@
 <main class="arch-wrap">
 
   <p class="recipient-label">For ML &amp; data teams</p>
-  <h1>Verify a dataset-bundle commitment and its Bitcoin time bound.</h1>
+  <h1>Verify a dataset-bundle commitment and, separately, its time bound.</h1>
   <p class="arch-lede">
-    Audits and release reviews often ask: <em>which bytes were committed, and by when?</em> Orphograph binds a dataset, supporting documents, and an acquisition log into one Merkle root. Dataset file bytes stay local; online anchoring submits manifest paths, digests, sizes, and the root. The receipt tests integrity and a Bitcoin time bound, not legal provenance or model use.
+    Audits and release reviews often ask: <em>which bytes were committed, and by when?</em> Orphograph binds a dataset, supporting documents, and an acquisition log into one Merkle root. Dataset file bytes stay local; online anchoring submits manifest paths, digests, sizes, and the root. A root match checks integrity. A pending receipt does not establish a Bitcoin time bound. Verify the Bitcoin proof separately.
   </p>
 
   <section>
-    <h2>What a dataset receipt proves</h2>
+    <h2>What each check establishes</h2>
     <div class="arch-rule"></div>
-    <p><strong>The supplied bundle matches the anchored commitment.</strong> Verification recomputes the path-bound Merkle root. A confirmed OpenTimestamps proof establishes that this root existed no later than its attesting Bitcoin block.</p>
+    <p><strong>A root match ties the supplied bundle to the commitment.</strong> Verification recomputes the path-bound Merkle root. An independently verified OpenTimestamps proof establishes that this root existed no later than its attesting Bitcoin block.</p>
     <p><strong>Changes are detectable.</strong> Altering a file, adding or removing one, or changing a bound relative path changes the recomputed root. A match shows the supplied bundle matches the committed manifest; it does not prove uninterrupted custody.</p>
     <p><strong>Each file is independently verifiable.</strong> A Merkle inclusion proof lets anyone confirm that one specific file belonged to the certified set without seeing — or trusting you about — any other file in it.</p>
   </section>
@@ -72,10 +72,10 @@
   <section>
     <h2>What it does NOT prove</h2>
     <div class="arch-rule"></div>
-    <p><strong>It does not prove the data was lawfully sourced, licensed, or owned.</strong> A receipt records that bytes existed at a moment; it does not establish the legal right to those bytes. That is a separate question for your counsel and the relevant forum.</p>
+    <p><strong>It does not prove the data was lawfully sourced, licensed, or owned.</strong> A matching bundle and verified time proof show those bytes existed by a time, not who had the right to use them. That is a separate question for your counsel and the relevant forum.</p>
     <p><strong>It does not prove the acquisition log is truthful.</strong> The log is committed as written. A current digest/root match and confirmed proof establish the committed bytes and Bitcoin time bound, not that the log is accurate, complete, or continuously unchanged.</p>
-    <p><strong>It does not prove authorship.</strong> A fingerprint binds a file to a date, not to an author. Provenance tooling that claims otherwise is a liability; this does not.</p>
-    <p><strong>It does not prove training or release use.</strong> Inclusion in a committed bundle does not show that a model consumed the data, that a named model was produced from it, or that the bundle was the one approved or deployed.</p>
+    <p><strong>It does not prove authorship.</strong> A fingerprint alone establishes neither a date nor an author.</p>
+    <p><strong>It does not prove training or release use.</strong> Inclusion in a committed bundle does not show that a model consumed the data, that a named model was produced from it, and it is not an approval or deployment record.</p>
   </section>
 
   <section>
@@ -89,11 +89,11 @@
   <section>
     <h2>Run it in your pipeline</h2>
     <div class="arch-rule"></div>
-    <p>The reference CLI processes a bundle as a build step and emits a human-readable certificate plus a machine-verifiable manifest. Its anchor command can still exit zero with an unanchored certificate after a network or HTTP failure, or when no calendar accepted the root, so a release gate must inspect <code>anchor.status</code> and require <code>anchored</code>.</p>
+    <p>The reference CLI processes a bundle as a build step and emits a human-readable certificate plus a machine-verifiable manifest. Its anchor command can still exit zero with an unanchored certificate after a network or HTTP failure, or when no calendar accepted the root, so a release gate must inspect <code>anchor.status</code> and require <code>anchored</code> if calendar acceptance is required. A successful CLI exit or receipt is not Bitcoin confirmation.</p>
     <pre class="dp-code"><code># Anchor a dataset bundle (submits manifest metadata, not file bytes)
 python3 provenance.py anchor --bundle ./my-dataset --name "My Dataset v1"
 
-# Air-gapped: build the receipt + certificate, anchor nothing
+# Air-gapped: build the unanchored certificate and manifest, send nothing
 python3 provenance.py anchor --bundle ./my-dataset --name "My Dataset v1" --offline
 
 # Re-verify any time — rebuild the root from disk, compare to the certificate
@@ -106,7 +106,7 @@ python3 provenance.py verify --cert out/certificate.json --bundle ./my-dataset \
   </section>
 
   <div class="disclaimer-block">
-    <p><strong>Disclaimer.</strong> Orphograph provides proof-of-existence only. It is not a law firm, not a qualified electronic trust service, and not a determination of ownership, licensing, or lawful acquisition. A dataset receipt is technical evidence of integrity and time; whether it is admissible or sufficient in any particular audit or proceeding is a question for that forum's rules and your counsel. Nothing on this page is legal advice.</p>
+    <p><strong>Disclaimer.</strong> Orphograph provides proof-of-existence only. It is not a law firm, not a qualified electronic trust service, and not a determination of ownership, licensing, or lawful acquisition. The strength of the evidence depends on whether the bytes match and the time proof has been independently verified; whether it is admissible or sufficient in any particular audit or proceeding is a question for that forum's rules and your counsel. Nothing on this page is legal advice.</p>
   </div>
 
   <aside class="next-step-card" aria-label="Next step">
