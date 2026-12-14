@@ -65,7 +65,7 @@
     <li>Hash the Shortcut input with SHA-256 and use its 64-character hexadecimal result. Do not put the original file in the request body.</li>
     <li>Use <strong>Get Contents of URL</strong> to send <strong>POST</strong> to <code>https://orphograph.com/api/anchor</code> with <code>Content-Type: application/json</code>. For a public receipt the body is <code>{ "hash_hex": "&lt;SHA-256 hex&gt;" }</code>. For a private receipt the body is <code>{ "hash_hex": "&lt;SHA-256 hex&gt;", "private": true }</code>. Use a Boolean, not the text <code>"true"</code>.</li>
     <li>Choose the matching credential below, if needed. Keep it out of shared copies of the Shortcut and out of screenshots.</li>
-    <li>Show the returned <code>receipt_url</code> only on success with both <code>receipt_id</code> and <code>receipt_url</code> present. For a private request, also require the response Boolean <code>private</code> to be true before showing the link. Keep private receipt links in your own workflow; private lookup requires signing in as the receipt owner.</li>
+    <li>Show the returned <code>receipt_url</code> only on success with both <code>receipt_id</code> and <code>receipt_url</code> present. The POST response does not report receipt visibility. For a private request, keep the link to yourself and check the receipt in your Vault while signed in as its owner.</li>
   </ol>
 
   <h2 class="ios-h2">Free, Pack and Standing Order</h2>

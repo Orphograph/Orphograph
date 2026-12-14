@@ -34,7 +34,8 @@ def test_private_is_an_explicit_boolean_in_the_example():
 
 def test_link_display_requires_receipt_success_and_correct_visibility():
     assert "only on success with both receipt_id and receipt_url present" in TEXT
-    assert "require the response Boolean private to be true" in TEXT
+    assert "The POST response does not report receipt visibility." in TEXT
+    assert "check the receipt in your Vault while signed in as its owner" in TEXT
     assert "including 402 or 429" in TEXT
     assert "timeout leaves the outcome unknown" in TEXT
     assert "do not automatically submit again" in TEXT
