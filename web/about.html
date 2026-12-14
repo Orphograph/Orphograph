@@ -84,8 +84,8 @@
   <li>
     <strong>The receipt format is open.</strong> Standard
     OpenTimestamps <code>.ots</code> files together with a small JSON
-    manifest. No proprietary fields, no encrypted blob, no
-    "premium verification" tier.
+    receipt in JSON. Independent verification of the upgraded proof does
+    not rely on a hosted account.
   </li>
   <li>
     <strong>The verifier is MIT-licensed.</strong> The <a href="/verify/">local verifier</a> checks the file digest
@@ -93,8 +93,8 @@
   </li>
   <li>
     <strong>Files do not leave the user's machine.</strong> A browser file anchor sends a SHA-256 fingerprint, an optional SHA-512
-    fingerprint and a short label. A folder anchor also sends manifest
-    metadata, including relative paths and byte lengths. See the
+    fingerprint and a short label. A folder anchor also sends the Merkle root and
+    a manifest with relative paths, file digests and byte lengths. See the
     <a href="/privacy">privacy policy</a> for details.
   </li>
   <li>
@@ -112,8 +112,7 @@
     <strong>No claim of legal admissibility.</strong> A verified timestamp supplies an existence bound; it does not establish authorship, ownership, or an exact creation time. Whether
     that record is treated as evidence in a particular matter is a
     question of jurisdiction, judge, and procedure, and is for
-    counsel to determine. The office issues a date-of-existence
-    attestation, not a legal opinion.
+    counsel to determine. A receipt is not a legal opinion.
   </li>
   <li>
     <strong>No file hosting.</strong> If the original file is lost,
@@ -122,11 +121,9 @@
     the ordinary means.
   </li>
   <li>
-    <strong>No watermarking, fingerprinting, or behavioural
-    tracking.</strong> The site loads no third-party analytics
-    scripts. The only record kept is the server access log, which
-    captures truncated network addresses and is rotated on a short
-    cycle.
+    <strong>No third-party tracking scripts.</strong> File fingerprints
+    are used for verification, not to identify a browser. See the
+    <a href="/privacy">privacy policy</a> for the records Orphograph keeps.
   </li>
   <li>
     <strong>No qualified TSA / eIDAS issuance.</strong> Where an

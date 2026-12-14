@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 import unittest
 
 ABOUT = (Path(__file__).resolve().parents[1] / "web/about.html").read_text()
@@ -21,5 +20,10 @@ class TestAboutProofScope(unittest.TestCase):
         self.assertIn("does not establish authorship", ABOUT)
 
     def test_browser_and_folder_disclosures_are_distinct(self):
-        self.assertIn("relative paths and byte lengths", ABOUT)
+        self.assertIn("relative paths, file digests and byte lengths", ABOUT)
         self.assertNotIn("Only those fingerprints are submitted", ABOUT)
+
+    def test_privacy_copy_does_not_exclude_receipts_or_operational_records(self):
+        self.assertNotIn("The only record kept", ABOUT)
+        self.assertNotIn("No proprietary fields", ABOUT)
+        self.assertIn('href="/privacy"', ABOUT)
