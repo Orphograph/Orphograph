@@ -1168,119 +1168,21 @@
     <published>2026-05-17T00:00:00Z</published>
     <updated>2026-05-17T00:00:00Z</updated>
     <summary>A practical explainer of what OpenTimestamps is, why it works, and how to use it without opening a terminal. Bitcoin-anchored proof of existence, with no per-record cost.</summary>
-    <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
-  <h1>OpenTimestamps for non-developers — a 10-minute walkthrough</h1>
+    <content type="html"><![CDATA[
+  <h2>What OpenTimestamps records</h2>
+  <p>OpenTimestamps creates a proof for a file digest, not a copy of the file. Compatible clients hash the original bytes. SHA-256 produces a fixed-length digest, but the client still has to read every byte. Hashing a larger file generally takes longer.</p>
+  <h2>Why batching helps</h2>
+  <p>Calendars can combine many commitments into a Merkle tree and commit its root in a Bitcoin transaction. A proof links one digest into that shared commitment. The shared transaction still has a fee; the batching design does not require a separate on-chain transaction for every file.</p>
+  <h2>Pending and confirmed are different</h2>
+  <p>A calendar can accept your commitment before there is a Bitcoin attestation. The first .ots file can be pending. A pending proof may never upgrade. There is no guaranteed confirmation time. Several calendars improve redundancy without guaranteeing an upgrade.</p>
+  <h2>How to verify</h2>
+  <p>Keep the exact original file and a usable upgraded .ots proof. Independent Bitcoin verification needs compatible software and independently validated Bitcoin chain data. A local check of the digest or proof structure alone cannot confirm Bitcoin inclusion. A reorganization or unavailable evidence can also change what you can verify.</p>
+  <h2>What a successful check means</h2>
+  <p>You have evidence that a commitment matching those bytes was included by the attested block. The proof does not establish who created the file, its exact creation time, whether it is accurate, or whether an AI model used it.</p>
+  <h2>Using Orphograph</h2>
+  <p>For the basic file workflow, the browser sends a digest rather than uploading the file itself. Save the exact file and your proof separately. See the <a href="/docs/verify">verification guide</a> for the independent verification procedure.</p>
 
-  <p>A creator finishes a piece of work — a photograph, a draft chapter, a research note — and wants a way to prove later, to someone skeptical, that this exact file existed on this exact date. The usual answers (file metadata, cloud-sync timestamps, a saved email) all collapse under one fact: each of them can be edited by the person making the claim. What is needed is a record from a party with no incentive to lie, dated by a clock no one controls.</p>
-  <p>OpenTimestamps is the open protocol that produces that record. It anchors a fingerprint of a file to the Bitcoin chain, costs nothing per anchor, and produces a receipt anyone can verify without trusting any company.</p>
-  <p>This post explains how it works without requiring a Python install. After reading, the reader will understand:</p>
-  <ul>
-  <li>What &quot;timestamping&quot; actually means in a cryptographic sense.</li>
-  <li>Why anchoring to Bitcoin is the strongest available proof-of-existence anchor.</li>
-  <li>Why OpenTimestamps does not cost gas fees the way other on-chain writes do.</li>
-  <li>The three layers (the user&#x27;s, the calendar&#x27;s, Bitcoin&#x27;s) and what each one does.</li>
-  <li>How to use it today, without a CLI.</li>
-  </ul>
-  <h2>What a timestamp actually is</h2>
-  <p>When most people say &quot;timestamp,&quot; they mean &quot;the metadata field on a file that says when it was created.&quot; That&#x27;s not really a timestamp — it&#x27;s a self-attestation, and self-attestations can be changed by anyone with editor access.</p>
-  <p>A cryptographic timestamp is different: it&#x27;s a signed promise from a party with no incentive to lie that the data they saw existed at or before a specific time. Specifically:</p>
-  <p><strong>1.</strong> You take a file (any file: photo, contract, video).</p>
-  <p><strong>2.</strong> You compute a <strong>hash</strong> of it — a fixed-length fingerprint that uniquely identifies the file&#x27;s contents. Any change to the file produces a totally different hash.</p>
-  <p><strong>3.</strong> You submit the hash (not the file — just the 32-byte fingerprint) to a trusted timestamping authority.</p>
-  <p><strong>4.</strong> The authority writes the hash into a record that is itself reliably dated, then signs the package.</p>
-  <p>Anyone with the original file + the timestamp can later prove the file existed by:</p>
-  <ul>
-  <li>Re-computing the hash of the file</li>
-  <li>Confirming the hash matches what was timestamped</li>
-  <li>Confirming the timestamp authority&#x27;s record is intact</li>
-  </ul>
-  <p>If the file changes by even one bit, the hash changes, and the timestamp no longer matches. <strong>You cannot edit a timestamped file without invalidating the timestamp.</strong> That&#x27;s the magic.</p>
-  <h2>Why Bitcoin makes this stronger</h2>
-  <p>The traditional model of cryptographic timestamping uses <strong>Qualified Trust Service Providers</strong> (QTSPs) — government-accredited entities in Europe (under eIDAS) and similar bodies elsewhere. They sign timestamps with private keys backed by hardware security modules. That&#x27;s strong against most threats, but it has two limits:</p>
-  <p><strong>1.</strong> You&#x27;re trusting one company. If they&#x27;re hacked, bribed, or shut down, your timestamps become questionable.</p>
-  <p><strong>2.</strong> They charge per timestamp (~$0.10–$2.00 each, depending on volume).</p>
-  <p>The Bitcoin model fixes both:</p>
-  <p><strong>1.</strong> <strong>Trustless verification.</strong> A Bitcoin timestamp is &quot;signed&quot; not by any one party but by the entire proof-of-work of Bitcoin&#x27;s chain. Forging a fake timestamp would require an attacker to re-mine years of blocks faster than the entire global mining network produced them — economically impossible for any foreseeable adversary.</p>
-  <p><strong>2.</strong> <strong>No per-record cost.</strong> Here&#x27;s the trick that makes this scale: OpenTimestamps doesn&#x27;t write each user&#x27;s hash directly into Bitcoin. Instead, it batches them.</p>
-  <h2>How batching works (the part that costs nothing)</h2>
-  <p>If you&#x27;ve used Ethereum, you know &quot;anchoring data on-chain&quot; usually costs gas — $1 to $30 per transaction, depending on network congestion. So how does OpenTimestamps anchor your hash without charging you anything?</p>
-  <p>The protocol uses a tree structure called a <strong>Merkle tree</strong>.</p>
-  <p>Imagine you and 999 other people all want to timestamp a file at roughly the same time. A &quot;calendar server&quot; collects all 1,000 of your hashes. It hashes them pairwise, then hashes those pairs, then hashes those pairs again — building up a tree until only one hash remains at the top: the <strong>Merkle root</strong>.</p>
-  <p>The calendar then writes JUST that single 32-byte Merkle root into a single Bitcoin transaction.</p>
-  <p>The single transaction proves the existence of ALL 1,000 hashes, because each individual hash is reachable by walking up the tree.</p>
-  <p>Your &quot;proof&quot; file — the <code>.ots</code> file you save with your original — contains the steps from your specific hash up the tree to the Merkle root, plus the Bitcoin transaction ID. To verify, anyone can:</p>
-  <p><strong>1.</strong> Re-compute your hash from your original file</p>
-  <p><strong>2.</strong> Walk the tree up to the Merkle root using the steps in your <code>.ots</code></p>
-  <p><strong>3.</strong> Check the Bitcoin transaction containing that root</p>
-  <p>The verifier needs no special account, no API key, no permission. Just a copy of the Bitcoin chain (which is fully public) and the <code>.ots</code> file you saved.</p>
-  <p>Marginal cost to OpenTimestamps: one shared Bitcoin transaction amortized across thousands of users, so effectively zero per record. Marginal cost to you: zero.</p>
-  <h2>The three layers</h2>
-  <p>OpenTimestamps has three layers, each doing one specific job:</p>
-  <h3>Layer 1 — Your file</h3>
-  <p>This stays on your machine. You compute its SHA-256 hash and that&#x27;s the only thing that leaves your computer.</p>
-  <h3>Layer 2 — Calendar servers</h3>
-  <p>These are the OpenTimestamps community-run servers (5 of them by default — <code>a.pool</code>, <code>b.pool</code>, <code>alice</code>, <code>finney</code>, <code>btc.catallaxy</code>). Each calendar:</p>
-  <ul>
-  <li>Receives a submitted hash.</li>
-  <li>Adds it to a Merkle tree alongside many other users&#x27; hashes.</li>
-  <li>Once per hour, writes the tree&#x27;s root into a Bitcoin transaction.</li>
-  <li>Returns a small proof file (the <code>.ots</code>) that includes the steps from the submitted hash to the Merkle root, plus the Bitcoin transaction ID.</li>
-  </ul>
-  <p>Calendars are public servers. Two of them (alice and bob) sit on the OpenTimestamps project&#x27;s own domain; the finney and catallaxy calendars are run under separate domains. Orphograph submits to five servers at once, which reach those four calendars, so a single calendar going down doesn&#x27;t lose your proof.</p>
-  <h3>Layer 3 — Bitcoin</h3>
-  <p>Bitcoin&#x27;s job here is the simplest: it remembers things. Each block written contains all the transactions from the past 10 minutes, including any OpenTimestamps Merkle roots. Once a block is mined into the chain and has accumulated enough subsequent blocks (called &quot;confirmations&quot;), the data inside is for all practical purposes immutable.</p>
-  <p>This is the part that gives OpenTimestamps its strength. The calendar operators could go offline, get hacked, or lie — but the hash is already in Bitcoin&#x27;s chain, which is replicated across tens of thousands of independent nodes globally.</p>
-  <h2>What this looks like in practice</h2>
-  <p>If you&#x27;re comfortable in a terminal, here&#x27;s the whole protocol in four commands:</p>
-  <pre><code># Install the official Python client:
-  pip install opentimestamps-client
-  
-  # Anchor a file:
-  ots stamp my_photo.jpg
-  # → produces my_photo.jpg.ots (the proof file)
-  
-  # Wait ~1 hour for the calendar to publish its Bitcoin tx.
-  
-  # Upgrade the .ots to include the full Bitcoin merkle proof:
-  ots upgrade my_photo.jpg.ots
-  
-  # Verify any time, even years later:
-  ots verify my_photo.jpg.ots</code></pre>
-  <p>The <code>.ots</code> file is tiny (~200–500 bytes), and once upgraded, can be verified offline against any Bitcoin node.</p>
-  <h2>What if you don&#x27;t want to install Python?</h2>
-  <p>The protocol is great. The CLI is a wall.</p>
-  <p>A handful of services wrap OpenTimestamps with a browser-based UI. <a href="https://orphograph.com">Orphograph</a> is one: drop a file in the browser, receive a receipt. The file never uploads — hashing happens locally via WebCrypto. The free tier covers three anchors per 24 hours; a Pack of Two Hundred is $20 one-time, credits never expire (Standing Order $9/month for unlimited). The open-source verifier means receipts continue to verify against any Bitcoin node even if the wrapper service is gone.</p>
-  <p>Other timestamping services exist with different focuses — some target specific publishing platforms, others target enterprise. The office does not maintain a comparison directory; readers evaluating alternatives should compare them on protocol openness (does the receipt verify without the issuer&#x27;s tools), and pricing model.</p>
-  <p>For a photographer worried about AI training scraping the work, who wants a way to prove &quot;this photo existed on October 4&quot; without installing anything, the Orphograph free tier or Pack of Two Hundred is the shortest path. For zero dependency on any single company, the OpenTimestamps CLI is the direct route.</p>
-  <h2>Common questions</h2>
-  <h3>Does the timestamp prove I authored the file?</h3>
-  <p>No. It proves the file existed by a certain time. If you publicly post a photo and someone immediately anchors it before you do, both of you can prove &quot;this file existed by Day 1.&quot; The trick is to anchor at capture time, before anyone else has access — that&#x27;s the temporal moat.</p>
-  <h3>What if Bitcoin disappears?</h3>
-  <p>Then a lot of things break. But also: your proof relies on the historical chain, not on Bitcoin continuing into the future. Existing blocks are baked-in PoW; even if Bitcoin&#x27;s mining halts forever tomorrow, your already-anchored proofs remain verifiable.</p>
-  <h3>Is this admissible in court?</h3>
-  <p>It&#x27;s strong cryptographic evidence of proof-of-existence. It is NOT a qualified eIDAS timestamp. Whether a specific court accepts it depends on the case, the jurisdiction, and the lawyer. Treat it as &quot;strong evidence the file existed by time T&quot; not as a notary replacement.</p>
-  <h3>How long does the proof last?</h3>
-  <p>Until Bitcoin&#x27;s chain is rewritten or abandoned. Practical answer: indefinitely. Earliest OpenTimestamps anchors are now 8+ years old and still verify.</p>
-  <h3>Can I anchor a 4GB video?</h3>
-  <p>Yes — the protocol hashes the file with SHA-256, and SHA-256 takes the same fixed time regardless of input size. Only the 32-byte hash goes to the calendar.</p>
-  <h2>Why this matters</h2>
-  <p>The question &quot;did a human or an AI make this?&quot; is being litigated at scale — in courtrooms, on public social platforms, in copyright registries, in identity-verification flows. The clearest answer a creator can give is &quot;this file existed on Bitcoin&#x27;s chain before any AI model saw it.&quot; That is the entire OpenTimestamps thesis in one sentence.</p>
-  <p>The protocol is free. It is permissionless. It does not require trust in any single party. And unlike much of the broader crypto landscape, it has been quietly working in production since 2017.</p>
-  <p>Anchor the work.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. The file&#x27;s bytes never leave the browser; only the hash is submitted. <a href="https://orphograph.com/#sample">Try the sample receipt without signing up.</a></em> Related: <a href="/blog/why-5-opentimestamps-calendars-not-1.html" style="color:var(--confirm);">why five calendars and not one</a>. Method overview: <a href="/learn.html" style="color:var(--confirm);">how the protocol works end-to-end</a>.</p>
-
-  <p class="post-foot">
-    Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
-  </p>
-
-  <p class="post-foot" style="margin-top:8px;">
-    Start here: <a href="/what-is-this.html" style="color:var(--confirm);">What this office actually does</a>.
-  </p>
-
-  <div class="disclaimer-block">
-    <p><strong>Disclaimer.</strong> The office is not a law firm, not a qualified electronic-trust-service provider, and not a financial advisor. The summaries above describe a technical method in plain English; they are not legal advice and do not establish an attorney–client relationship. The doctrine in any particular jurisdiction may differ from the broad sketch above, and statutes are amended over time. A customer with an actual dispute should consult counsel admitted in the relevant jurisdiction.</p>
-  </div>]]></content>
+]]></content>
   </entry>
   <entry>
     <id>https://orphograph.com/blog/prove-photo-existed-before-ai.html</id>

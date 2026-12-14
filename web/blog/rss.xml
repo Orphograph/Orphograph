@@ -90,7 +90,7 @@
       <title>OpenTimestamps for non-developers — a 10-minute walkthrough</title>
       <link>https://orphograph.com/blog/opentimestamps-for-non-developers.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/opentimestamps-for-non-developers.html</guid>
-      <description>A practical explainer of what OpenTimestamps is, why it works, and how to use it without opening a terminal. Bitcoin-anchored proof of existence, with no per-record cost.</description>
+      <description>How OpenTimestamps batches file digests, what pending means, and what you need to verify a Bitcoin timestamp.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
