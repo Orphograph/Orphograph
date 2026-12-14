@@ -29,3 +29,16 @@ def test_external_previews_match_bounded_claim():
     entry=next(x for x in atom.findall("./a:entry",ns) if SLUG in (x.findtext("a:id",namespaces=ns) or ""))
     assert "A pending proof may never upgrade." in html.unescape(entry.findtext("a:content",namespaces=ns) or "")
     assert "user error is the limit" not in html.unescape(entry.findtext("a:content",namespaces=ns) or "")
+
+
+def test_runtime_atom_summary_matches_the_guide(monkeypatch):
+    import sys
+    monkeypatch.syspath_prepend(str(WEB.parents[1]/"server"))
+    import blog
+    ns={"a":"http://www.w3.org/2005/Atom"}
+    feed=ET.fromstring(blog.atom_feed_xml())
+    entry=next(x for x in feed.findall("./a:entry",ns) if SLUG in (x.findtext("a:id",namespaces=ns) or ""))
+    assert entry.findtext("a:summary",namespaces=ns)==SUMMARY
+    assert entry.findtext("a:updated",namespaces=ns)=="2026-12-14T00:00:00Z"
+    post=next(p for p in blog.list_posts() if p["slug"]==SLUG)
+    assert post["date"]=="2026-05-14"
