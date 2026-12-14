@@ -7,7 +7,7 @@
 <meta name="description" content="A plain-English walkthrough of what an Orphograph receipt actually is, the three ways to verify one, and how to follow your timestamp all the way to a Bitcoin block — without trusting us.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Learn — verify your timestamp on the Bitcoin blockchain">
-<meta property="og:description" content="Three ways to verify an Orphograph receipt, from one click to fully trustless command-line verification against a Bitcoin node.">
+<meta property="og:description" content="Check a receipt, match your file locally, or verify an upgraded proof against a Bitcoin node.">
 <meta property="og:image" content="/og-image.png?v=8">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://orphograph.com/learn">
@@ -64,7 +64,7 @@
 <h2 id="what">What you actually got when you anchored a file</h2>
 
 <p>
-  When you dropped a file on Orphograph, three things happened — and only one of them involved us:
+  When you submit a file's fingerprint through Orphograph, these are the steps:
 </p>
 
 <ol>
@@ -80,15 +80,12 @@
     hour commit the root of that tree to a real Bitcoin transaction. Two of the five, <code>a.pool</code> and <code>b.pool</code>, are aggregators that feed the alice and bob calendars, so the five submissions reach four distinct calendars (alice, bob, finney, catallaxy) under three separately run domains.
   </li>
   <li>
-    <strong>You received a receipt</strong> — a short ID like <code>o3WGD22T4UwqfCrb</code> plus
-    five small <code>.ots</code> proof files (one from each calendar). The receipt is the
-    portable evidence. The <code>.ots</code> files are what actually let you verify against
-    Bitcoin without us.
+    <strong>You can download the receipt</strong> and the <code>.ots</code> proof files for the calendars that accepted the submission. There may be fewer than five, or none if all attempts failed. A calendar proof can be pending; independent Bitcoin verification needs an upgraded proof.
   </li>
 </ol>
 
 <div class="callout">
-  <strong>The important sentence.</strong> Orphograph did not write to a blockchain. Orphograph submitted your hash to OpenTimestamps. OpenTimestamps wrote to Bitcoin. The receipt you hold tells Bitcoin's chain — through a chain of math — that your file existed before a specific block was mined.
+  <strong>The important distinction:</strong> Calendar acceptance is not Bitcoin confirmation. An upgraded proof that checks against Bitcoin can establish that the exact file bytes existed by the attested block. It does not establish when the file was created or who created it.
 </div>
 
 <h2 id="three-ways">Three ways to verify, in order of trust</h2>
@@ -108,10 +105,10 @@
 
   <ul>
     <li>The SHA-256 hash that was anchored (and, if one was recorded, the SHA-512 sibling, which is stored in the receipt but is not anchored)</li>
-    <li>How many of the five calendars confirmed it (e.g. <strong>5/5 OK</strong>)</li>
-    <li>The <strong>BTC pinned at</strong> field — when this office <em>observed</em> that your hash had been committed to a Bitcoin block, written by the polling worker at the moment it noticed (from about an hour to several days after anchoring). It is our observation time, not the block's own timestamp: two receipts anchored days apart can share a BTC-pinned time one second apart because the same polling pass upgraded both. The authoritative time is the Bitcoin block itself — read it with <code>ots verify</code></li>
+    <li>How many of the five calendar endpoints accepted it (e.g. <strong>5/5 OK</strong>)</li>
+    <li>The <strong>BTC pinned at</strong> field, when present, is when Orphograph observed a proof upgrade. It isn't the attesting block's time or the file's creation time. Use Level 3 to verify the block independently.</li>
     <li>A re-hash widget: drop the original file on the page, your browser re-computes the SHA-256, and the page reports ✓ match or ✗ mismatch</li>
-    <li>Download links for all five <code>.ots</code> proof files</li>
+    <li>Download links for the available <code>.ots</code> proof files</li>
   </ul>
 
   <p class="muted small">Level 1 trusts Orphograph to show you the truth. That's fine for most use cases — but if you ever need stronger evidence, Levels 2 and 3 don't need us at all.</p>
@@ -123,9 +120,7 @@
   <h3>Run our verifier locally</h3>
 
   <p>
-    We publish a small open-source tool that does everything our server does, on your computer.
-    It hashes the file, reads the <code>.ots</code> files, talks to the OpenTimestamps calendars,
-    and tells you whether the chain of evidence is intact.
+    This downloaded Python tool matches your file to the receipt and checks the local <code>.ots</code> structure and embedded digest. It makes no network calls and does not check Bitcoin or calendar acceptance.
   </p>
 
   <div class="step-row">
@@ -140,7 +135,7 @@ tar xzf orphograph-verify-0.1.tar.gz</pre>
   <div class="step-row">
     <div class="step-num">2</div>
     <div>
-      <p><strong>Download the receipt bundle</strong> — from your receipt page, click "Download receipt + proofs (.zip)". This is a small archive containing the receipt JSON plus the five <code>.ots</code> files.</p>
+      <p><strong>Download the receipt bundle</strong> — from your receipt page, click "Download receipt + proofs (.zip)". Extract the archive. Keep <code>receipt.json</code> and the available <code>.ots</code> files in the same folder.</p>
     </div>
   </div>
 
@@ -148,31 +143,28 @@ tar xzf orphograph-verify-0.1.tar.gz</pre>
     <div class="step-num">3</div>
     <div>
       <p><strong>Run the verifier</strong> against the original file plus the receipt:</p>
-      <pre class="cmd">./verify.sh my-original-file.jpg receipt-o3WGD22T4UwqfCrb.zip</pre>
-      <p>Output looks like:</p>
-      <pre class="cmd">[ok] SHA-256 matches receipt
-[ok] 5 / 5 calendar proofs valid
-[ok] earliest Bitcoin block: 949,114  (2026-05-12 18:34 UTC)
-PASS</pre>
+      <p>From the folder containing <code>verify.py</code>, the extracted receipt files, and your original file:</p>
+      <pre class="cmd">python3 verify.py receipt.json --file my-original-file.jpg</pre>
+      <p>A matching file and structurally valid proof files show <code>file matches: YES</code> and <code>STRUCTURE OK</code>. That is not a Bitcoin verdict. Use Level 3 for the chain check.</p>
     </div>
   </div>
 
-  <p class="muted small">Level 2 trusts the open-source code (you can read it) and the OpenTimestamps calendars (public infrastructure). It does <em>not</em> trust Orphograph's servers — they could be turned off and this still works.</p>
+  <p class="muted small">Level 2 uses local copies. A missing or changed file is not a match. It doesn't verify a timestamp against Bitcoin.</p>
 </div>
 
 <!-- LEVEL 3 -->
 <div class="lvl-card">
-  <span class="lvl-tag lvl-3">Level 3 · Trustless · Verify against the Bitcoin blockchain directly</span>
+  <span class="lvl-tag lvl-3">Level 3 · Verify independently against Bitcoin</span>
   <h3>Use the standard OpenTimestamps client</h3>
 
   <p>
-    This is the path you take if you ever need to defend the timestamp in front of someone who doesn't trust Orphograph or OpenTimestamps. It uses only the official OpenTimestamps reference client and (optionally) your own Bitcoin node.
+    Use the standard OpenTimestamps client with a Bitcoin node you can reach. Use your own validated node if you want to avoid relying on someone else's chain data.
   </p>
 
   <div class="step-row">
     <div class="step-num">1</div>
     <div>
-      <p><strong>Install the OpenTimestamps client</strong> (one-time setup, ~30 seconds):</p>
+      <p><strong>Install the OpenTimestamps client</strong>:</p>
       <pre class="cmd">pip install opentimestamps-client</pre>
       <p>This is software maintained by the OpenTimestamps project — no Orphograph code involved.</p>
     </div>
@@ -181,7 +173,7 @@ PASS</pre>
   <div class="step-row">
     <div class="step-num">2</div>
     <div>
-      <p><strong>Download any one of the five <code>.ots</code> proof files</strong> from your receipt page. Any one is sufficient; the five exist for redundancy.</p>
+      <p><strong>Use an upgraded <code>.ots</code> proof</strong> from your receipt bundle. One proof is enough only if it matches the exact original file and verifies against validated chain data.</p>
     </div>
   </div>
 
@@ -189,23 +181,20 @@ PASS</pre>
     <div class="step-num">3</div>
     <div>
       <p><strong>Verify the file against the proof:</strong></p>
-      <pre class="cmd">ots verify my-original-file.jpg.ots</pre>
-      <p>If the proof has already been pinned to Bitcoin (from about an hour to several days after anchoring), you'll see something like:</p>
-      <pre class="cmd">Assuming target filename is 'my-original-file.jpg'
-Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</pre>
+      <pre class="cmd">ots verify -f my-original-file.jpg btc.ots</pre>
+      <p>Replace <code>btc.ots</code> with your upgraded proof's filename. A successful result reports the attesting block. Pending, failed, or unavailable is not a confirmation. A successful result can look like:</p>
+      <pre class="cmd">Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</pre>
     </div>
   </div>
 
   <div class="step-row">
     <div class="step-num">4</div>
     <div>
-      <p><strong>(Optional, fully trustless mode)</strong> Verify against your own Bitcoin node instead of a public block explorer:</p>
-      <pre class="cmd">ots --bitcoin-node http://user:pass@127.0.0.1:8332 verify my-original-file.jpg.ots</pre>
-      <p>At this point, you are verifying your timestamp against a copy of the Bitcoin blockchain you downloaded yourself, with no third party in the loop. This is the strongest evidence proof-of-existence can produce.</p>
+      <p><strong>Use independently validated Bitcoin chain data.</strong> The reference client needs a reachable Bitcoin node; looking up a height in a block explorer does not verify the proof path. If the node is unavailable, the check did not run.</p>
     </div>
   </div>
 
-  <p class="muted small">Level 3 trusts only Bitcoin's consensus and the OpenTimestamps reference code (audited, open source, in production since 2016). Orphograph could disappear tomorrow and this path still works for every receipt we ever issued.</p>
+  <p class="muted small">This path does not need Orphograph when you have the exact original file, an upgraded proof, compatible verification software, and independently validated Bitcoin chain data.</p>
 </div>
 
 <h2 id="chain">How to follow your timestamp all the way into the Bitcoin chain</h2>
@@ -216,15 +205,15 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
 
 <ol>
   <li>
-    Run <code>ots info my-file.ots</code> on any one of your <code>.ots</code> files. The output prints the Bitcoin block height the proof commits to (e.g. <code>block 949114</code>) and the transaction ID of the calendar's commitment transaction.
+    Run <code>ots info my-file.ots</code> on any one of your <code>.ots</code> files. The output prints the Bitcoin block height the proof commits to (e.g. <code>block 949114</code>) if the proof includes a Bitcoin attestation. A block height is not a transaction ID.
   </li>
   <li>
     Open a public Bitcoin block explorer — for example
     <a href="https://mempool.space" rel="noopener">mempool.space</a> or
-    <a href="https://blockstream.info" rel="noopener">blockstream.info</a> — and paste in that block height or transaction ID.
+    <a href="https://blockstream.info" rel="noopener">blockstream.info</a> — and look up that block height for context. The lookup is not proof verification.
   </li>
   <li>
-    You will see the real Bitcoin transaction, with a real fee paid by the calendar operator, mined into a real block at a real time. That block's existence is what your timestamp commits to.
+    The explorer can display the block and its transactions; it does not show which proof path belongs to your file. Run the chain check above before relying on the claimed link.
   </li>
   <li>
     The Merkle path inside your <code>.ots</code> file is what links <em>your specific file's hash</em> to the root of that block's transaction. <code>ots verify</code> walks that path automatically; if you want to do it manually, the <a href="https://github.com/opentimestamps/opentimestamps-client" rel="noopener">OpenTimestamps client source</a> is the reference implementation.
@@ -270,10 +259,10 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
   <dd>A public server that batches incoming hashes into a Merkle tree and commits the root to Bitcoin roughly once an hour. Orphograph submits to five calendar servers for redundancy. Two of the five, <code>a.pool</code> and <code>b.pool</code>, are aggregators that feed the alice and bob calendars, so the five submissions reach four distinct calendars (alice, bob, finney, catallaxy) under three separately run domains.</dd>
 
   <dt>.ots file</dt>
-  <dd>A small (~1–2 KB) binary file containing the Merkle path from your hash up to a known Bitcoin transaction. It is the portable proof — keep it next to your original file forever.</dd>
+  <dd>A binary proof file with a path of commitments starting at the file digest. It can be pending or upgraded. Retain it alongside the exact original file.</dd>
 
   <dt>Block-pinned</dt>
-  <dd>The state where the calendar's Bitcoin transaction has been mined into a block. Until that happens (from about an hour to several days after anchoring), the receipt status reads "pending."</dd>
+  <dd>Orphograph's report that it observed a proof upgrade to a Bitcoin block. Check an upgraded proof against validated chain data to verify it independently.</dd>
 
   <dt>Receipt ID</dt>
   <dd>The short, URL-safe identifier (e.g. <code>o3WGD22T4UwqfCrb</code>) for one anchoring event on Orphograph. Bookmarkable; resolves to a public receipt page.</dd>
@@ -283,11 +272,11 @@ Success! Bitcoin block 949114 attests existence as of 2026-05-12 18:34:43 UTC</p
 
 <p><strong>Does anyone see my file?</strong> No. Your browser hashes it locally; only the hash is submitted.</p>
 
-<p><strong>What if Orphograph shuts down?</strong> Receipts still verify. Run the OpenTimestamps client (Level 3) against the <code>.ots</code> files you downloaded — Bitcoin is the source of truth, not us.</p>
+<p><strong>What if Orphograph shuts down?</strong> A retained upgraded proof can still be checked with Level 3 if you have the exact original file and validated Bitcoin chain data. A receipt ID or pending proof is not enough.</p>
 
-<p><strong>How long does Bitcoin confirmation take?</strong> The calendar batches submit to Bitcoin roughly once an hour. After the transaction is mined and gets a few confirmations, your receipt's status flips from "pending" to "confirmed."</p>
+<p><strong>How long does Bitcoin confirmation take?</strong> There is no guaranteed confirmation time. Orphograph's status changes when it observes a proof upgrade. Some proofs never upgrade; check the proof independently before relying on a Bitcoin time bound.</p>
 
-<p><strong>Can I prove the file existed <em>after</em> a certain date?</strong> No. A timestamp only proves "this existed by no later than block N." It cannot prove "this did not exist before block N." If you need that direction, the standard answer is "anchor the file at the moment you want to prove its earliest existence, and never sit on it."</p>
+<p><strong>Can I prove the file existed <em>after</em> a certain date?</strong> No. A timestamp only proves "this existed by no later than block N." It cannot prove "this did not exist before block N." An independently documented later creation event would be a different kind of evidence.</p>
 
 <p><strong>Is this the same as an NFT?</strong> No. An NFT records ownership of a token. Orphograph records the existence of a file's exact bytes at a point in time.</p>
 
