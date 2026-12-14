@@ -17,10 +17,10 @@
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>How to prove a contract existed before a date</title>
+      <title>How a Bitcoin timestamp can document a contract version</title>
       <link>https://orphograph.com/blog/prove-a-contract-existed-before-a-date.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/prove-a-contract-existed-before-a-date.html</guid>
-      <description>A plain-English method for proving that a signed or unsigned contract existed in its present form before a specific calendar date. Anchor the document's cryptographic fingerprint to the Bitcoin chain and hold a third-party-verifiable date of record.</description>
+      <description>Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
@@ -52,10 +52,10 @@
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>What makes a digital timestamp legally defensible</title>
+      <title>What to check before relying on a digital timestamp</title>
       <link>https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible.html</guid>
-      <description>An institutional explainer of the properties that make a digital timestamp hold up under examination — independent verification, cryptographic binding, public anchoring, and continuity beyond the issuer. From the Orphograph office.</description>
+      <description>Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
