@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>How to prove you created something before someone else — Orphograph</title>
+<title>How to document when a draft already existed — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A plain-English method for establishing priority of creation — proving a draft, sketch, manuscript, or design existed in your hands before someone else's competing claim. Bitcoin-anchored, third-party-verifiable, permanent.">
-<meta property="og:title" content="How to prove you created something before someone else">
-<meta property="og:description" content="A method for establishing dated priority of a draft, sketch, manuscript, or design, verifiable by any third party.">
+<meta name="description" content="Preserve exact draft bytes and an upgraded OpenTimestamps proof. Independent verification can show that matching bytes existed by a time, not who created or owns them.">
+<meta property="og:title" content="How to document when a draft already existed">
+<meta property="og:description" content="Preserve exact draft bytes and an upgraded OpenTimestamps proof. Independent verification can show that matching bytes existed by a time, not who created or owns them.">
 <meta property="og:url" content="https://orphograph.com/blog/prove-i-created-something-before-someone-else">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How to prove you created something before someone else">
-<meta name="twitter:description" content="A method for establishing dated priority of a draft, sketch, manuscript, or design.">
+<meta name="twitter:title" content="How to document when a draft already existed">
+<meta name="twitter:description" content="Preserve exact draft bytes and an upgraded OpenTimestamps proof. Independent verification can show that matching bytes existed by a time, not who created or owns them.">
 <link rel="canonical" href="https://orphograph.com/blog/prove-i-created-something-before-someone-else">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -25,10 +25,10 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "How to prove you created something before someone else",
-  "description": "A plain-English method for establishing priority of creation — proving a draft, sketch, manuscript, or design existed in your hands before a competing claim.",
+  "headline": "How to document when a draft already existed",
+  "description": "Preserve exact draft bytes and an upgraded OpenTimestamps proof. Independent verification can show that matching bytes existed by a time, not who created or owns them.",
   "datePublished": "2026-05-21",
-  "dateModified": "2026-05-21",
+  "dateModified": "2026-12-14",
   "author": { "@type": "Organization", "name": "Orphograph" },
   "publisher": {
     "@type": "Organization",
@@ -61,7 +61,7 @@
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "How to prove you created something before someone else",
+      "name": "How to document when a draft already existed",
       "item": "https://orphograph.com/blog/prove-i-created-something-before-someone-else"
     }
   ]
@@ -90,10 +90,10 @@
 
 <main class="arch-wrap">
 
-  <p class="post-meta">Blog · Priority of creation</p>
-  <h1>How to prove you created something before someone else.</h1>
+  <p class="post-meta">Blog · Evidence of existence</p>
+  <h1>How to document when a draft already existed.</h1>
   <p class="arch-lede">
-    The reliable answer to a priority dispute is a dated, third-party-verifiable record of the work as it existed at the moment of creation. Compute a cryptographic fingerprint of the draft — the manuscript, the sketch, the design file, the code archive — on your own device, and anchor that fingerprint into the Bitcoin chain through an open public protocol. Later, when a competing claim appears, you can show that the bytes in your possession existed by the recorded block. The bytes themselves never leave your device; the dated record is public and permanent.</p>
+    Save the exact draft and compute its fingerprint on your device. With a matching file and an independently verified OpenTimestamps proof, a third party can check that the matching bytes existed by the attesting Bitcoin block. A pending receipt is not a Bitcoin time bound. Keep separate records if you need to show who made or held the work.</p>
 
   <section>
     <h2>The short version</h2>
@@ -101,28 +101,28 @@
     <ul class="means-bullets">
       <li>Save the work as a single file or folder — manuscript, illustration, source archive, design export, audio master.</li>
       <li>Compute a SHA-256 fingerprint of the file (or a Merkle root over the folder) on your own device.</li>
-      <li>Submit the fingerprint through OpenTimestamps so it is anchored into the Bitcoin chain. Keep the receipt with the work.</li>
+      <li>Submit the fingerprint through OpenTimestamps. Keep the original file, the receipt and the upgraded proof when available.</li>
     </ul>
   </section>
 
   <section>
-    <h2>What actually proves it</h2>
+    <h2>What the evidence can show</h2>
     <div class="arch-rule"></div>
-    <p>Priority disputes — over a book idea, a melody, an illustration, a brand mark, a piece of source code — turn on which party held the work first. The work itself, however polished, cannot speak to its own date; metadata inside a file can be edited; an email to oneself can be backdated; a private cloud drive can be re-stamped. What is needed is a record of the work whose date no party to the dispute could have manipulated.</p>
-    <p>A cryptographic fingerprint of the work, anchored to the Bitcoin chain, is exactly such a record. The fingerprint is short, irreversible, and unique to the bytes that produced it. The Bitcoin chain is a public ledger of which data existed by the time of which block. If your fingerprint is in a block from before the other party's earliest plausible date, the chronology is settled at the level of the bytes.</p>
-    <p>A third party — an editor, a counsel, a forum, a publisher — verifies the claim with three inputs: the original file, the receipt, and access to the public Bitcoin chain. The verifier needs no account with the office and no trust in any single party. The chain decides.</p>
+    <p>An editable file date or private storage timestamp is not the same as an independently verifiable commitment. Preserve any separate dated drafts, contributor records, permissions and correspondence that help establish the relevant history.</p>
+    <p>An independent verifier can recompute the fingerprint from the original bytes and validate the upgraded proof against Bitcoin. This yields a time bound on those bytes, not a first-creation date or a priority decision.</p>
+    <p>A verifier needs the exact original bytes, the upgraded OpenTimestamps proof, and a way to check Bitcoin. A matching receipt alone checks bytes, not whether the timestamp has been independently verified.</p>
   </section>
 
   <section>
     <h2>The step-by-step</h2>
     <div class="arch-rule"></div>
-    <p><strong>1.</strong> Save the canonical version of the work. For a manuscript, the working file; for an illustration, the master layered file; for a piece of code, a clean source archive; for a musical work, the master export. The exact bytes are what gets dated.</p>
+    <p><strong>1.</strong> Save the canonical version of the work. For a manuscript, the working file; for an illustration, the master layered file; for a piece of code, a clean source archive; for a musical work, the master export. Keep the original version so its exact bytes can be checked later.</p>
     <p><strong>2.</strong> Open the office at <a href="/">orphograph.com</a> and drop the file onto the anchor area. The fingerprint is computed locally; the file itself does not leave the device.</p>
-    <p><strong>3.</strong> The office submits the fingerprint through OpenTimestamps. A Bitcoin block is mined containing the aggregate commitment from about an hour to several days later.</p>
-    <p><strong>4.</strong> Download the receipt. Save it alongside the work, in whatever backup the work already lives in. The receipt is small and self-contained.</p>
-    <p><strong>5.</strong> Re-anchor on meaningful milestones — outline, first draft, revision passes, final master. Each anchor is independent. A sequence of anchored milestones tells a chronological story that is itself harder to dispute than any single anchor.</p>
-    <p><strong>6.</strong> For projects that involve dozens or thousands of working files — a novel with research notes, an illustration with reference plates, a software repository — anchor the whole folder using the extension at <a href="/method/folder-merkle">/method/folder-merkle.html</a>. One receipt covers the set; any single file inside can later be proven to belong without exposing the rest.</p>
-    <p><strong>7.</strong> When a competing claim appears, hand the file and the receipt to any independent verifier. The verifier at <a href="/docs/verify">/docs/verify.html</a> recomputes the fingerprint and checks the chain. The verdict is binary.</p>
+    <p><strong>3.</strong> The office submits the fingerprint through OpenTimestamps. Calendar acceptance is not confirmation. Check whether an upgraded proof is available before claiming a Bitcoin time bound.</p>
+    <p><strong>4.</strong> Save the receipt and the original in your backup. Export the upgraded OpenTimestamps proof when available, and verify the exported evidence separately before relying on it.</p>
+    <p><strong>5.</strong> Re-anchor on meaningful milestones — outline, first draft, revision passes, final master. A series of verified versions can document which bytes existed by each proved time. Keep author and contribution records separately.</p>
+    <p><strong>6.</strong> For projects that involve dozens or thousands of working files — a novel with research notes, an illustration with reference plates, a software repository — anchor the whole folder using the extension at <a href="/method/folder-merkle">/method/folder-merkle.html</a>. Retain the manifest and proof. An inclusion proof can check one disclosed file against the committed root without sharing the other files’ contents.</p>
+    <p><strong>7.</strong> For an authorized recipient, share only the necessary file and proof. The guide at <a href="/docs/verify">/docs/verify.html</a> explains how to compare the bytes and independently check the Bitcoin proof. These are separate results.</p>
   </section>
 
   <section>
@@ -133,22 +133,22 @@
     <p>The federal rules of evidence and the model state code already address electronic records and self-authentication by reliable digital process; several states and the European trust-services framework name distributed-ledger records explicitly. The receipt is a clean technical record on which counsel can build the argument. The landscape is described at <a href="/method/evidence-law">/method/evidence-law.html</a>. Admissibility in a specific forum is a question for that forum and the customer's counsel.</p>
 
     <h3>Does the office see the work?</h3>
-    <p>No. The fingerprint is computed on the customer's device. Only the fingerprint — a short opaque string — is transmitted. The work itself stays where it was. The reasoning is at <a href="/about-the-office">/about-the-office.html</a> and <a href="/method/folder-merkle">/method/folder-merkle.html</a>.</p>
+    <p>For file anchoring, the fingerprint is computed locally and the file bytes stay on your device. Folder anchoring also sends manifest metadata such as paths, digests, sizes and an optional label. Keep sensitive names and labels out of online submissions. The reasoning is at <a href="/about-the-office">/about-the-office.html</a> and <a href="/method/folder-merkle">/method/folder-merkle.html</a>.</p>
 
     <h3>What if the office is gone by the time the dispute appears?</h3>
-    <p>The receipt continues to verify against the Bitcoin chain. The open-source verifier and the underlying OpenTimestamps protocol are both free and public. The chain is the trust anchor; the office is the convenience layer.</p>
+    <p>You can recompute the file’s fingerprint without a network call. The offline verifier checks proof structure only, not Bitcoin confirmation. To verify a Bitcoin time bound independently of Orphograph, keep the complete upgraded proof and use an OpenTimestamps client with independently validated Bitcoin node data. A pending receipt alone is not enough.</p>
 
     <h3>How much does it cost?</h3>
-    <p>The free tier covers a small number of anchors per day, which is enough for most independent creators. Paid tiers cover higher volumes and folder anchoring for working sets. Pricing is on the homepage.</p>
+    <p>Check <a href="/pricing">current pricing</a> for the free tier and paid plans.</p>
 
     <h3>How long is the proof good for?</h3>
-    <p>As long as the Bitcoin chain endures and the bytes of the work are preserved. The receipt does not expire. There is no annual renewal and no central authority that can rescind the record.</p>
+    <p>Keep the original bytes, an upgraded proof, and a verifier that can still check it. Periodically test that your backup restores and verifies; no fixed lifetime is guaranteed.</p>
   </section>
 
   <section>
     <h2>What this does not prove</h2>
     <div class="arch-rule"></div>
-    <p>The receipt proves one narrow thing: the work, in its present byte form, existed by the recorded moment. It does not prove the work is original to the customer; another party may have created it earlier and not anchored it. It does not prove ownership of the underlying intellectual property; that question is a matter of substantive law. It does not prove lawful creation, lawful use of references, or rights cleared from collaborators. The receipt establishes a dated-existence floor against which any competing claim must measure itself; the broader claims belong to the customer and their counsel.</p>
+    <p>A matching file and independently verified proof show those bytes existed by a time. That does not show who created them, when they were created, or who owns them. It does not establish first invention, authorship, legal priority, licensing or admissibility. It is not a substitute for legal protection or qualified advice.</p>
   </section>
 
   <section>
