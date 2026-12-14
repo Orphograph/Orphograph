@@ -1584,78 +1584,28 @@
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
   <h1>Why your domain dying shouldn&#x27;t kill your timestamp receipt</h1>
 
-  <p>The number-one question every working photographer asks before paying anything for a timestamping service: <strong>what happens to my proof if your company disappears?</strong></p>
-  <p>This is a reasonable thing to ask. Earlier consumer-facing timestamping services have appeared, attracted some traction, and then either shut down, let their certificates lapse, or pivoted to enterprise-only sales channels. The pattern is consistent enough that any prospective customer is right to wonder what happens to their receipt when the operator of the service is no longer around to vouch for it.</p>
-  <p>If you anchored five hundred photos through such a service before it disappeared, what would you have? Probably a forgotten password to a defunct login page and a vague memory that you&#x27;d &quot;done something.&quot;</p>
-  <p>This post explains why Orphograph receipts are structurally different — the proof works without Orphograph, by construction — and exactly which files a holder needs to save to make that promise real.</p>
-  <h2>The two kinds of timestamping services</h2>
-  <p>There are two architectural shapes a timestamping service can take. One survives the company&#x27;s death; the other doesn&#x27;t.</p>
-  <h3>Type A — proprietary verifier (don&#x27;t trust these for the long haul)</h3>
-  <p>The service issues a &quot;receipt&quot; that&#x27;s basically a database record keyed to your account. Verification means logging back into their site and clicking &quot;verify.&quot; If the site is down, your receipt is worthless.</p>
-  <p>These services usually have nice UX and slick marketing. They sell trust, not durability.</p>
-  <h3>Type B — open-standard receipts (these survive)</h3>
-  <p>The service is a wrapper around an open standard. Their receipts are not their property — they&#x27;re standardized files anyone can verify against the underlying chain or protocol. If the wrapper dies, the receipts still work.</p>
-  <p>Orphograph is type B by design. So is raw OpenTimestamps. Other timestamping services vary in their architecture: some emit receipts that verify only against their proprietary tools, others emit receipts that verify against the underlying chain or open protocol independently. Readers evaluating an alternative should ask whether the receipt verifies without the issuer&#x27;s servers — that is the test.</p>
-  <h2>How an Orphograph receipt survives the office</h2>
-  <p>When a file is anchored with Orphograph, the holder receives:</p>
-  <p><strong>1.</strong> <strong>A receipt JSON file</strong> (~1KB) — contains the SHA-256 hash of the file, the timestamp, and pointers to the OpenTimestamps calendar servers that received it.</p>
-  <p><strong>2.</strong> <strong>Five <code>.ots</code> proof files</strong> (~200–500 bytes each) — one per OpenTimestamps calendar. Each contains the cryptographic path from the hash up to a Bitcoin transaction.</p>
-  <p><strong>3.</strong> <strong>A SHA-512 sibling witness</strong> in the receipt — a hedge against any future weakness in SHA-256.</p>
-  <p>Total bundle: about 3KB. Save it next to the photo.</p>
-  <p>To verify five years from now, three things are required — none of which depend on Orphograph still existing:</p>
-  <p><strong>1.</strong> <strong>The original file</strong> (the holder has it).</p>
-  <p><strong>2.</strong> <strong>The receipt and .ots files</strong> (the holder saved them).</p>
-  <p><strong>3.</strong> <strong>A copy of the open-source verifier</strong> — available at <a href="/verify/">orphograph.com/verify/</a> (MIT, roughly 100 lines of Python; a paranoid holder can keep a local copy).</p>
-  <p>Plus, optionally, the public Bitcoin chain, which is replicated across tens of thousands of independent nodes worldwide.</p>
-  <p>That is the contract. The math, not the issuing company, is the trust.</p>
-  <h2>What to actually save</h2>
-  <p>Here&#x27;s the minimum-paranoid backup posture:</p>
-  <h3>Tier 1 — what you save next to every photo (zero effort)</h3>
-  <p>Just save the receipt JSON next to your photo, like an <code>.xmp</code> sidecar. The five <code>.ots</code> files are tiny; tar them up alongside.</p>
-  <pre><code>my_photo.jpg
-  my_photo.jpg.orpho.json     ← the receipt
-  my_photo.jpg.orpho.tar      ← the 5 .ots files</code></pre>
-  <p>Most photographers already do something like this for RAW + JPG pairs. Add <code>.orpho.json</code> to the workflow and the job is done. The Orphograph folder-watcher CLI does this automatically.</p>
-  <h3>Tier 2 — what you save in case of zombie internet (low effort)</h3>
-  <p>Once, save a copy of the verifier somewhere you control:</p>
-  <pre><code>curl -O https://orphograph.com/verify/orphograph-verify-0.1.tar.gz</code></pre>
-  <p>Throw it on the existing photo backup drive. The tarball is 5KB. If Orphograph goes away, the verifier is still there. If the verifier on the site changes versions later, the saved copy still verifies older receipts — the protocol is stable.</p>
-  <h3>Tier 3 — what you save if you&#x27;re really worried (moderate effort)</h3>
-  <p>Run <a href="https://opentimestamps.org/">the OpenTimestamps client</a> yourself to &quot;upgrade&quot; your .ots files into full Bitcoin merkle proofs. This bakes the entire Bitcoin transaction proof into the .ots file, so verification becomes:</p>
-  <p><strong>1.</strong> Re-hash the original file</p>
-  <p><strong>2.</strong> Walk the merkle path inside the .ots to a Bitcoin block hash</p>
-  <p><strong>3.</strong> Verify the block hash against the public chain</p>
-  <p>No company involved. No website needed. Pure cryptography against a public ledger.</p>
-  <pre><code>pip install opentimestamps-client
-  ots upgrade my_photo.jpg.orpho.tar/*.ots
-  ots verify my_photo.jpg.orpho.tar/*.ots</code></pre>
-  <p>If you&#x27;re anchoring evidence-grade work (legal disputes, IP litigation), do this for every important receipt within a week of anchoring. The .ots upgrade locks the proof to a specific Bitcoin block, after which no future events can affect it.</p>
-  <h3>Tier 4 — what you save if you&#x27;re a working journalist or whistleblower (high effort)</h3>
-  <p>For the highest-paranoia use cases:</p>
-  <p><strong>1.</strong> Upgrade the .ots files (tier 3).</p>
-  <p><strong>2.</strong> Anchor your full archive to multiple chains (BTC + ETH + ICP via different services) so a Bitcoin-specific failure doesn&#x27;t take you down.</p>
-  <p><strong>3.</strong> Store the receipts on physically distributed media (a USB stick in a safe deposit box, a copy at a trusted family member&#x27;s house, an offline-capable hard drive in your studio).</p>
-  <p><strong>4.</strong> Anchor the receipts themselves periodically (Orphograph can anchor any file — including a .tar.gz of your other receipts).</p>
-  <p>This is overkill for 99% of photographers. It&#x27;s the right move if you&#x27;re documenting human-rights abuses or sitting on a Pulitzer-shaped story.</p>
-  <h2>What can actually still kill your receipt</h2>
-  <p>To be honest about the threat model:</p>
+  <p>A timestamp should not depend on being able to sign in to the company that issued it. A completed OpenTimestamps proof can be checked independently of Orphograph, but only if you keep the right files and can validate the Bitcoin chain data it relies on.</p>
+  <h2>Save these files</h2>
+  <ul>
+    <li><strong>The original file, unchanged.</strong> Even a small edit changes its digest.</li>
+    <li><strong>The receipt JSON.</strong> It records the digest and details of your request. It is not a substitute for an upgraded Bitcoin proof.</li>
+    <li><strong>The upgraded <code>.ots</code> proof for that file.</strong> Save it separately from the pending copy. If you have several proof files, retain them and keep track of which ones independently verify.</li>
+  </ul>
+  <p>Keep a backup you can restore. If you keep proof files in an archive, extract the files before verifying them.</p>
+  <h2>Check the proof before you need it</h2>
+  <p>A pending proof may never upgrade. A file match, calendar acceptance or a status displayed by Orphograph is not independent Bitcoin confirmation.</p>
+  <p>Follow the <a href="/docs/verify">verification guide</a> with the exact file, a usable upgraded proof, compatible OpenTimestamps software and independently validated Bitcoin chain data. If the check succeeds, it shows that a commitment matching those bytes was included in the chain by the attested block. It does not establish authorship, ownership, or the exact time the file was created.</p>
+  <h2>What can still fail</h2>
   <table>
-  <thead><tr><th>Threat</th><th>What it kills</th><th>What survives</th></tr></thead>
-  <tbody>
-  <tr><td>Orphograph (the company) shuts down</td><td>The orphograph.com website. The <code>/api/verify/</code> shortcut.</td><td><strong>The receipt and the open-source verifier still work.</strong></td></tr>
-  <tr><td>OpenTimestamps calendar servers all shut down</td><td>The &quot;upgrade&quot; path for new anchors made after the shutdown.</td><td><strong>Already-upgraded .ots files survive.</strong> Once a proof is locked to a Bitcoin block, no calendar is needed for verification.</td></tr>
-  <tr><td>Bitcoin is abandoned, 51%-attacked, or forked into oblivion</td><td>Trust in the chain itself.</td><td><strong>Already-mined historical blocks remain in the chain&#x27;s PoW history.</strong> Even a future fork would have to rewrite years of accumulated work to fake a historical anchor.</td></tr>
-  <tr><td>The holder loses the receipt files</td><td>The proof. No recovery.</td><td>Nothing — this is the one failure mode the holder controls. <strong>Back up receipts the way photos are backed up.</strong></td></tr>
-  <tr><td>The holder&#x27;s hard drive dies</td><td>Same as above.</td><td>Same.</td></tr>
-  </tbody></table>
-  <p>The one threat Orphograph cannot insulate a holder from: losing the receipt file. The cryptography is durable; user error is the limit.</p>
-  <h2>Why this is written this way</h2>
-  <p>Most SaaS services ask the customer to trust the company and hope the question of long-term durability never comes up. Photographers especially think in decade-long horizons — an archive is forever, and a proof tied to a specific company&#x27;s continued existence is structurally incompatible with that.</p>
-  <p>Orphograph exists because the protocol — OpenTimestamps plus Bitcoin — already solves this. The Orphograph wrapper makes the protocol accessible without <code>pip install</code>. The receipts are the same shape OpenTimestamps would issue directly. No proprietary fields, no watermarks, no reserved right to invalidate.</p>
-  <p>If Orphograph is around in 10 years: useful. If not: the receipts still work.</p>
-  <p>That is the whole pitch.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier at <a href="/verify/">/verify/</a>. Receipts verify against any Bitcoin node, independent of Orphograph.</em> Related: <a href="/blog/why-5-opentimestamps-calendars-not-1.html" style="color:var(--confirm);">why five calendars and not one</a>. Method overview: <a href="/method/the-mit-verifier-annotated.html" style="color:var(--confirm);">the verifier source, annotated</a>.</p>
+    <thead><tr><th>What happens</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td>Orphograph goes offline</td><td>The hosted verifier and downloads may be unavailable. Your saved upgraded proof and original file can still be checked with compatible software and independently validated chain data.</td></tr>
+      <tr><td>Calendars become unavailable before upgrade</td><td>The pending proof may not upgrade. A usable, already upgraded proof does not need the calendar for verification.</td></tr>
+      <tr><td>The file, usable proof, or independently validated chain data is unavailable</td><td>Do not claim independent verification. Recover the required material before drawing a conclusion.</td></tr>
+      <tr><td>The referenced block is not on the chain you independently validate</td><td>That check does not confirm the timestamp. Do not treat prior confirmation as a guarantee against a future reorganization.</td></tr>
+    </tbody>
+  </table>
+  <p>Portable proof means you can verify without the issuer when the required evidence is available. It is not a guarantee that the evidence or the service will always be available.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
