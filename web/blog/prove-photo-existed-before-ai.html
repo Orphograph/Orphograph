@@ -118,7 +118,7 @@
   <p><strong>4.</strong> Check the receipt status. If the proof upgrades, save the upgraded proof separately from the original file. See the <a href="/docs/verify">verification guide</a> to distinguish a file match from Bitcoin confirmation.</p>
   <p>Pricing: the free tier covers three anchors per 24 hours. A Pack of Two Hundred is $20 (one-time, credits never expire); a Standing Order is $9/month for unlimited. Packs are one-time purchases, credits never expire.</p>
   <h2>Three working paths for a portfolio</h2>
-  <p>Pick the path that matches the reader&#x27;s comfort level. The defensibility is identical across all three — the same OpenTimestamps proofs land in the same Bitcoin blocks.</p>
+  <p>Pick the path that matches the reader&#x27;s comfort level. Each path can yield an OpenTimestamps proof, but confirmation is not guaranteed. Different calendars or submissions can produce proofs for different blocks.</p>
   <h3>Path A — free, technical (use OpenTimestamps directly)</h3>
   <pre><code>pip install opentimestamps-client
   # anchor:
@@ -130,7 +130,7 @@
   ots verify my_photo.jpg.ots</code></pre>
   <p>Cost: $0. Time: about five minutes per photo plus a one-hour wait. The protocol is being used directly, with no wrapper.</p>
   <h3>Path B — free, browser (drag-and-drop, up to three per 24 hours)</h3>
-  <p>Visit <a href="https://orphograph.com">orphograph.com</a>, drop a photo onto the box, save the receipt bundle. The free tier covers three anchors per 24 hours, permanent.</p>
+  <p>Visit <a href="https://orphograph.com">orphograph.com</a>, drop a photo onto the box. Keep the exact original photo and its receipt bundle. The free tier covers three anchors per 24 hours. If a proof upgrades, save the upgraded proof for independent verification.</p>
   <p>Cost: $0. Time: about ten seconds. Save the bundle to whichever cloud-sync service or external drive holds the rest of the photo backup.</p>
   <h3>Path C — Pack purchase (when batch volume exceeds the free tier)</h3>
   <p>A Pack of Two Hundred ($20 one-time, credits never expire) clears the rate limit for batch sessions — for a wedding shoot, a fashion-week catalog, or a back-catalog upgrade. Packs are one-time purchases, credits never expire, and the claim code is delivered by email so receipts continue to flow even if the original payment device is replaced. The card-checkout receipt is the invoice; the email carries the claim code.</p>
