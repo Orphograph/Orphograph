@@ -212,7 +212,7 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
     <tr>
       <td><code>503</code></td>
       <td>Dependency unavailable</td>
-      <td>Something the request needs is briefly unavailable: anchoring or checkout switched off for maintenance, a payment provider unreachable, or a ledger the request must write. Transient — retry in ~60 s. A calendar outage is <em>not</em> a 503: <code>/api/anchor</code> answers <code>200</code> with a receipt and <code>calendars_ok: 0</code>, meaning no calendar accepted the hash and the receipt has no Bitcoin commitment (a Pack credit spent on it is refunded). Check <code>calendars_ok</code> before treating an anchor as done.</td>
+      <td>Something the request needs is briefly unavailable: anchoring or checkout switched off for maintenance, a payment provider unreachable, or a ledger the request must write. For read-only requests, retry with backoff. If an anchor submission may have succeeded, reconcile the original attempt before resubmitting. For a paid x402 request, follow the response instructions; do not sign a fresh payment authorization while settlement is unknown. A calendar outage is <em>not</em> a 503: <code>/api/anchor</code> answers <code>200</code> with a receipt and <code>calendars_ok: 0</code>, meaning no calendar accepted the hash and the receipt has no Bitcoin commitment (a Pack credit spent on it is refunded). Check <code>calendars_ok</code> before treating an anchor as done.</td>
     </tr>
   </tbody>
 </table>
