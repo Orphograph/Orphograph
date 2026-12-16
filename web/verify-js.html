@@ -5,7 +5,7 @@
 <title>Orphograph — Independent Verifier</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="An independent, fully client-side verifier. Confirm an Orphograph receipt against the file it attests, without trusting this office. Nothing is uploaded.">
+<meta name="description" content="An independent, fully client-side verifier. Confirm an Orphograph receipt against the file it attests, without trusting this office. Your file is not uploaded.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph — Independent Verifier">
 <meta property="og:description" content="A client-side verifier that confirms a receipt against the file, without trusting this office.">
@@ -96,7 +96,7 @@
     <a href="https://github.com/Orphograph/Orphograph">github.com/Orphograph/Orphograph</a> &mdash; that tool checks structure offline and makes no network calls. For the separate chain check, use the <a href="https://github.com/opentimestamps/opentimestamps-client" rel="noopener">OpenTimestamps command-line client</a> with a completed <span class="mono">.ots</span> proof, the corresponding file or manifest, and a trusted view of the Bitcoin chain.
   </p>
   <p class="v-note">
-    This page is intentionally minimal: this document and its verifier script, with no third-party code and no build step. Saved together, they remain a working verifier even if this office is offline or no longer reachable.
+    The file check needs only this document, its verifier script and receipt JSON you already have. It uses no third-party code. The hosted page also checks account status separately; that request does not send your file. The optional receipt lookup needs a connection. Neither request is needed to compare digests from a saved copy.
   </p>
 
   <div class="v-save">
