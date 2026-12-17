@@ -23,6 +23,20 @@ def test_paid_reference_matches_openapi():
     assert guard.render(doc, contract) != doc
 
 
+def test_roadmap_names_planned_acceptor_and_reconciler():
+    page = (ROOT / "web/roadmap.html").read_text(encoding="utf-8")
+    assert guard.roadmap_warning(page, date(2026, 12, 17)) is None
+    section = page.split("<h2>Planned, not offered</h2>", 1)[1].split("</section>", 1)[0]
+    assert "Acceptor" in section and "Reconciler" in section
+    assert "are not live" in section
+    assert "would not release or refund funds" in section
+    assert "accept.orphograph.com" in section
+    assert "reconcile.orphograph.com" in section
+    lowered = section.lower()
+    for phrase in ("now available", "is live", "are live", "in production", "open for use"):
+        assert phrase not in lowered
+
+
 def test_roadmap_warning_threshold_and_invalid_dates():
     review = "<!-- roadmap-reviewed: 2026-12-03 -->"
     assert guard.roadmap_warning(review, date(2027, 1, 2)) is None
