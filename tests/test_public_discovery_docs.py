@@ -30,8 +30,10 @@ def test_roadmap_names_planned_acceptor_and_reconciler():
     assert "Acceptor" in section and "Reconciler" in section
     assert "are not live" in section
     assert "would not release or refund funds" in section
-    assert "accept.orphograph.com" in section
-    assert "reconcile.orphograph.com" in section
+    assert (
+        "This repository does not bind a service to accept.orphograph.com "
+        "or reconcile.orphograph.com."
+    ) in section
     lowered = section.lower()
     for phrase in ("now available", "is live", "are live", "in production", "open for use"):
         assert phrase not in lowered
