@@ -34,4 +34,4 @@ def test_offline_verifier_footer_and_scope_do_not_imply_confirmation():
     assert "This page does not verify Bitcoin" in page
     assert "corresponding file or manifest" in page
     assert "trusted view of the Bitcoin chain" in page
-    assert 'src="/verify-js.js?v=4"' in page
+    assert 'src="/verify-js.js?v=5"' in page

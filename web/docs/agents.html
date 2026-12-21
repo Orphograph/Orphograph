@@ -109,8 +109,8 @@
         <tr>
           <td><code>verify_lineage</code></td>
           <td>The deliverable was revised, and the revision history is in question.</td>
-          <td>Walks an edit-lineage chain from a receipt back through its committed parents and
-              reports the ordering the anchors establish.</td>
+          <td>Checks the parent-root links in the recorded lineage. A matching link does
+              not independently verify Bitcoin timestamps or submission order. Verify any completed Bitcoin proof separately.</td>
         </tr>
         <tr>
           <td><code>list_vault</code></td>
