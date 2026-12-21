@@ -26,8 +26,9 @@ import merkle  # noqa: E402 — pure tree code; no state shared with the server.
 
 OWNER_EMAIL = "owner@example.test"
 OTHER_EMAIL = "other@example.test"
-SCOPE = ("Shows this exact output existed by the anchor time. It does not "
-         "show who produced it or that it is correct.")
+SCOPE = ("Compares the supplied SHA-256 with the receipt hash or a "
+         "recorded folder entry. This does not verify Bitcoin confirmation, "
+         "time of existence, authorship, or accuracy.")
 OUTPUT = b"the agent's answer, byte for byte"
 OUTPUT_SHA = hashlib.sha256(OUTPUT).hexdigest()
 FILES = {"steps/01_plan.txt": b"plan", "steps/02_tool.json": b'{"tool":1}',
@@ -286,3 +287,35 @@ def test_head_answers_like_get(srv, run_public):
                      "Access-Control-Allow-Origin", "Strict-Transport-Security",
                      "Content-Security-Policy", "X-Content-Type-Options"):
             assert hh.get(name) == gh.get(name), (r, sha, name)
+
+
+def test_pending_record_does_not_claim_bitcoin_in_share_or_agent_copy(srv):
+    rid = _anchor_single(srv, OUTPUT_SHA)
+    code, raw, _ = _srv.request(srv, f"/r/{rid}")
+    assert code == 200
+    page = raw.decode() if isinstance(raw, bytes) else raw
+    assert 'content="Orphograph receipt record. Check the timestamp proof separately."' in page
+    assert "Verified against the Bitcoin chain" not in page
+    code, raw, _ = _srv.request(srv, f"/api/receipt/{rid}/nft-metadata")
+    assert code == 200
+    meta = json.loads(raw)
+    assert "Bitcoin confirmation must be verified separately" in meta["description"]
+    assert "Bitcoin-anchored proof" not in meta["description"]
+    for digest, expect in ((OUTPUT_SHA, True), ("0" * 64, False)):
+        code, payload, _, _ = _vo(srv, rid, digest)
+        assert code == 200 and payload["match"] is expect
+        assert payload["btc_pinned_at_utc"] is None
+        assert payload["scope"] == SCOPE
+        assert "does not verify Bitcoin confirmation" in payload["scope"]
+        assert "existed by" not in payload["scope"]
+
+
+def test_pending_folder_preview_uses_neutral_record_copy(srv, tmp_path_factory):
+    manifest = _manifest(tmp_path_factory.mktemp("folder-preview"))
+    rid = _anchor_folder(srv, manifest)
+    code, raw, _ = _srv.request(srv, f"/certificate/{rid}")
+    assert code == 200
+    page = raw.decode() if isinstance(raw, bytes) else raw
+    assert page.count('content="Orphograph receipt record. Check the timestamp proof separately."') == 2
+    assert "{{OG_SEALED}}" not in page
+    assert "Verified against the Bitcoin chain" not in page

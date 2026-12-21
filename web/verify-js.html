@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
 <link rel="stylesheet" href="/css/orpho-primitives.css?v=3">
 <link rel="stylesheet" href="/index.css?v=22">
-<link rel="stylesheet" href="/verify-js.css?v=1">
+<link rel="stylesheet" href="/verify-js.css?v=2">
 <meta name="copyright" content="© 2026 Orphograph. MIT — see /LICENSE">
 </head>
 <body class="orpho">
@@ -45,11 +45,11 @@
   <p class="v-eyebrow">Independent Verifier</p>
   <h1 class="v-h1">Confirm a receipt without trusting this office.</h1>
   <p class="v-lede">
-    The instrument below verifies the binding between a file and an Orphograph receipt entirely within the reader's browser. No data is transmitted; the page and its verifier script may be saved to disk and used when this office is unreachable.
+    This page compares the file digest with the digest in an Orphograph receipt. The file is read locally and never uploaded. You can save the page and its script and use them with a saved receipt when this office is unreachable.
   </p>
 
   <div class="v-callout">
-    <strong>Scope of this page.</strong> The verifier attests that the file's mathematical fingerprint matches the fingerprint recorded in the receipt. The Bitcoin-chain attestation is borne by the receipt's <span class="mono">.ots</span> files and is confirmed separately, by the published Python verifier or any OpenTimestamps client.
+    <strong>Scope of this page.</strong> The verifier attests that the file's mathematical fingerprint matches the fingerprint recorded in the receipt. This page does not verify Bitcoin. A pending <span class="mono">.ots</span> proof must be upgraded before it can establish Bitcoin confirmation.
   </div>
 
   <h2 class="v-h2">Step one — the file</h2>
@@ -63,11 +63,12 @@
 
   <h2 class="v-h2">Step two — the receipt</h2>
   <div class="v-rule"></div>
-  <div id="receiptZone" class="v-zone" role="button" tabindex="0" aria-label="Drop the receipt JSON here, click to select, or paste below">
-    <p class="v-zone-label">Drop the receipt JSON here, or click to select.</p>
+  <div id="receiptZone" class="v-zone">
+    <p class="v-zone-label">Drop the receipt JSON here or choose it from your device.</p>
+    <button id="receiptChooseBtn" class="v-btn secondary" type="button">Choose receipt JSON</button>
     <p class="v-zone-hint">A JSON receipt as issued by Orphograph, or paste its text below.</p>
-    <textarea id="receiptPaste" placeholder='Paste receipt JSON here, or only the receipt_id (e.g. ChvTMbYLIACHEHJT) to use the optional fetch below.' spellcheck="false"></textarea>
-    <p id="receiptStatus" class="v-zone-status"></p>
+    <textarea id="receiptPaste" aria-label="Receipt JSON or receipt ID to look up" placeholder='Paste receipt JSON here, or only the receipt_id (e.g. ChvTMbYLIACHEHJT) to use the optional fetch below.' spellcheck="false"></textarea>
+    <p id="receiptStatus" class="v-zone-status" aria-live="polite"></p>
     <input id="receiptPicker" type="file" accept=".json,application/json,text/plain" class="is-hidden">
   </div>
   <div class="v-fetch-row">
@@ -92,14 +93,14 @@
   <div class="v-rule"></div>
   <p class="v-note">
     The page verifies the file&rarr;receipt binding. It does not verify the Bitcoin-chain attestation that the receipt carries. Neither does the standalone verifier published at
-    <a href="https://github.com/Orphograph/Orphograph">github.com/Orphograph/Orphograph</a> &mdash; that tool checks structure offline and makes no network calls. For the chain step, run the <a href="https://github.com/opentimestamps/opentimestamps-client" rel="noopener">OpenTimestamps command-line client</a> over the receipt's <span class="mono">.ots</span> files. That check, together with this page's, constitutes full independent verification.
+    <a href="https://github.com/Orphograph/Orphograph">github.com/Orphograph/Orphograph</a> &mdash; that tool checks structure offline and makes no network calls. For the separate chain check, use the <a href="https://github.com/opentimestamps/opentimestamps-client" rel="noopener">OpenTimestamps command-line client</a> with a completed <span class="mono">.ots</span> proof, the corresponding file or manifest, and a trusted view of the Bitcoin chain.
   </p>
   <p class="v-note">
     This page is intentionally minimal: this document and its verifier script, with no third-party code and no build step. Saved together, they remain a working verifier even if this office is offline or no longer reachable.
   </p>
 
   <div class="v-save">
-    <strong>To keep an offline copy.</strong> Use the browser's Save Page As and choose the complete-page option, which stores this document together with its verifier script (<span class="mono">/verify-js.js</span>). The saved pair verifies receipts even when this office is unreachable.
+    <strong>To keep an offline copy.</strong> Use the browser's Save Page As and choose the complete-page option, which stores this document together with its verifier script (<span class="mono">/verify-js.js</span>). With saved receipt JSON, the pair can compare digests without reaching this office.
   </div>
 
 </main>
@@ -117,11 +118,11 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A matching digest is not Bitcoin verification. This is not legal advice.
   </div>
 </footer>
 
-<script src="/verify-js.js?v=3"></script>
+<script src="/verify-js.js?v=4"></script>
 
 <script src="/statusbar.js?v=2" defer></script>
 <script src="/assets/event.js?v=1" defer></script>

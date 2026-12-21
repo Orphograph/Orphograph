@@ -1,7 +1,7 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Orphograph/orphograph",
-  "description": "Anchor a file's SHA-256 fingerprint to Bitcoin. The file never leaves the device.",
+  "description": "Local package timestamps hashes (may be pending). Hosted /mcp is free read-only verify.",
   "version": "0.1.7",
   "repository": {
     "url": "https://github.com/Orphograph/Orphograph",
@@ -20,7 +20,7 @@
       "registryType": "mcpb",
       "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.7/orphograph-mcp-0.1.7.mcpb",
       "version": "0.1.7",
-      "fileSha256": "cdd15834bb33d8b3aa21372ea85491abed03e2b1ec5e9f9fdf5d7bc40fc6b7b7",
+      "fileSha256": "997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198",
       "transport": {
         "type": "stdio"
       },
@@ -94,8 +94,8 @@
         "name": "orphograph_verify_receipt"
       }
     ],
-    "sourceFileSha256": "dc564dd204750da0f1f5c4ff5a09a0ced5e94b0819fc61d61325b99f31229a51",
-    "mcpbBuildDate": "2026-11-24",
+    "sourceFileSha256": "6f34b1ad547b716e2d28d240eb60dea62eeb268c070a2390ecc616494de009e3",
+    "mcpbBuildDate": "2026-12-10",
     "mcpbZipMethod": "stored"
   },
   "title": "Orphograph"

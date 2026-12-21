@@ -1,0 +1,32 @@
+/* Native compact navigation for the MCP and status headers. */
+header.nav.orpho-compact-header .orpho-compact-menu { display: none; }
+@media (max-width: 880px) {
+  header.nav.orpho-compact-header .orpho-nav { overflow: visible; }
+  header.nav.orpho-compact-header .orpho-compact-menu {
+    display: block;
+    position: static;
+  }
+  header.nav.orpho-compact-header .orpho-compact-menu > summary {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  header.nav.orpho-compact-header .orpho-compact-menu .nav-dd-panel {
+    top: calc(100% - .25rem);
+    right: 1rem;
+    width: min(18rem, calc(100vw - 2rem));
+    min-width: 0;
+    max-height: min(65vh, 24rem);
+    overflow-y: auto;
+  }
+  header.nav.orpho-compact-header .orpho-compact-menu .nav-dd-panel a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: normal;
+  }
+}
+
+/* Long inline commands should wrap without hiding any text. */
+@media (max-width: 600px) {
+  .arch-wrap :not(pre) > code { overflow-wrap: anywhere; }
+}

@@ -358,6 +358,31 @@ def test_the_receipt_verdict_and_facts_tell_a_root_with_no_commitment_so(calenda
 
 
 
+def test_receipt_shell_does_not_claim_a_bitcoin_anchor_before_lookup():
+    page = (WEB / "receipt.html").read_text(encoding="utf-8").lower()
+    assert "anchored to bitcoin via" not in page
+    assert "record written into the" not in page
+    assert "is not bitcoin confirmation" in page
+    assert "pending receipt does not establish" in page
+
+
+@pytest.mark.parametrize("state, pinned, expected", [
+    ("pending", 2, False), ("partial", 0, False), ("partial", 1, True),
+    ("pinned", 5, True),
+])
+def test_receipt_claims_only_chain_proofs_recorded_in_a_consistent_state(state, pinned, expected):
+    rec = {
+        "status": state, "calendars_ok": 5, "calendars_pinned_ok": pinned,
+        "calendars_distinct_pinned": pinned, "btc_pinned_at": "2026-12-07T14:02:00Z",
+    }
+    verdict = _receipt_js_call('receiptVerdictCopy(rec, "December 7, 2026")', rec)
+    assert (verdict["kind"] == "anchored") == expected
+    assert ("Bitcoin proof recorded" in _receipt_status(rec)) == expected
+    fact = _receipt_js_call("receiptBtcFact(rec, (d) => d.toISOString())", rec)
+    assert fact.startswith("Proof observed" if expected else "Pending"), fact
+    assert "This file existed" not in verdict["headline"]
+
+
 FOLDER_JS = WEB / "folder.js"
 
 _FOLDER_DRIVER = r"""
@@ -570,3 +595,27 @@ def test_every_bitcoin_line_of_the_page_agrees(tmp_path, page, calendars_ok):
             else:
                 assert says_pending.search(text), (when, key, text)
                 assert not (_SAYS_NONE.search(text) or _SUB_NONE.search(text)), (when, key, text)
+
+
+@pytest.mark.parametrize("accepted", ["1", "5"])
+def test_writers_calendar_acknowledgment_is_not_bitcoin_confirmation(tmp_path, accepted):
+    result = _writers(accepted, tmp_path)
+    assert result["posts"] == 1
+    issued = result["out"][0]
+    assert issued["anchored"] and issued["manifest_anchored"]
+    assert "bitcoin confirmation is pending" in issued["status"].lower()
+    assert "will be committed" not in issued["status"].lower()
+
+
+def test_writers_public_copy_separates_receipt_from_bitcoin_proof():
+    page = (WEB / "writers.html").read_text(encoding="utf-8").lower()
+    for claim in (
+        "bitcoin-anchored receipt at session end",
+        "from about an hour to several days later, it is committed",
+        "full bitcoin attestation",
+        "a receipt is cryptographic proof",
+    ):
+        assert claim not in page, claim
+    assert "a receipt starts pending" in page
+    assert "independently verified bitcoin proof" in page
+    assert "not proof of authorship" in page

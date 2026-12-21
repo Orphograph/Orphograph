@@ -140,3 +140,37 @@ class AgentPeeringTests(unittest.TestCase):
                 self.assertEqual(json.loads(request(p, c, "POST", RPC, payload)[2])["error"]["code"], code)
             # Discovery remains an independent, read-only HTTP surface.
             self.assertEqual(request(p, c, "GET", "/.well-known/x402")[0], 200)
+
+    def test_symlink_directory_and_path_escape_fail_closed(self):
+        with tempfile.TemporaryDirectory() as d, service(
+                Path(d), {"ORPHO_A2A_ENABLED": "1"}) as (p, c, data):
+            outside = data / "outside"
+            outside.mkdir()
+            canary = "CANARY-not-a-customer@example.test"
+            (outside / "receipt.json").write_text(json.dumps({
+                "receipt_id": "linked", "private": False, "hash_hex": "cd" * 32,
+                "notify_email": canary, "pinned_count": 1,
+                "btc_pinned_at": "2026-01-02T03:04:05+00:00",
+            }))
+            (data / "receipts" / "linked").symlink_to(outside, target_is_directory=True)
+
+            def send(part):
+                status, _, raw = request(p, c, "POST", RPC, query(part))
+                self.assertEqual(status, 200)
+                return json.loads(raw)
+
+            missing = send(structured(VERIFY, "does-not-exist"))
+            linked = send(structured(VERIFY, "linked"))
+            self.assertEqual(linked["result"]["parts"], missing["result"]["parts"])
+            self.assertNotIn(canary, json.dumps(linked))
+            self.assertNotIn("cd" * 32, json.dumps(linked))
+            for text in ("../outside", "/etc/passwd"):
+                usage = send({"kind": "text", "text": VERIFY + " " + text})
+                part = usage["result"]["parts"][0]
+                payload = json.loads(part["text"]) if part["kind"] == "text" else part["data"]
+                self.assertEqual(payload["status"], "usage")
+                self.assertNotIn(canary, json.dumps(usage))
+            for rid in ("../outside", "/etc/passwd"):
+                rejected = send(structured(VERIFY, rid))
+                self.assertEqual(rejected["error"]["code"], -32602)
+                self.assertNotIn(canary, json.dumps(rejected))

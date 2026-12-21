@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>About Orphograph — the office and its instrument</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="A solo-founder service for photographers, illustrators, and writers who require a permanent, low-cost record that a file existed before a given date. Built on OpenTimestamps and Bitcoin. Receipts remain verifiable independently of the office.">
+<meta name="description" content="Low-cost file timestamping for photographers, illustrators, and writers. Learn what a pending receipt shows and how to verify an upgraded OpenTimestamps proof independently.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="About Orphograph">
-<meta property="og:description" content="Who runs Orphograph, why it exists, and what becomes of the receipts if the office were to close.">
+<meta property="og:description" content="Who runs Orphograph, what a timestamp proves, and what to keep for independent verification.">
 <meta property="og:image" content="/og-image.png?v=8">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orphograph.com/about">
@@ -41,27 +41,23 @@
 <div class="post-body">
 <p class="lede">
   Orphograph is a small office for photographers, illustrators, and
-  writers who require a permanent and low-cost record that a file
-  existed before a given date — before a training run, before a
-  dispute, before a content claim.
+  writers who want a low-cost way to record a file fingerprint and
+  independently check an upgraded timestamp proof.
 </p>
 
 <h2>Why this exists</h2>
 <p>
   The arrival of generative models has changed what "I made this" can
   mean. A portfolio that lives online has almost certainly been read
-  by something other than its intended audience. When the question
-  later becomes which file existed first, the practical answer is
-  whichever party can produce the earliest verifiable timestamp.
+  by something other than its intended audience. A verified timestamp can help establish that specific file bytes
+  existed by a certain point. It does not decide which party created
+  the work or whether a model used it.
 </p>
 <p>
-  Court-grade chain-of-custody is expensive, and excessive for most
-  working artists. A Bitcoin-anchored cryptographic timestamp covers
-  the great majority of ordinary cases, and the underlying protocol
-  (OpenTimestamps) has been in continuous operation since 2016. The
-  remaining problem was one of convenience: dropping a file into a
-  browser and walking away with a receipt that remains verifiable
-  decades hence.
+  OpenTimestamps lets you record a fingerprint without uploading the
+  original file. An upgraded proof checked against validated Bitcoin
+  chain data can show that the exact bytes existed by the attested block.
+  A pending proof may never upgrade.
 </p>
 <p>That is the entire instrument.</p>
 
@@ -69,8 +65,7 @@
 <p>
   Orphograph is operated by a single founder. A one-person office
   means accountability is unambiguous — every decision visible on the
-  site (the open-source verifier, the receipts that outlive the
-  office, the analytics that record no behavioural profile) is a
+  site (the open-source verifier, the downloadable proof files, the limits on how visitor activity is recorded) is a
   single deliberate choice rather than a committee compromise.
 </p>
 <p>
@@ -82,49 +77,43 @@
 
 <h2>The trust contract</h2>
 <p>
-  Timestamping services have, historically, not outlived their
-  operators. Their receipts ceased to verify when the issuing office
-  closed or pivoted. The office will not make that trade. Concretely:
+  The hosted service is separate from the open proof format. Here is
+  what each part does:
 </p>
 <ol>
   <li>
     <strong>The receipt format is open.</strong> Standard
     OpenTimestamps <code>.ots</code> files together with a small JSON
-    manifest. No proprietary fields, no encrypted blob, no
-    "premium verification" tier.
+    receipt in JSON. Independent verification of the upgraded proof does
+    not rely on a hosted account.
   </li>
   <li>
-    <strong>The verifier is MIT-licensed.</strong> Approximately one
-    hundred lines of Python, standard-library only, published at
-    <a href="/verify/">orphograph.com/verify/</a>. A local copy on a
-    backup drive is sufficient. Should the office close, every
-    receipt issued by it remains verifiable.
+    <strong>The verifier is MIT-licensed.</strong> The <a href="/verify/">local verifier</a> checks the file digest
+    against the receipt. This comparison does not verify a Bitcoin attestation.
   </li>
   <li>
-    <strong>Files do not leave the user's machine.</strong> The
-    SHA-256 and SHA-512 fingerprints are computed in the browser via
-    the WebCrypto API. Only those fingerprints are submitted. The
-    behaviour is observable: a network inspector will confirm that
-    no file bytes are transmitted.
+    <strong>Raw file contents stay on your device.</strong> A browser file anchor
+    sends fingerprints and may include a label or other information you
+    choose to share. A folder anchor also sends the Merkle root and a manifest
+    with relative paths, file digests and byte lengths. See the
+    <a href="/privacy">privacy policy</a> for details.
   </li>
   <li>
     <strong>Bitcoin is the durable layer, not the office.</strong>
-    Receipts are anchored to public Bitcoin transactions through the
-    OpenTimestamps calendar network — five calendar servers per anchor. An upgraded <code>.ots</code> file contains the full
-    Merkle path to a Bitcoin block, so the calendars are not required
-    for later verification.
+    The service submits fingerprints to OpenTimestamps calendars. Calendar
+    acceptance is not Bitcoin confirmation. Later verification can work
+    without the calendars if you retain an upgraded <code>.ots</code> proof
+    and can check it against validated Bitcoin chain data.
   </li>
 </ol>
 
 <h2>What the office does not do</h2>
 <ul>
   <li>
-    <strong>No claim of legal admissibility.</strong> A timestamp
-    records that a fingerprint existed at a given moment. Whether
+    <strong>No claim of legal admissibility.</strong> A verified timestamp supplies an existence bound; it does not establish authorship, ownership, or an exact creation time. Whether
     that record is treated as evidence in a particular matter is a
     question of jurisdiction, judge, and procedure, and is for
-    counsel to determine. The office issues a date-of-existence
-    attestation, not a legal opinion.
+    counsel to determine. A receipt is not a legal opinion.
   </li>
   <li>
     <strong>No file hosting.</strong> If the original file is lost,
@@ -133,11 +122,9 @@
     the ordinary means.
   </li>
   <li>
-    <strong>No watermarking, fingerprinting, or behavioural
-    tracking.</strong> The site loads no third-party analytics
-    scripts. The only record kept is the server access log, which
-    captures truncated network addresses and is rotated on a short
-    cycle.
+    <strong>No third-party tracking scripts.</strong> File fingerprints
+    are used for verification, not to identify a browser. See the
+    <a href="/privacy">privacy policy</a> for the records Orphograph keeps.
   </li>
   <li>
     <strong>No qualified TSA / eIDAS issuance.</strong> Where an
@@ -150,10 +137,10 @@
 <h2>If Orphograph closes</h2>
 <p>
   See <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp">the
-  longer note</a> for the full account. In short: every receipt
-  remains valid, because the trust resides in Bitcoin and in an open
-  standard, not in this office. A local copy of the verifier renders
-  the holder independent of the office's continued existence.
+  longer note</a> for the full account. Keep the original file, receipt
+  and upgraded <code>.ots</code> proof. Compatible software can verify
+  the proof against validated Bitcoin chain data without Orphograph.
+  A pending receipt alone cannot establish that Bitcoin time bound.
 </p>
 
 <h2>Correspondence</h2>
@@ -196,12 +183,12 @@
     <a href="/terms">terms</a>
   </p>
   <p class="muted small">
-    Orphograph anchors SHA-256 fingerprints to Bitcoin via
-    OpenTimestamps. Files do not leave the browser.
+    Orphograph submits SHA-256 fingerprints to OpenTimestamps. Bitcoin
+    confirmation is not guaranteed.
   </p>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified Bitcoin proof shows that matching bytes existed by the time evidenced by the proof. A pending receipt or a fingerprint match alone does not establish that time. This is not legal advice.
   </div>
 </footer>
 

@@ -54,13 +54,12 @@ FUNNEL_EVENTS = (
     "checkout_returned_success",
 )
 
-# Friendly labels for the body — checkout_returned_success is the paid
-# event but the body should read as "checkout paid" to a non-engineer.
+# Browser returns are activity, not confirmed sales.
 EVENT_LABELS = {
     "drop_zone_visible": "Drop zone visible",
     "file_anchored": "File anchored",
     "checkout_clicked": "Checkout clicked",
-    "checkout_returned_success": "Checkout paid",
+    "checkout_returned_success": "Checkout return events",
 }
 
 
@@ -139,8 +138,6 @@ def _format_text_body(
     rates_7d = {
         "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]),
         "anchored_to_checkout": _rate(totals_7d["checkout_clicked"], totals_7d["file_anchored"]),
-        "checkout_to_paid": _rate(totals_7d["checkout_returned_success"], totals_7d["checkout_clicked"]),
-        "visible_to_paid": _rate(totals_7d["checkout_returned_success"], totals_7d["drop_zone_visible"]),
     }
 
     lines: list[str] = []
@@ -158,12 +155,8 @@ def _format_text_body(
         f"  Checkout clicked:  {totals_7d['checkout_clicked']}  "
         f"(anchored → checkout: {rates_7d['anchored_to_checkout']}%)"
     )
-    lines.append(
-        f"  Checkout paid:     {totals_7d['checkout_returned_success']}  "
-        f"(checkout → paid: {rates_7d['checkout_to_paid']}%)"
-    )
-    lines.append("")
-    lines.append(f"End-to-end conversion (visible → paid): {rates_7d['visible_to_paid']}%")
+    lines.append(f"  Checkout return events: {totals_7d['checkout_returned_success']}")
+    lines.append("Paid conversion is not measured; checkout return events do not confirm payment.")
     lines.append("")
     lines.append("Daily series:")
     # Walk the 7 days ending on week_ending in chronological order.
@@ -174,14 +167,14 @@ def _format_text_body(
             f"  {day}  visible={row['drop_zone_visible']}  "
             f"anchored={row['file_anchored']}  "
             f"checkout={row['checkout_clicked']}  "
-            f"paid={row['checkout_returned_success']}"
+            f"returns={row['checkout_returned_success']}"
         )
     lines.append("")
     lines.append("30-day totals for context:")
     lines.append(f"  Drop zone visible: {totals_30d['drop_zone_visible']}")
     lines.append(f"  File anchored:     {totals_30d['file_anchored']}")
     lines.append(f"  Checkout clicked:  {totals_30d['checkout_clicked']}")
-    lines.append(f"  Checkout paid:     {totals_30d['checkout_returned_success']}")
+    lines.append(f"  Checkout return events: {totals_30d['checkout_returned_success']}")
     lines.append("")
     lines.append("─" * 32)
     lines.append(f"Source: data/events.jsonl on the Fly machine ({events_scanned} lines scanned)")
@@ -201,8 +194,6 @@ def _format_html_body(
     rates_7d = {
         "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]),
         "anchored_to_checkout": _rate(totals_7d["checkout_clicked"], totals_7d["file_anchored"]),
-        "checkout_to_paid": _rate(totals_7d["checkout_returned_success"], totals_7d["checkout_clicked"]),
-        "visible_to_paid": _rate(totals_7d["checkout_returned_success"], totals_7d["drop_zone_visible"]),
     }
 
     def _row(label: str, count: int, rate_label: str = "", rate_val: float | None = None) -> str:
@@ -245,12 +236,9 @@ def _format_html_body(
     html.append(_row("Drop zone visible", totals_7d["drop_zone_visible"]))
     html.append(_row("File anchored", totals_7d["file_anchored"], "visible &rarr; anchored", rates_7d["visible_to_anchored"]))
     html.append(_row("Checkout clicked", totals_7d["checkout_clicked"], "anchored &rarr; checkout", rates_7d["anchored_to_checkout"]))
-    html.append(_row("Checkout paid", totals_7d["checkout_returned_success"], "checkout &rarr; paid", rates_7d["checkout_to_paid"]))
+    html.append(_row("Checkout return events", totals_7d["checkout_returned_success"]))
     html.append("</table>")
-    html.append(
-        f"<p style=\"margin:12px 0;\">End-to-end conversion "
-        f"(visible &rarr; paid): <b>{rates_7d['visible_to_paid']}%</b></p>"
-    )
+    html.append("<p>Paid conversion is not measured; checkout return events do not confirm payment.</p>")
 
     html.append("<h3 style=\"margin:20px 0 6px 0;\">Daily series</h3>")
     html.append("<table style=\"border-collapse:collapse;width:100%;font-size:13px;\">")
@@ -260,7 +248,7 @@ def _format_html_body(
         "<th style=\"padding:4px 10px;text-align:right;\">visible</th>"
         "<th style=\"padding:4px 10px;text-align:right;\">anchored</th>"
         "<th style=\"padding:4px 10px;text-align:right;\">checkout</th>"
-        "<th style=\"padding:4px 10px;text-align:right;\">paid</th>"
+        "<th style=\"padding:4px 10px;text-align:right;\">returns</th>"
         "</tr>"
     )
     html.extend(daily_rows)
@@ -271,7 +259,7 @@ def _format_html_body(
     html.append(_row("Drop zone visible", totals_30d["drop_zone_visible"]))
     html.append(_row("File anchored", totals_30d["file_anchored"]))
     html.append(_row("Checkout clicked", totals_30d["checkout_clicked"]))
-    html.append(_row("Checkout paid", totals_30d["checkout_returned_success"]))
+    html.append(_row("Checkout return events", totals_30d["checkout_returned_success"]))
     html.append("</table>")
 
     html.append(

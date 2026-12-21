@@ -59,9 +59,10 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="orphograph",
         description=(
-            "Bitcoin-anchored folder receipts. verify-inclusion checks a file "
-            "against a saved proof with no server involved; anchor / verify / "
-            "inclusion-proof talk to the Orphograph service."
+            "Folder receipts for an OpenTimestamps Bitcoin timestamp. "
+            "verify-inclusion checks a file against a saved proof with no "
+            "server involved. A new anchor may still be pending. anchor / "
+            "verify / inclusion-proof talk to the Orphograph service."
         ),
     )
     parser.add_argument(

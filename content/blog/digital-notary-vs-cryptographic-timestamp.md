@@ -2,10 +2,11 @@
 title: Digital notary vs cryptographic timestamp — what each one proves
 slug: digital-notary-vs-cryptographic-timestamp
 date: 2026-05-17
+updated: 2026-12-14
 canonical: https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp/
 author: Orphograph
-summary: Notaries verify a person signed a document. Cryptographic timestamps verify a file's bytes existed by a date. Different jobs, different proofs, no overlap.
-description: Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.
+summary: What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.
+description: What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.
 tags: [legal, notary, timestamps, evidence]
 ---
 
@@ -166,13 +167,7 @@ A notarized document carries a defined legal weight in every U.S.
 state and in most jurisdictions worldwide. Courts know what to do
 with it. Statutes spell out its effect.
 
-A cryptographic timestamp carries less codified legal weight, but
-it is increasingly accepted as evidence. In the EU, qualified
-electronic timestamps under eIDAS have an explicit legal
-presumption of accuracy. In the U.S., a Bitcoin-anchored timestamp
-is treated as a form of self-authenticating digital evidence under
-the Federal Rules of Evidence — admissible, but the weight is up
-to the trier of fact.
+A Bitcoin timestamp does not by itself establish authenticity or admissibility in court. U.S. federal evidence rules provide specific routes for authenticating electronic records and copies. Meeting an authentication requirement does not by itself settle other objections to admission. The applicable rules depend on the jurisdiction and proceeding. See [Federal Rules of Evidence, Rule 902](https://www.uscourts.gov/forms-rules/current-rules-practice-procedure/federal-rules-evidence).
 
 What the court treats it as depends on the dispute. In an AI
 training dispute, where the question is "did this file exist
@@ -184,10 +179,7 @@ is the load-bearing piece.
 
 ## What Orphograph is and is not
 
-Orphograph is a cryptographic timestamping service. The browser
-computes a hash, submits it to five OpenTimestamps calendar
-servers, and returns a receipt that anchors to Bitcoin from about an hour to several days later. The receipt verifies against any Bitcoin node, with or
-without Orphograph's servers.
+Orphograph is a cryptographic timestamping service. The browser computes a digest locally and sends it for anchoring. The initial receipt can be pending. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion.
 
 Orphograph is not a notary public, not a qualified trust service
 provider under eIDAS, and not a court-authorized digital signature
@@ -205,5 +197,4 @@ is the thing Orphograph does well.
 
 *Orphograph is a Bitcoin file-timestamping service. Three free
 anchors every 24 hours, $5 for a 25-anchor pack, $9/mo for
-unlimited. Receipts verify against any Bitcoin node without our
-servers. We are not a notary public.*
+unlimited. You can verify Bitcoin inclusion without Orphograph with the original file, an upgraded proof, a compatible verifier, and independently validated Bitcoin chain data. We are not a notary public.*

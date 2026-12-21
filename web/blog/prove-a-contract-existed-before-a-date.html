@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>How to prove a contract existed before a date — Orphograph</title>
+<title>How a Bitcoin timestamp can document a contract version — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A plain-English method for proving that a signed or unsigned contract existed in its present form before a specific calendar date. Anchor the document's cryptographic fingerprint to the Bitcoin chain and hold a third-party-verifiable date of record.">
-<meta property="og:title" content="How to prove a contract existed before a date">
-<meta property="og:description" content="A method for establishing that a contract existed in its present form before a specific calendar date — verifiable by any third party against the Bitcoin chain.">
+<meta name="description" content="Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.">
+<meta property="og:title" content="How a Bitcoin timestamp can document a contract version">
+<meta property="og:description" content="Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.">
 <meta property="og:url" content="https://orphograph.com/blog/prove-a-contract-existed-before-a-date">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="How to prove a contract existed before a date">
-<meta name="twitter:description" content="A method for establishing that a contract existed in its present form before a specific calendar date.">
+<meta name="twitter:title" content="How a Bitcoin timestamp can document a contract version">
+<meta name="twitter:description" content="Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.">
 <link rel="canonical" href="https://orphograph.com/blog/prove-a-contract-existed-before-a-date">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -25,10 +25,10 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "How to prove a contract existed before a date",
-  "description": "A plain-English method for proving that a contract existed in its present form before a specific calendar date — verifiable by any third party against the Bitcoin chain.",
+  "headline": "How a Bitcoin timestamp can document a contract version",
+  "description": "Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.",
   "datePublished": "2026-05-21",
-  "dateModified": "2026-05-21",
+  "dateModified": "2026-12-14",
   "author": { "@type": "Organization", "name": "Orphograph" },
   "publisher": {
     "@type": "Organization",
@@ -61,7 +61,7 @@
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "How to prove a contract existed before a date",
+      "name": "How a Bitcoin timestamp can document a contract version",
       "item": "https://orphograph.com/blog/prove-a-contract-existed-before-a-date"
     }
   ]
@@ -91,7 +91,7 @@
 <main class="arch-wrap">
 
   <p class="post-meta">Blog · Contracts and dated priority</p>
-  <h1>How to prove a contract existed before a date.</h1>
+  <h1>How a Bitcoin timestamp can document a contract version.</h1>
   <p class="arch-lede">
     Contract disputes frequently turn on a single question of time. Did the master service agreement exist before the work was performed. Did the side letter exist before the closing. Did the indemnity clause exist before the loss. The office's method does not adjudicate any of those questions, but it does fix the one fact a disputing party most often cannot establish on its own: the document in its present byte-exact form existed on or before a specific Bitcoin block.
   </p>
@@ -111,13 +111,13 @@
     <h2>What the method establishes</h2>
     <div class="arch-rule"></div>
     <p>
-      The office issues a receipt that proves one specific, narrow fact: <em>a file with this exact SHA-256 fingerprint existed on or before Bitcoin block N.</em> The fingerprint is sixty-four characters; the block has a published timestamp; the chain has a sixteen-year track record without a reorganization past about six blocks.
+      A receipt can start pending. A matching SHA-256 digest identifies the exact version; only an upgraded OpenTimestamps proof checked against independently validated Bitcoin chain data links those bytes to a Bitcoin block. Block height is a lookup reference, not proof on its own.
     </p>
     <p>
-      For a contract, that fact is usually enough to convert a date dispute into a math dispute, and the math is settled. Either the counterparty's copy of the contract hashes to the recorded fingerprint or it does not. Either the block was mined before the date in question or it was not. There is no room for argument about either of those two facts.
+      That can narrow a dispute about whether a specific version already existed. It does not establish the exact time of creation or settle what the parties agreed to.
     </p>
     <div class="arch-callout">
-      <p>The receipt does not prove the contract was signed, that the parties had capacity, that consideration was exchanged, or that the document is enforceable. Those questions are litigated on their own evidence. The receipt only proves the contract existed in its present byte-exact form by a specific date.</p>
+      <p>The timestamp does not establish who signed, whether the parties had capacity, or whether the contract is enforceable. Keep the evidence relevant to those questions separately.</p>
     </div>
   </section>
 
@@ -127,10 +127,10 @@
     <ul class="means-bullets">
       <li><strong>Save</strong> the final contract as a single file — typically the executed PDF, but the method does not care about format. Word, plain text, scanned image, even a zip of the contract and its exhibits — anything that reduces to a stable byte sequence works.</li>
       <li><strong>Drop the file</strong> at <a href="/" class="link-confirm">orphograph.com</a>. The browser computes the SHA-256 fingerprint locally; the contract's contents never leave the device. Only the sixty-four-character fingerprint is submitted to the calendars.</li>
-      <li><strong>Save the receipt.</strong> The receipt consists of a sixteen-character ID, a public URL of the form <code>orphograph.com/r/&lt;id&gt;</code>, and five small <code>.ots</code> proof files, one from each of five calendar servers. Keep them in the matter file alongside the executed contract.</li>
+      <li><strong>Save the receipt and proof files available to you.</strong> Preserve the original contract and keep an upgraded proof when available.</li>
     </ul>
     <p>
-      The fingerprint is committed to a Bitcoin block from about an hour to several days later. From that block forward, the receipt is evidence that the contract existed by no later than that block's mined timestamp.
+      The proof may still be pending when the receipt is issued. Do not report a Bitcoin timestamp until the proof upgrades and can be verified. There is no guaranteed upgrade time.
     </p>
   </section>
 
@@ -140,17 +140,17 @@
 
     <h3>The "did this clause exist before the event" dispute</h3>
     <p>
-      A counterparty asserts a clause was added after a triggering event — a default, a sale, a regulatory inquiry. The receipt fixes the contract's byte-exact form on a date before the event. The clause either appears in that version or it does not, and the question is settled without a hearing on credibility.
+      If a clause was allegedly added after an event, a matching version and independently verified earlier commitment can help show that the clause already appeared in those bytes. It does not decide the dispute.
     </p>
 
     <h3>The "the contract was never finalized" dispute</h3>
     <p>
-      A counterparty argues that the version produced in litigation is not the version the parties agreed to. The contemporaneously anchored version — its fingerprint recorded at finalization — fixes a specific byte sequence as the operative one. Any later substitution will hash to a different fingerprint, and the substitution will be visible.
+      A different draft should produce a different fingerprint. A match identifies the bytes checked; use signing records or other evidence to establish which version the parties agreed to.
     </p>
 
     <h3>The "we signed an earlier version" dispute</h3>
     <p>
-      Multiple drafts are common; arguments about which draft was the final one are also common. A receipt anchored at signing fixes the version. Anchoring earlier drafts as they are exchanged produces a chain of dated artifacts that traces the actual negotiation from the inside.
+      Timestamping drafts can help document when specific versions already existed. It does not establish that either party received or signed them.
     </p>
   </section>
 
@@ -162,11 +162,11 @@
     </p>
     <ul class="means-bullets">
       <li>Hash the contract again with any SHA-256 tool. The fingerprint must match the one recorded on the receipt.</li>
-      <li>Check the <code>.ots</code> proof files against any copy of the Bitcoin chain. The proof reveals a specific block height and timestamp.</li>
-      <li>Confirm that block height was mined on or before the date being claimed.</li>
+      <li>Check an upgraded <code>.ots</code> proof with an OpenTimestamps client against independently validated Bitcoin chain data.</li>
+      <li>Check whether the verified commitment supports the claimed timeframe. The block header is not a precise clock for the contract.</li>
     </ul>
     <p>
-      A reference verifier is published under MIT at <a href="/method/the-mit-verifier-annotated" class="link-confirm">/method/the-mit-verifier-annotated.html</a>. Any party in any jurisdiction can run it. The office is not required to be present, reachable, or in business for verification to succeed.
+      The <a href="/method/the-mit-verifier-annotated" class="link-confirm">MIT verifier</a> checks receipt structure; use an OpenTimestamps client and independently validated Bitcoin chain data to verify the upgraded proof.
     </p>
   </section>
 
@@ -184,7 +184,7 @@
     <h2>What survives the office</h2>
     <div class="arch-rule"></div>
     <p>
-      Receipts are verifiable through <a href="https://opentimestamps.org" class="link-confirm">OpenTimestamps</a>, the open public standard the office uses underneath, against any copy of the Bitcoin chain. The receipt is the artifact. The office is the convenience. The artifact outlives the office by design.
+      Keep the exact file and the upgraded <code>.ots</code> proof together. An OpenTimestamps client can verify the file against independently validated Bitcoin chain data without the issuer when those materials are available.
     </p>
   </section>
 
@@ -192,12 +192,12 @@
     <h2>Try it</h2>
     <div class="arch-rule"></div>
     <p>
-      Open <a href="/" class="link-confirm">orphograph.com</a>. Drop the executed contract. Save the receipt to the matter file. The date of record is now fixed, and a counterparty's later claim about when the document came into being can be answered with a fingerprint and a block height rather than a credibility argument.
+      Use Orphograph to request a timestamp, then save the receipt and original file. Once the proof upgrades, save the upgraded proof and independently verify it before relying on the Bitcoin timestamp.
     </p>
   </section>
 
   <div class="disclaimer-block">
-    <p><strong>Disclaimer.</strong> Proof of existence is not a legal opinion. A receipt establishes that a specific byte sequence existed by a specific Bitcoin block — it is one piece of evidence in a contract dispute, not a determination of enforceability, validity, or breach. Consult counsel for legal advice specific to a matter.</p>
+    <p><strong>Disclaimer.</strong> A verified timestamp is one piece of technical evidence. It is not a legal opinion or a determination of authenticity, enforceability, validity or breach.</p>
   </div>
 
   <p class="post-foot">Posted 2026-05-21 &middot; <a href="/blog/" class="link-muted">More from the blog</a></p>

@@ -4,7 +4,7 @@
     "title": "Orphograph API",
     "version": "1.0.0",
     "summary": "Anchor a SHA-256 fingerprint to Bitcoin through OpenTimestamps and get a verifiable receipt.",
-    "description": "A receipt proves WHEN a fingerprint existed: that a file or hash existed at a point in time. It does not establish who made it, who owns it, or that it is original, and it is not a notarisation or legal advice. File contents never reach the server: the client computes the SHA-256 and sends only the fingerprint. Verification is free and needs no account. This document covers the single-fingerprint lane an agent uses most and folder (agent-run) anchors; lineage is described in https://orphograph.com/llms.txt.",
+    "description": "A pending receipt records a submitted fingerprint; it does not establish a Bitcoin time bound. Once independently verified, a completed Bitcoin proof establishes that the matching bytes existed no later than the verified block time. It does not establish who made it, who owns it, or that it is original, and it is not a notarisation or legal advice. File contents never reach the server: the client computes the SHA-256 and sends only the fingerprint. Verification is free and needs no account. This document covers the single-fingerprint lane an agent uses most and folder (agent-run) anchors; lineage is described in https://orphograph.com/llms.txt.",
     "contact": {
       "name": "Orphograph",
       "email": "hello@orphograph.com",
@@ -41,7 +41,7 @@
         },
         "responses": {
           "200": {
-            "description": "Anchored. calendars_ok counts the OpenTimestamps calendar servers that accepted the fingerprint; the Bitcoin attestation follows within hours and is visible on /api/verify.",
+            "description": "Receipt returned. calendars_ok counts the OpenTimestamps calendar servers that accepted the fingerprint, not Bitcoin confirmations. A pending proof may never upgrade. /api/verify reports the office record; verify the completed proof independently for a Bitcoin time bound.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AnchorResponse"}}}
           },
           "400": {"description": "Invalid body; the error names the field and the fix.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
@@ -58,7 +58,7 @@
         "operationId": "anchorFingerprintBatch",
         "security": [],
         "summary": "Anchor up to 50 SHA-256 fingerprints in one request.",
-        "description": "No credentials are required. An anonymous batch with at least one valid item uses one slot from the same free allowance as POST /api/anchor: three slots per IP prefix, with one slot refilling about every eight hours. An all-invalid batch uses no slot. Each valid item is attempted independently and can receive its own receipt; this is not a single Merkle commitment. Active Standing Order credentials bypass the free limit. Pack tokens consume one credit per submitted item while credits remain. This route does not offer x402.",
+        "description": "No credentials are required. An anonymous batch with at least one valid item uses one slot from the same free allowance as POST /api/anchor: three slots per IP prefix, with one slot refilling about every eight hours. An all-invalid batch uses no slot. Each valid item is attempted independently and can receive its own receipt; this is not a single Merkle commitment. Active Standing Order credentials bypass the free limit. Pack tokens consume one credit per submitted item while credits remain. This route does not offer x402. A response timeout or disconnect leaves the earlier outcome unknown. An identical anonymous retry is a new submission and may use another slot and create new receipts.",
         "parameters": [
           {"name": "X-Pack-Token", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Optional Pack claim code. If no active Standing Order applies, available credits are used per item."},
           {"name": "X-Orpho-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Optional key for an active Standing Order subscription."}
@@ -74,7 +74,7 @@
         },
         "responses": {
           "200": {
-            "description": "Batch processed, possibly with per-item errors. Top-level ok does not mean that every item succeeded. Calendar acceptance is not Bitcoin confirmation.",
+            "description": "Batch processed, possibly with per-item errors or no recorded receipts. succeeded counts items with ok: true and a recorded receipt, even when no calendar accepted the submission (calendars_ok: 0). Inspect each item’s calendars_ok separately. A successful batch or item does not establish Bitcoin confirmation.",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BatchAnchorResponse"}}}
           },
           "400": {"description": "Invalid JSON body, body size, or hashes array; no work was submitted.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
@@ -119,7 +119,7 @@
         },
         "responses": {
           "200": {
-            "description": "Receipt for a settled payment. PAYMENT-RESPONSE carries the recorded settlement for a delivered receipt; a held payment must retry with the identical authorization and body. Bitcoin attestation is not implied.",
+            "description": "Receipt returned for a recorded settlement. PAYMENT-RESPONSE carries the recorded settlement, not evidence of buyer acceptance. If payment is held, retry with the identical authorization and body. Bitcoin attestation is not implied.",
             "headers": {"PAYMENT-RESPONSE": {"schema": {"type": "string"}}},
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaidAnchorResponse"}}}
           },
@@ -139,12 +139,12 @@
       "get": {
         "operationId": "verifyReceipt",
         "security": [],
-        "summary": "Receipt status from the office's record (free, no account).",
-        "description": "Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
+        "summary": "Receipt status from the office's record (no account for public receipts).",
+        "description": "Public receipts require no sign-in. Private receipts require the authenticated owner's browser session. Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
           "200": {"description": "Receipt found.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerifyResponse"}}}},
-          "404": {"description": "No receipt with that id (private receipts answer the same way to everyone but their owner)."}
+          "404": {"description": "Not found, or a private receipt not accessible to this requester. A 404 response does not distinguish these cases."}
         }
       }
     },
@@ -153,7 +153,7 @@
         "operationId": "verifyOutput",
         "security": [],
         "summary": "Check an output you received against a receipt (free, no account).",
-        "description": "Send the SHA-256 of the output, computed by you. For a single anchor, match is true when it equals the anchored hash. For a folder or agent-run anchor, match is true when it equals one leaf's file digest; the answer then carries an inclusion proof for that leaf (RFC 6962 node hashing, the same proof /api/inclusion_proof serves) that you can recompute to anchored_hash_sha256 offline. When the receipt's paths are not visible to you, path_visible is false and the path is withheld; the proof starts from leaf_hex. A mismatch is still a 200 with match false. Shows this exact output existed by the anchor time. It does not show who produced it or that it is correct.",
+        "description": "Send the SHA-256 of the output, computed by you. For a single anchor, match is true when it equals the anchored hash. For a folder or agent-run anchor, match is true when it equals one leaf's file digest; the answer then carries an inclusion proof for that leaf (RFC 6962 node hashing, the same proof /api/inclusion_proof serves) that you can recompute to anchored_hash_sha256 offline. When the receipt's paths are not visible to you, path_visible is false and the path is withheld; the proof starts from leaf_hex. A mismatch is still a 200 with match false. A match compares your digest with the office's receipt record. It does not verify Bitcoin confirmation or time of existence, or establish who produced the output or whether it is correct.",
         "parameters": [
           {"$ref": "#/components/parameters/ReceiptId"},
           {"name": "sha256", "in": "query", "required": true, "schema": {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"}, "example": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08", "description": "SHA-256 of the output, 64 hex characters (any case)."}
@@ -213,10 +213,11 @@
         "operationId": "getReceipt",
         "security": [],
         "summary": "The receipt record (same body as /api/verify/{receipt_id}).",
+        "description": "Public receipts require no sign-in. Private receipts require the authenticated owner's browser session.",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
           "200": {"description": "Receipt found.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerifyResponse"}}}},
-          "404": {"description": "No receipt with that id."}
+          "404": {"description": "Not found, or a private receipt not accessible to this requester. A 404 response does not distinguish these cases."}
         }
       }
     },
@@ -352,7 +353,7 @@
           "receipt_id": {"type": "string"},
           "created_at": {"type": "string"},
           "client_label": {"type": ["string", "null"]},
-          "calendars_ok": {"type": "integer", "minimum": 0},
+          "calendars_ok": {"type": "integer", "minimum": 0, "description": "Number of calendar endpoints that accepted the submission. Zero means no calendar accepted it, even if the receipt was recorded."},
           "calendars_total": {"type": "integer", "minimum": 0},
           "calendars_distinct_ok": {"type": "integer", "minimum": 0},
           "calendars_distinct_total": {"type": "integer", "minimum": 0},
@@ -427,7 +428,7 @@
           "kind": {"type": "string", "enum": ["single", "folder"]},
           "output_sha256_hex": {"type": "string", "description": "The sha256 you sent, lowercased."},
           "anchored_hash_sha256": {"type": ["string", "null"], "description": "The anchored hash: the fingerprint itself, or the folder's Merkle root."},
-          "anchored_at_utc": {"type": "string"},
+          "anchored_at_utc": {"type": "string", "description": "The office-recorded receipt creation time, not an independently verified time of existence."},
           "btc_pinned_at_utc": {"type": ["string", "null"], "description": "When the office observed the Bitcoin pin; not the block timestamp."},
           "calendars_ok": {"type": "integer"},
           "receipt_url": {"type": "string"},

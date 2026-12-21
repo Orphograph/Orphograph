@@ -5,10 +5,10 @@
 <title>Orphograph — Anchor from iOS Share Sheet</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Orphograph for iOS: a Shortcut that anchors any file from the share sheet without leaving Photos, Files, or Mail. The file does not leave the device.">
+<meta name="description" content="Set up a Share Sheet Shortcut from Files. Hash the file on your device and choose public or eligible private receipt lookup.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph on iOS — Share Sheet shortcut">
-<meta property="og:description" content="Anchor any file from Photos, Files, or Mail. The file never leaves your device.">
+<meta property="og:description" content="Hash a file from Files on your device. Choose public or eligible private receipt lookup.">
 <meta property="og:url" content="https://orphograph.com/ios">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -45,50 +45,38 @@
   <p class="ios-eyebrow">iOS</p>
   <h1 class="ios-h1">Anchor from the share sheet.</h1>
   <p class="ios-lede">
-    A small Shortcut installed on your iPhone or iPad places Orphograph next to AirDrop, Mail, and Messages in every share menu. From Photos, Files, Voice Memos, the camera roll — anywhere a share button appears — a single tap registers the file. The bytes themselves never leave the device.
+    Set up an iPhone or iPad Shortcut to fingerprint a file from Files and request an Orphograph receipt. The Shortcut hashes the selected file on the device and sends its SHA-256 fingerprint, not the file bytes. A receipt can be public even though the original file was never uploaded.
   </p>
 
   <div class="ios-grid">
     <div class="card">
-      <h3>What is shared</h3>
-      <p>The mathematical fingerprint of the file, computed on the device. Nothing more.</p>
+      <h3>Choose visibility first</h3>
+      <p>Free and Pack receipts are public. A Standing Order API key does not make a receipt private by itself. To request private lookup, use an active Standing Order key and explicitly set the JSON Boolean <code>"private": true</code>.</p>
     </div>
     <div class="card">
-      <h3>What is required</h3>
-      <p>iOS 16 or later. The Shortcuts app, which is preinstalled on every iPhone since iOS 13.</p>
+      <h3>Choose the file</h3>
+      <p>Start with a file in Files whose exact bytes you want to fingerprint. Other apps can export a different representation when you share an item.</p>
     </div>
   </div>
 
-  <h2 class="ios-h2">Installation</h2>
+  <h2 class="ios-h2">Set up the Shortcut</h2>
   <ol class="ios-steps">
-    <li>On the iPhone, open <strong>Shortcuts</strong> and tap the plus icon to create a new Shortcut.</li>
-    <li>Add the action <strong>Get File from Share Sheet</strong>. Set <em>Input Types</em> to <em>Files</em>.</li>
-    <li>Add <strong>Get File Hash</strong>. Set <em>Type</em> to <em>SHA-256</em>. The input is the file from the previous step.</li>
-    <li>Add <strong>Get Contents of URL</strong>. Set the URL to <code>https://orphograph.com/api/anchor</code>, method <strong>POST</strong>, headers <code>Content-Type: application/json</code>, body type <em>JSON</em>: <code>{ "hash_hex": "&lt;hash from previous step&gt;" }</code>.</li>
-    <li>Add <strong>Show Result</strong> with the JSON response — the receipt identifier is the value of the <code>receipt_id</code> key.</li>
-    <li>Name the Shortcut <em>Orphograph</em>. In its settings, toggle <strong>Use with Share Sheet</strong> on; set the accepted input to <em>Files</em>.</li>
+    <li>In Shortcuts, create a new Shortcut. Enable it for the Share Sheet and set it to receive files.</li>
+    <li>Hash the Shortcut input with SHA-256 and use its 64-character hexadecimal result. Do not put the original file in the request body.</li>
+    <li>Use <strong>Get Contents of URL</strong> to send <strong>POST</strong> to <code>https://orphograph.com/api/anchor</code> with <code>Content-Type: application/json</code>. For a public receipt the body is <code>{ "hash_hex": "&lt;SHA-256 hex&gt;" }</code>. For a private receipt the body is <code>{ "hash_hex": "&lt;SHA-256 hex&gt;", "private": true }</code>. Use a Boolean, not the text <code>"true"</code>.</li>
+    <li>Choose the matching credential below, if needed. Keep it out of shared copies of the Shortcut and out of screenshots.</li>
+    <li>Show the returned <code>receipt_url</code> only on success with both <code>receipt_id</code> and <code>receipt_url</code> present. The POST response does not report receipt visibility. For a private request, keep the link to yourself and check the receipt in your Vault while signed in as its owner.</li>
   </ol>
 
-  <div class="ios-note">
-    <p>The Shortcut reads the file with native Apple cryptography on the device. The fingerprint is the only datum that crosses to Orphograph. The Shortcut can be inspected, edited, or removed at any moment; what it does is exactly what is written above.</p>
-  </div>
+  <h2 class="ios-h2">Free, Pack and Standing Order</h2>
+  <ul class="ios-steps">
+    <li><strong>Free:</strong> No credential header. The free allowance applies and receipts are public.</li>
+    <li><strong>Pack:</strong> Send the Pack claim code in <code>X-Pack-Token</code>. A successful Pack anchor uses one credit. Do not use the subscription API-key header for a Pack.</li>
+    <li><strong>Standing Order:</strong> Send the active subscription API key in <code>X-Orpho-Api-Key</code>. Manage it under <a href="/account" class="link-confirm">Account</a>. To keep the receipt private, include <code>"private": true</code> as shown above. If refused, stop. Never retry with the flag removed or changed to false.</li>
+  </ul>
 
-  <h2 class="ios-h2">Using it</h2>
-  <ol class="ios-steps">
-    <li>Open Photos, Files, or any app with a share button.</li>
-    <li>Select a file. Tap the share icon.</li>
-    <li>Choose <em>Orphograph</em>. The Shortcut returns the receipt identifier within a few seconds.</li>
-    <li>To view the full receipt, visit <code>orphograph.com/r/&lt;identifier&gt;</code> at any time. The Shortcut can be extended to open this URL automatically.</li>
-  </ol>
-
-  <h2 class="ios-h2">A note on rate-limiting</h2>
-  <p class="ios-body">
-    The Shortcut respects the same tiering as the website. Free-tier devices may anchor three files per twenty-four hours; account-holders with a Pack or Standing Order anchor without restriction once an account API key is added to the Shortcut as an <code>X-Orpho-Api-Key</code> header. The key is created from the account page; see <a href="/account" class="link-confirm">Account</a>.
-  </p>
-
-  <p class="ios-footer-note">
-    An Android equivalent is being prepared as a Quick Tile and share-target progressive web app. Notice will be given on this page upon issuance.
-  </p>
+  <h2 class="ios-h2">Read the result</h2>
+  <p class="ios-body">From Files, share the selected file to your Shortcut. Do not show a receipt on a timeout, a failed request (including 402 or 429), or a response missing the required receipt fields. A timeout leaves the outcome unknown; do not automatically submit again. A returned receipt records the fingerprint. <code>calendars_ok</code> counts calendar acceptances and can be zero. A receipt does not mean a Bitcoin proof has been confirmed, and a pending proof may never confirm.</p>
 </main>
 
 <footer>
@@ -103,7 +91,7 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A recorded fingerprint is not a confirmed Bitcoin time proof and does not establish authorship or legal ownership.
   </div>
 </footer>
 

@@ -59,6 +59,22 @@
 }
 .orpho-home header.nav .orpho-nav a { white-space: nowrap; }
 
+/* Native, keyboard-operable navigation for the home header's compact layout. */
+.orpho-home header.nav .home-mobile-nav { display: none; }
+@media (max-width: 880px) {
+  .orpho-home header.nav .orpho-nav { overflow: visible; }
+  .orpho-home header.nav .home-mobile-nav { display: block; position: static; }
+  .orpho-home header.nav .home-mobile-nav > summary { min-height: 44px; }
+  .orpho-home header.nav .home-mobile-nav .nav-dd-panel {
+    top: calc(100% - .25rem); right: var(--orpho-rail);
+    width: min(18rem, calc(100% - var(--orpho-rail) - var(--orpho-rail)));
+    min-width: 0; max-height: min(65vh, 24rem); overflow-y: auto;
+  }
+  .orpho-home header.nav .home-mobile-nav .nav-dd-panel a {
+    display: flex; align-items: center; min-height: 44px; white-space: normal;
+  }
+}
+
 /* ── Hero: the asymmetric two-column grid from orpho-home.css, released from
  * its 1180px cage. Columns are NOT declared here (see contract). */
 .orpho-home .orpho-hero.hero {

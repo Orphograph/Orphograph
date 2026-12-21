@@ -45,7 +45,7 @@
       "name": "What is the .ots file?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It's a binary proof file recording the Merkle path from your file's hash up to the Merkle root that landed in a Bitcoin transaction. Anyone with the .ots, the original file, and access to the Bitcoin chain can independently verify the timestamp."
+        "text": "It records proof data for your file hash. A fresh proof can be pending. Once upgraded, the proof and matching file can be verified against Bitcoin."
       }
     },
     {
@@ -61,7 +61,7 @@
       "name": "How long does a fresh receipt take to become fully Bitcoin-attested?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Calendars broadcast roughly hourly. Your receipt is useful immediately as a calendar-attested proof, and upgrades to a full Bitcoin block-attested proof from about an hour to several days later. Orphograph stores the upgraded proof so you don't have to re-fetch it manually."
+        "text": "A fresh receipt starts pending. Upgrade timing varies. Once a Bitcoin attestation is available, verify the upgraded proof against the matching file and the Bitcoin chain."
       }
     }
   ]
@@ -116,20 +116,10 @@
 
 <h2>What you get back</h2>
 <p>
-  The calendar gives you a small binary file with the extension
-  <code>.ots</code>. It contains:
-</p>
-<ul>
-  <li>Your original SHA-256 hash.</li>
-  <li>The Merkle path — a list of sibling hashes that proves your hash
-    is a leaf in the tree whose root went into Bitcoin.</li>
-  <li>A reference to the Bitcoin transaction that committed the root.</li>
-</ul>
-<p>
-  The <code>.ots</code> file is tiny — a few hundred bytes — and you
-  should treat it the way you treat the receipt for an expensive lens:
-  back it up, store it next to the file it certifies, and don't lose
-  it. Without it, you can't prove anything.
+  Keep the <code>.ots</code> proof file alongside your original photo.
+  A fresh proof can contain a pending calendar attestation. After an
+  upgrade, a verifier can check the path from your file hash to the
+  attesting Bitcoin block.
 </p>
 
 <h2>Why five calendars instead of one</h2>
@@ -143,21 +133,16 @@
   single operator vanishing.
 </p>
 
-<h2>Calendar-attested vs. block-attested</h2>
+<h2>How to tell when your timestamp is confirmed</h2>
 <p>
-  When you first anchor, your receipt is "calendar-attested" — a
-  signed promise from the calendar that your hash will land in a future
-  Bitcoin block. From about an hour to several days later, the calendar's batch
-  transaction is mined, and your receipt upgrades to "block-attested"
-  — the proof now references a real Bitcoin block height and the
-  calendar drops out of the trust path entirely. Orphograph fetches the
-  upgraded proof for you and stores it.
+  A fresh receipt starts pending. Keep it and check for an upgraded
+  proof later. While the proof is pending, the Bitcoin time bound is
+  unverified.
 </p>
 <p>
-  For most uses, the difference doesn't matter — both states are
-  cryptographically meaningful. For litigation-grade defense, you'd
-  wait for full block-attestation. For day-to-day "I just delivered
-  this to a client," the calendar attestation is plenty.
+  Once a Bitcoin attestation is available, verify the upgraded proof
+  against the original photo and the Bitcoin chain. Successful verification
+  shows that the matching bytes existed by the attesting block.
 </p>
 
 <h2>What OpenTimestamps doesn't do</h2>

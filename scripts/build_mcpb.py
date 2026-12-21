@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """build_mcpb.py — build the MCP release package (.mcpb) reproducibly.
 
-The .mcpb is a zip of mcp/manifest.json and mcp/orphograph_mcp.py. Until
+The .mcpb is a zip of mcp/manifest.json and mcp/orphograph_mcp.py.
+When enabled by the per-version release metadata, it also carries mcp/LICENSE. Until
 2026-11-04 it was built by hand and the procedure was written down nowhere.
 This script was checked by rebuilding the published 0.1.3 package from the
 0.1.3 sources: the bytes matched the released file's sha256
@@ -46,12 +47,17 @@ METHODS = {"stored": zipfile.ZIP_STORED, "deflate": zipfile.ZIP_DEFLATED}
 
 
 def build_bytes(manifest: bytes, source: bytes, date: _dt.date,
-                method: str = "stored") -> bytes:
-    """The package bytes for these two members on this date."""
+                method: str = "stored", *, license_notice: bytes | None = None) -> bytes:
+    """Build the pinned legacy layout or the layout with a license notice."""
     kind = METHODS[method]
     buf = io.BytesIO()
+    entries = list(zip(MEMBERS, (manifest, source)))
+    if license_notice is not None:
+        if not license_notice.strip():
+            raise ValueError("the enabled MCPB license notice is empty")
+        entries.append(("LICENSE", license_notice))
     with zipfile.ZipFile(buf, "w", kind) as zf:
-        for name, data in zip(MEMBERS, (manifest, source)):
+        for name, data in entries:
             info = zipfile.ZipInfo(name, (date.year, date.month, date.day, 0, 0, 0))
             info.compress_type = kind
             info.external_attr = 0o644 << 16
@@ -70,8 +76,12 @@ def build_from_tree(date: _dt.date | None = None,
         method = meta.get("mcpbZipMethod", "stored")
     manifest = (MCP / "manifest.json").read_bytes()
     version = json.loads(manifest)["version"]
+    include_license = meta.get("mcpbIncludeLicense", False)
+    if not isinstance(include_license, bool):
+        raise ValueError("mcpbIncludeLicense must be a boolean")
+    notice = (MCP / "LICENSE").read_bytes() if include_license else None
     data = build_bytes(manifest, (MCP / "orphograph_mcp.py").read_bytes(), date,
-                       method)
+                       method, license_notice=notice)
     return version, data, hashlib.sha256(data).hexdigest()
 
 

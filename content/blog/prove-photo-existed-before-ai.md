@@ -2,8 +2,9 @@
 title: How to prove your photo existed before AI scraped it (without a lawyer)
 slug: prove-photo-existed-before-ai
 date: 2026-05-12
+updated: 2026-12-14
 author: Orphograph
-summary: A practical guide for photographers who want timestamp-grade proof of when they made an image — using Bitcoin, no court appearance, no $400/hr attorney. Free path included.
+summary: How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.
 tags: [photographers, ai-disputes, opentimestamps, provenance]
 ---
 
@@ -36,24 +37,7 @@ shoot.
 [OpenTimestamps](https://opentimestamps.org/) is a free, open
 protocol that works like this:
 
-1. You compute the SHA-256 hash of your file. (32 bytes; reveals
-   nothing about the photo.)
-2. You submit the hash to one of ~5 "calendar servers."
-3. Each calendar batches many users' hashes into a single Merkle
-   root and writes that root into a Bitcoin transaction
-   (approximately once per hour).
-4. You receive a small `.ots` proof file. The proof says:
-   *"this hash is provably included in Bitcoin block N, mined
-   at time T."*
-
-Verification is the inverse: given your original file + the
-`.ots` proof, anyone with a Bitcoin node (or just the public
-chain) can confirm that the hash existed at time T. No trust in
-any server is required at verification time.
-
-This is the gold standard for proof-of-existence. It's free, it's
-permissionless, and it doesn't go away if any single company
-disappears.
+Compute the file digest and submit it to an OpenTimestamps calendar. The initial `.ots` can be pending. A calendar can batch digests and commit the shared root in a Bitcoin transaction. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion. A verified proof supports that the exact bytes existed by the attested block; it does not establish authorship or exact capture time.
 
 ## The catch with raw OpenTimestamps
 
@@ -62,7 +46,7 @@ OpenTimestamps is a brilliant protocol, but it's a CLI:
 ```bash
 pip install opentimestamps-client
 ots stamp photo.jpg
-# ... wait (an hour to several days) for the BTC calendar to publish the block ...
+# If the calendar has published, try upgrading the pending proof:
 ots upgrade photo.jpg.ots
 ots verify photo.jpg.ots
 ```
@@ -88,12 +72,7 @@ browser-based workflow:
    The image bytes never reach our server.
 3. You get a receipt — JSON file + 5 OpenTimestamps proofs —
    downloadable as a single bundle.
-4. The block-pinning upgrade happens automatically server-side, from about an hour to several days later; the receipt page then reads
-   "Anchored to Bitcoin".
-
-You can verify the receipt later with [a ~100-line Python
-verifier](https://orphograph.com/verify/) — no Orphograph
-dependency. The receipt outlives our company by design.
+4. Check the receipt status. If the proof upgrades, save the upgraded proof separately from the original file. See the [verification guide](/docs/verify) to distinguish a file match from Bitcoin confirmation.
 
 Three pricing tiers: free (3 anchors/24h), $5 Writer Pack (25 anchors,
 never expires, claim code by email), $9/mo Standing Order (unlimited).
@@ -109,7 +88,7 @@ pip install opentimestamps-client
 # anchor:
 ots stamp my_photo.jpg
 # returns my_photo.jpg.ots — save it next to the photo
-# upgrade once the calendar has published (an hour to several days) to get the BTC merkle proof:
+# If the calendar has published, try upgrading the pending proof:
 ots upgrade my_photo.jpg.ots
 # verify any time:
 ots verify my_photo.jpg.ots
@@ -153,7 +132,7 @@ get litigated and you want to know what your receipts will and
 won't prove.
 
 A timestamped hash proves:
-- **A specific byte sequence existed at time T.** ✅
+- **An independently verified proof supports existence of the exact bytes by the attested block, not an exact creation time.** ✅
 
 A timestamped hash does NOT prove:
 - That **you** authored it. (Anyone with the file can anchor it.

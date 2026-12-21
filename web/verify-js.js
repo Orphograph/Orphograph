@@ -14,6 +14,7 @@
   var fileStatus = document.getElementById("fileStatus");
   var receiptZone = document.getElementById("receiptZone");
   var receiptPicker = document.getElementById("receiptPicker");
+  var receiptChooseBtn = document.getElementById("receiptChooseBtn");
   var receiptStatus = document.getElementById("receiptStatus");
   var receiptPaste = document.getElementById("receiptPaste");
   var verifyBtn = document.getElementById("verifyBtn");
@@ -150,11 +151,21 @@
     if (dt && dt.files && dt.files[0]) setFile(dt.files[0]);
   });
 
-  // Receipt drop zone (avoid stealing clicks on the textarea/input)
-  receiptZone.addEventListener("click", function (e) {
-    if (e.target === receiptPaste || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
-    receiptPicker.click();
-  });
+  // A native button keeps file selection separate from the receipt textarea.
+  if (receiptChooseBtn) {
+    receiptChooseBtn.addEventListener("click", function () { receiptPicker.click(); });
+  } else {
+    // Keep previously saved HTML compatible with newer JavaScript.
+    receiptZone.addEventListener("click", function (e) {
+      if (e.target === receiptPaste || e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      receiptPicker.click();
+    });
+    receiptZone.addEventListener("keydown", function (e) {
+      if (e.target !== receiptZone || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      receiptPicker.click();
+    });
+  }
   function readReceiptFile(file, invalidMessage) {
     var request = nextReceiptInput();
     receiptPaste.value = "";

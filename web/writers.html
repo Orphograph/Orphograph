@@ -5,10 +5,10 @@
 <title>Orphograph for Writers — Anchor a Chain of Draft Versions</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Paste each version of your draft as you write. Only the Merkle root of the chain leaves your browser. Bitcoin-anchored receipt at session end.">
+<meta name="description" content="Hash draft versions in your browser and submit their Merkle root for timestamping. A receipt starts pending; check the proof separately.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph for Writers">
-<meta property="og:description" content="Anchor a chain of draft versions to Bitcoin. The text stays in your browser.">
+<meta property="og:description" content="Hash draft versions locally and request a Bitcoin timestamp. The receipt starts pending.">
 <meta property="og:image" content="/og-image.png?v=8">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orphograph.com/writers">
@@ -58,12 +58,12 @@
 <!-- ────────────────────────────────── HERO ─────────────────────────────── -->
 <section class="hero">
   <div class="wrap">
-    <h1>Anchor a chain of draft versions to Bitcoin.</h1>
-    <p class="lede">Paste each version of your draft as you write. Only the Merkle root of the chain leaves your browser.</p>
+    <h1>Request a Bitcoin timestamp for your draft history.</h1>
+    <p class="lede">Paste each version of your draft as you write. Draft text stays in your browser. The anchor request sends a Merkle root, its companion digest and a session label.</p>
     <div class="chips">
       <span>Hashing in the browser</span>
       <span>One 32-byte root on anchor</span>
-      <span>Receipt verifies without us</span>
+      <span>Saved Bitcoin proof verifies independently</span>
     </div>
   </div>
 </section>
@@ -80,7 +80,7 @@
           <li>Press <em>Add this version to the chain</em>. The browser hashes it locally with <code>SHA-256</code> and <code>SHA-512</code>.</li>
           <li>The box clears. Continue writing; paste the next version when ready.</li>
           <li>When you're done, press <em>Anchor my chain</em>. A Merkle root is computed and submitted to five OpenTimestamps calendars.</li>
-          <li>You receive a receipt and a downloadable session manifest. Both can be checked offline &mdash; the Merkle root re-derives from the manifest with no server involved &mdash; and the Bitcoin commitment itself is confirmed with an OpenTimestamps client.</li>
+          <li>A receipt starts pending. Download the session manifest to recompute the Merkle root. To verify a Bitcoin timestamp, obtain an upgraded <code>.ots</code> proof and check it with an OpenTimestamps client against Bitcoin.</li>
         </ol>
       </div>
 
@@ -166,12 +166,12 @@
       <div class="feature">
         <div class="num">02</div>
         <h3>One root crosses the counter</h3>
-        <p>When you anchor, the version hashes are combined into a single Merkle root — a 32-byte number. The root is submitted to five OpenTimestamps calendar servers. From about an hour to several days later, it is committed inside a Bitcoin block.</p>
+        <p>When you anchor, the version hashes are combined into a single Merkle root — a 32-byte number. The root is submitted to five OpenTimestamps calendar servers. A calendar acknowledgment means a commitment was accepted, not that a Bitcoin timestamp is confirmed. Confirmation time is not guaranteed.</p>
       </div>
       <div class="feature">
         <div class="num">03</div>
-        <h3>Receipt survives the office</h3>
-        <p>The downloadable session manifest contains every version hash, the Merkle root, and the receipt identifier. Anyone with the manifest can re-derive the root and verify it against Bitcoin using open-source tools, without contacting this server.</p>
+        <h3>Keep the manifest and proof</h3>
+        <p>The downloadable session manifest contains every version hash, the Merkle root, and the receipt identifier. The manifest lets you re-derive the root offline. Save an upgraded <code>.ots</code> proof separately to verify the timestamp with an OpenTimestamps client against Bitcoin without relying on this site.</p>
       </div>
     </div>
   </div>
@@ -185,7 +185,7 @@
       <h2>What this isn't.</h2>
     </div>
     <div class="honesty">
-      <p><strong>Evidence of process, not proof of authorship.</strong> A receipt shows that a sequence of text states existed in a particular order, on or before a Bitcoin block. It does not, by itself, identify the human who typed.</p>
+      <p><strong>Evidence of process, not proof of authorship.</strong> The Merkle root commits to the order of the recorded version hashes. An independently verified Bitcoin proof bounds when that root existed, not who typed or when any individual draft was written.</p>
       <p>A scripted typist could simulate a drafting cadence. The instrument records what it is given; it does not adjudicate intent. The artifact is corroborating evidence, not a verdict.</p>
       <p>Not legal evidence absent expert testimony. Admissibility in any proceeding is determined by counsel and the relevant court — not by this office. Not a substitute for retained counsel where stakes are material.</p>
     </div>
@@ -207,7 +207,7 @@
         <p class="t-desc">For trying it out and for light use, perpetual.</p>
         <ul>
           <li>3 anchored sessions every 24 hours</li>
-          <li>Full Bitcoin attestation</li>
+          <li>OpenTimestamps submission; confirmation pending until proved</li>
           <li>All 5 calendars</li>
           <li>Verify any manifest, anytime</li>
         </ul>
@@ -248,11 +248,11 @@
       </details>
       <details>
         <summary>What does the receipt prove?</summary>
-        <p>That the Merkle root of your chain of version hashes existed on or before a specific Bitcoin block. By construction, that fixes the order and content of every version included in the root before that block. It is corroborating evidence of a drafting process. It is not, on its own, identification of the author.</p>
+        <p>A receipt records the chain commitment. A matching manifest confirms the listed version hashes and their order against that root. Only an independently verified Bitcoin proof shows the matching root existed by the relevant block; this does not identify the author.</p>
       </details>
       <details>
         <summary>What happens if Orphograph shuts down?</summary>
-        <p>The downloaded session manifest plus the <code>.ots</code> proof files (available from the receipt page) verify against the public Bitcoin blockchain using the open-source <a href="https://github.com/opentimestamps/opentimestamps-client" rel="noopener">OpenTimestamps client</a>. No Orphograph server is in the loop.</p>
+        <p>If you saved the manifest and an upgraded <code>.ots</code> proof, recompute the root and check the proof against Bitcoin using the open-source <a href="https://github.com/opentimestamps/opentimestamps-client" rel="noopener">OpenTimestamps client</a>. No Orphograph server is in the loop.</p>
       </details>
       <details>
         <summary>How do I verify someone else's session?</summary>
@@ -287,11 +287,11 @@
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified Bitcoin proof can show that a matching commitment existed by the relevant Bitcoin block; it is not legal advice.
   </div>
 </footer>
 
-<script src="/writers.js?v=5"></script>
+<script src="/writers.js?v=6"></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>
 </html>
