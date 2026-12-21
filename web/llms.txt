@@ -86,12 +86,14 @@ X-Pack-Token header.
 
 ## Edit lineage (version history)
 
-A folder manifest may commit to a parent receipt: one reserved leaf carries the
-parent receipt's anchored root, so the new anchor cryptographically commits to
-the prior one. Receipt pages at /r/<receipt_id> render the chain, and the
-orphograph_verify_lineage MCP tool walks and re-checks it. Scope: lineage
-proves the order of commitment — never what changed, when the edit happened,
-or who made it.
+A folder manifest may link to a parent receipt: one reserved leaf carries the
+parent receipt's anchored root. Receipt pages at /r/<receipt_id> display these
+links; the local orphograph_verify_lineage tool walks and re-checks them. A
+valid link shows that the child manifest includes the parent root: never what
+changed, when the edit happened, or who made it. The link does not establish
+submission order or a Bitcoin time bound. Verify any time bound separately against validated
+Bitcoin chain data using the applicable completed proof.
+
 
 ## Agent output receipts and execution proof
 
