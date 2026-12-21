@@ -870,12 +870,13 @@ activity source cannot be read reliably. Activity never changes health.</p>
   A folder manifest submitted to <code>/api/anchor_folder</code> may include one
   reserved leaf whose digest is the parent receipt's anchored root. The new
   anchor then cryptographically commits to the prior one, and the receipt page
-  at <code>/r/&lt;id&gt;</code> renders the version chain — draft two provably
-  committed to draft one. The scope is deliberately narrow: lineage proves the
-  order of commitment — never what changed, when the edit happened, or who made
-  it. The <code>orphograph_verify_lineage</code> MCP tool walks the chain by
-  reading each linked receipt from this service; every receipt in the chain,
-  like every receipt, still verifies with our service gone.
+  at <code>/r/&lt;id&gt;</code> renders the recorded version chain. A matching link shows that the child
+  committed to the parent root. It establishes only that relationship: never
+  what changed, when the edit happened, or who made it. It does not establish
+  when either receipt was submitted. The <code>orphograph_verify_lineage</code> MCP tool reads
+  linked receipts from this service. To check independently without the service,
+  keep the relevant originals and saved verification material. Verify each completed
+  Bitcoin proof separately.
 </p>
 
 <h3 id="zk-proof">Optional <code>zk_proof</code> — execution proof for agent outputs</h3>

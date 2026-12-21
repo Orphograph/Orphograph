@@ -54,6 +54,7 @@ KNOWN_SHAS = {
     "3d3c42e5aac5ba805825da76410c181273ba90b1": ("actions/checkout", "v7.0.1"),
     "6d4fd22b20465ccc0f7354476588e8df7c9ca0e0": ("actions/setup-python", "v7.1.0"),
     "949feb2413d6458794dcd2491c4babbbce0c15c1": ("actions/setup-node", "v7.1.0"),
+    "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce": ("actions/setup-node", "v7.2.0"),
     "cf430e030ddbb5b0abf93d22962f4752f3646cd9": ("actions/upload-artifact", "v7.0.2"),
     "9000827ccba6bdab643e8b6fd33ac0654aef8333": ("actions/download-artifact", "v8.0.2"),
 }
