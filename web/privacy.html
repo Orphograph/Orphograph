@@ -166,7 +166,7 @@
   <h2>Retention</h2>
   <ul>
     <li><strong>Anchor records</strong> (hashes, timestamps, OTS proofs): retained indefinitely. They are the product.</li>
-    <li><strong>Free-tier receipts</strong>: retained on our servers, the same as paid receipts. Your local copy of the receipt JSON + .ots files also remains independently verifiable forever.</li>
+    <li><strong>Free-tier receipts</strong>: retained on our servers, the same as paid receipts. Keep your local receipt JSON and .ots proof files. After the Bitcoin proof is available, you can check it independently with OpenTimestamps. A fingerprint match alone does not verify a Bitcoin timestamp.</li>
     <li><strong>Email addresses</strong>: retained for the life of the associated Pack credit balance, plus 7 years for tax/refund records.</li>
     <li><strong>Notice addresses on receipts</strong>: on a public receipt, until its Bitcoin notice is sent; on a private receipt, for as long as the receipt is kept.</li>
     <li><strong>Truncated IP prefixes in logs</strong>: 24 hours, then rotated.</li>
@@ -204,7 +204,7 @@
   </small>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified Bitcoin proof shows that matching bytes existed by the time evidenced by the proof. A pending receipt or a fingerprint match alone does not establish that time. This is not legal advice.
   </div>
 </footer>
 

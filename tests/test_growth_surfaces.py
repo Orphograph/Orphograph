@@ -44,6 +44,11 @@ class HomepageDoors(unittest.TestCase):
         self.assertIn('"total"', (ROOT / "server" / "stats.py").read_text())
         self.assertNotIn('id="c-blocks"', INDEX, "no stats key feeds c-blocks")
 
+    def test_home_counter_names_the_ledger_entries_it_counts(self):
+        self.assertRegex(INDEX, r'id="c-anchors">[^<]*</strong>\s+anchor ledger entries</span>')
+        self.assertNotIn("receipts issued", INDEX)
+        self.assertIn('$("c-anchors").textContent = fmtNum(a.total);', V2)
+
     def test_situation_strip_links_only_to_existing_guides(self):
         block = INDEX.split('class="orpho-situations"', 1)[1].split("</ul>", 1)[0]
         hrefs = re.findall(r'href="(/lp/[^"]+)"', block)

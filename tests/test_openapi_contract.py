@@ -424,5 +424,25 @@ class TestOpenapiContract(unittest.TestCase):
         self.assertTrue(check_required(bad, "VerifyOutputResponse", body))
 
 
+
+class ReceiptStatusWordingTests(unittest.TestCase):
+    def test_pending_receipt_is_not_a_bitcoin_time_bound(self):
+        spec = json.loads(SPEC_PATH.read_bytes())
+        info = spec["info"]["description"]
+        anchor = spec["paths"]["/api/anchor"]["post"]["responses"]["200"]["description"]
+        paid = spec["paths"][PAID_PATH]["post"]["responses"]["200"]["description"]
+        with self.subTest(surface="overview"):
+            self.assertIn("does not establish a Bitcoin time bound", info)
+            self.assertIn("independently verified", info)
+        with self.subTest(surface="single-anchor"):
+            self.assertNotIn("within hours", anchor)
+            self.assertIn("may never upgrade", anchor)
+            self.assertIn("office record", anchor)
+        with self.subTest(surface="paid-anchor"):
+            self.assertNotIn("delivered receipt", paid)
+            self.assertIn("not evidence of buyer acceptance", paid)
+            self.assertIn("identical authorization and body", paid)
+
+
 if __name__ == "__main__":
     unittest.main()

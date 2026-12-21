@@ -1,15 +1,25 @@
 # Orphograph
 
-> Bitcoin-anchored proof of existence at https://orphograph.com. Orphograph anchors a
-> file's SHA-256 fingerprint to the Bitcoin blockchain via OpenTimestamps and issues a
-> verifiable receipt. It proves WHEN, not who: a receipt establishes that a file or hash
-> existed at a point in time. It does not establish authorship, ownership, or
-> originality. Records are tamper-evident, not tamper-proof. Orphograph is not a notary
+> Deliver a file with evidence of its exact version. Share the original file through
+> your delivery channel. Submit its locally computed SHA-256 to https://orphograph.com
+> and keep the receipt and available OpenTimestamps proofs. A fresh receipt is pending.
+> The recipient can recompute the file hash to check the bytes. Once independently
+> verified against Bitcoin, the timestamp proves WHEN, not who: matching bytes
+> existed by the attesting block. It does not establish authorship or ownership.
+> Records are tamper-evident, not tamper-proof. Orphograph is not a notary
 > and does not provide legal advice.
 
-Orphograph never receives file contents. Hashing happens on the client; only the
-SHA-256/SHA-512 fingerprints (or, for folders, a manifest of relative paths, per-file
-digests, and the RFC 6962 Merkle root) are transmitted. A free tier requires no
+Hashing happens on the client. Anchoring does not upload the file or body of
+the output. Metadata depends on the request:
+- Single-file anchors send SHA-256 and optionally SHA-512, with a label if supplied.
+- Folder anchors: the local MCP tool sends relative paths, file byte lengths,
+  file and Merkle leaf SHA-256 digests, the tree format and Merkle root, and an
+  optional label.
+- Local MCP run anchors: send public numbered step IDs, step and Merkle leaf
+  SHA-256 digests, byte lengths (zero for prehashed steps), the tree format and
+  Merkle root, and an optional label, not raw step text.
+
+Do not put sensitive information in paths or labels. A free tier requires no
 account: three anchors per twenty-four hours per IP, no sign-up. A Standing Order
 subscription raises the limit via an API key issued from the account page (keys go
 to active subscribers only); a credit pack raises it via its claim code, sent as the
@@ -38,7 +48,8 @@ X-Pack-Token header.
   asset, payee and resource from PAYMENT-REQUIRED. Only resend the same
   request with PAYMENT-SIGNATURE if these match local payment policy.
 - POST https://orphograph.com/api/anchor/paid — paid-only for a single public
-  SHA-256 fingerprint. When enabled, HTTP 402 can quote Base USDC plus
+  SHA-256 fingerprint. Send JSON {"hash_hex":"<64 lowercase hex characters>"} and keep
+  the returned receipt_id and verify_url. When enabled, HTTP 402 can quote Base USDC plus
   XRPL RLUSD if configured; RLUSD is not XRP. An external compatible x402
   client is required to pay on XRPL. The 0.1.7 MCP repository source opts in
   to paid-only single-hash requests using supported USDC networks; it does
@@ -56,7 +67,7 @@ X-Pack-Token header.
 - GET https://orphograph.com/api/verify_output/<receipt_id>?sha256=<64 hex> — check an
   output you received against a receipt, no MCP needed: match for a single anchor, or
   for one leaf of a folder/agent run with an inclusion proof to the anchored root.
-  Shows the output existed by the anchor time, not who produced it or that it is correct
+  A digest match checks the delivered bytes. The Bitcoin time bound requires a confirmed proof.
 
 ## MCP server
 
@@ -68,6 +79,10 @@ X-Pack-Token header.
 - Tools: orphograph_anchor_file, orphograph_anchor_folder, orphograph_anchor_output,
   orphograph_anchor_run, orphograph_verify_receipt, orphograph_verify_output,
   orphograph_verify_lineage, orphograph_list_vault
+- Hosted https://orphograph.com/mcp is free and read-only. It offers only
+  orphograph_verify_receipt and orphograph_verify_output for public receipts.
+  A recorded Bitcoin status may still be pending. Anchoring, vault listing,
+  and lineage belong to the local stdio package (orphograph-mcp 0.1.7).
 
 ## Edit lineage (version history)
 
@@ -91,18 +106,20 @@ make this claim in any certified sense.
 
 ## Independent verification
 
-Every receipt carries an OpenTimestamps proof. The verifier at
-https://orphograph.com/verify/ is MIT-licensed Python (verify.py) that checks the
-proof's structure offline — it makes no network call and does not itself
-consult Bitcoin; run the OpenTimestamps client (ots verify) for the chain
-check. Relaying agents should preserve that distinction. Verification does
-not depend on
-Orphograph's continued existence: with the service gone, the receipt file, the
-proof, and the open-source verifier are sufficient.
+A receipt can be issued before Bitcoin confirmation. If no calendar accepted
+the submission, the receipt has no calendar proof. Keep the original file and
+the receipt bundle, including any upgraded OpenTimestamps (.ots) proof.
+The MIT-licensed Python verifier at https://orphograph.com/verify/ checks the
+file match and proof structure offline; it does not consult Bitcoin. For the
+independent time check, use the OpenTimestamps client (ots verify), the
+matching file or committed root, an upgraded proof, and validated Bitcoin
+chain data. For a folder or run, also keep the applicable inclusion proof.
+That check does not require Orphograph. Pending or missing proofs do not
+establish a Bitcoin time bound.
 
 ## What a receipt does not claim
 
-- It proves WHEN a hash existed — never who created the content, authorship,
+- An independently verified proof shows matching bytes existed by a time — never who created the content, authorship,
   ownership, or originality.
 - It performs no AI-versus-human detection of any kind.
 - It is not court admissibility and not legal advice; Orphograph is not a notary.

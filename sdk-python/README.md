@@ -1,9 +1,12 @@
 # orphograph
 
-Bitcoin-anchored folder receipts that a relying party can verify **without
-the issuer**. Anchoring goes through the [Orphograph](https://orphograph.com)
-service; verifying a file against its saved proof needs no server, no
+Folder receipts submitted for an OpenTimestamps Bitcoin timestamp, which a
+relying party can verify **without the issuer**. This package is the folder
+library, not the MCP server. Anchoring goes through the
+[Orphograph](https://orphograph.com) service; a new anchor may still be
+pending. Verifying a file against its saved proof needs no server, no
 account, and no network — the service can be unreachable or gone.
+`verify_inclusion` checks a Merkle root and does not consult Bitcoin.
 
 - License: MIT
 - Python: 3.9 or newer

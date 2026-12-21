@@ -25,7 +25,7 @@ from pathlib import Path
 import threading
 from playwright.sync_api import sync_playwright
 
-WIDTHS = [320, 390, 680, 1024, 1280, 1440, 1920, 2560]
+WIDTHS = [320, 390, 680, 880, 881, 1024, 1280, 1440, 1920, 2560]
 
 # Content edge (border-box minus padding) must sit on the rail.
 FRAMES = ['header', '.orpho-hero__inner', '#doors', '.action > .wrap',
@@ -183,7 +183,28 @@ def main():
             page.evaluate('document.fonts.ready')
             page.wait_for_timeout(200)
             assert not check_layout(page,width),(width,check_layout(page,width))
-            page.evaluate('scrollTo(0,500)')
+            menu = page.locator('header .home-mobile-nav')
+            toggle = menu.locator('summary')
+            anchor = page.locator('header a.cta[href="#drop"]')
+            assert anchor.is_visible(), ('missing anchor CTA', width)
+            if width <= 880:
+                assert toggle.is_visible(), ('missing compact menu', width)
+                summary_box = toggle.bounding_box()
+                assert summary_box['height'] >= 44, ('compact menu target is too small', width)
+                assert menu.get_attribute('open') is None
+                toggle.focus()
+                toggle.press('Enter')
+                assert menu.get_attribute('open') is not None
+                panel = menu.locator('.nav-dd-panel')
+                box = panel.bounding_box()
+                assert 0 <= box['x'] and box['x'] + box['width'] <= width + 1, (width, box)
+                assert panel.get_by_role('link', name='Pricing', exact=True).get_attribute('href') == '/pricing'
+                assert panel.get_by_role('link', name='Verify', exact=True).is_visible()
+                toggle.click()
+                assert menu.get_attribute('open') is None
+            else:
+                assert toggle.is_hidden(), ('compact menu changes desktop navigation', width)
+            page.evaluate("scrollTo({top:500,behavior:'instant'})")
             assert page.locator('header').bounding_box()['y']+page.locator('header').bounding_box()['height']<=0, 'header must leave viewport'
             if args.screenshots:
                 args.screenshots.mkdir(exist_ok=True,parents=True)

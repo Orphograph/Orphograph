@@ -120,6 +120,26 @@ class TestReceiptExport(unittest.TestCase):
         joined = " ".join(data["what_this_does_not_prove"]).lower()
         self.assertIn("court-admissible", joined)
 
+    def test_summary_does_not_present_pending_or_missing_proof_as_bitcoin_confirmed(self):
+        record_path = Path(self.rx.RECEIPTS_DIR) / self.rid_ok / "receipt.json"
+        initial = json.loads(record_path.read_text())
+        for state, office_pin, clocks_consistent in (
+            ("pending", "2026-05-15T01:00:00Z", False),
+            ("partial", None, False),
+            ("partial", "2026-05-15T01:00:00Z", True),
+            ("pinned", "2026-05-15T01:00:00Z", True),
+        ):
+            with self.subTest(state=state, office_pin=office_pin):
+                record_path.write_text(json.dumps(dict(initial, status=state, btc_pinned_at=office_pin)))
+                summary, err = self.rx.export_readable_json(self.rid_ok)
+                self.assertIsNone(err)
+                copy = summary["what_this_proves"]
+                if clocks_consistent:
+                    self.assertIn("Verify the proof against Bitcoin", copy)
+                else:
+                    self.assertIn("does not establish a Bitcoin confirmation", copy)
+                self.assertNotIn("anchored to the Bitcoin blockchain", copy)
+
     def test_summary_not_found(self):
         data, err = self.rx.export_readable_json(self.rid_missing)
         self.assertIsNone(data)

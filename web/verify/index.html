@@ -30,22 +30,20 @@
 <section>
   <h1>Open-source verifier</h1>
   <p class="lede">
-    A 100-line, MIT-licensed Python file that checks an Orphograph
-    receipt's structure offline — that every .ots proof is well-formed and
-    commits to the receipt's hash, and that your file reproduces that hash.
-    It makes no network call, so it does not itself consult Bitcoin: for
-    that, run the OpenTimestamps client (<code>ots verify</code>), which is
-    the step that reads the chain. Both run
-    Orphograph infrastructure. The trust artifact, hosted at the
-    canonical URL.
+    This offline Python script compares your file with the digest in a saved
+    receipt and checks the header and embedded digest of any OpenTimestamps
+    (.ots) files it finds. It does not check the full proof or Bitcoin.
+    To verify the Bitcoin timestamp without Orphograph, follow the
+    <a href="/docs/verify">independent verification guide</a> using a matching
+    complete proof, the OpenTimestamps client and a Bitcoin Core node.
   </p>
 
   <h2>Download</h2>
   <ul>
     <li><a href="/verify/verify.py" download>verify.py</a> — single Python 3.9+ file, no dependencies</li>
-    <li><a href="/verify/README.md" download>README.md</a> — usage + design</li>
+    <li><a href="/verify/README.md" download>README.md</a> — historical v0.1 README; use the current verification guide above</li>
     <li><a href="/verify/LICENSE" download>LICENSE</a> — MIT</li>
-    <li><a href="/verify/orphograph-verify-0.1.tar.gz" download>orphograph-verify-0.1.tar.gz</a> — all four files + bundled sample receipt</li>
+    <li><a href="/verify/orphograph-verify-0.1.tar.gz" download>orphograph-verify-0.1.tar.gz</a> — historical v0.1 bundle with sample; use the current verification guide above</li>
   </ul>
 
   <h2>One-liner usage</h2>
@@ -55,36 +53,24 @@ curl -O https://orphograph.com/verify/verify.py
 # Verify any receipt + original file:
 python3 verify.py path/to/receipt.json --file path/to/original
 
-# Exit code 0 = valid, 3 = file mismatch, 4 = ots proof failed</code></pre>
+# 0: Local checks passed; no Bitcoin verdict
+# 3: File digest mismatch; 4: .ots header or embedded digest check failed</code></pre>
 
   <h2>Try it on the bundled sample</h2>
   <pre><code>curl -O https://orphograph.com/verify/orphograph-verify-0.1.tar.gz
 tar xzf orphograph-verify-0.1.tar.gz
 python3 verify.py examples/sample/receipt.json --file examples/sample/sample.txt</code></pre>
   <p class="muted small">
-    Expected output: all 5 .ots proofs marked <code>[OK]</code>,
-    file hash matches, and the SHA-512 sibling matches when the receipt has one. Exit code 0.
+    Expected output: all 5 .ots header and digest checks marked <code>[OK]</code>,
+    file hash matches, and the SHA-512 sibling matches when the receipt has one. Exit code 0 does not establish a Bitcoin timestamp.
   </p>
 
-  <h2>Why is this hosted on orphograph.com instead of GitHub?</h2>
+  <h2>Keep a copy</h2>
   <p>
-    Same trust property, narrower attack surface. The verifier is
-    served as plain static files from the canonical domain — same
-    place the service runs, audited under the same security posture
-    (see <a href="/status">/status</a> and our
-    <a href="/terms">terms</a>). If we shut down, the files
-    are MIT-licensed: clone them, mirror them, anchor them to
-    Bitcoin via Orphograph itself for meta-trust.
-  </p>
-
-  <h2>Read the source</h2>
-  <p>
-    The whole verifier:
-    <a href="/verify/verify.py">verify.py</a> (~100 lines).
-    Audit it in five minutes. There are no dependencies, no hidden
-    network calls, no telemetry. SHA-256 of the file is in the
-    tarball's manifest below — anchor your downloaded copy with
-    Orphograph itself if you want a tamper-evident timestamp.
+    Save the original bytes, receipt and detached proofs. You can run the
+    <a href="/verify/verify.py">local checker</a> without a network connection.
+    An incomplete proof may need a calendar upgrade before you can verify its
+    timestamp. An unavailable node leaves that step unresolved.
   </p>
 
   <h2>License</h2>
@@ -102,7 +88,7 @@ python3 verify.py examples/sample/receipt.json --file examples/sample/sample.txt
     <a href="/privacy">Privacy</a> ·
     <a href="/status">Status</a>
   </small>
-  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a receipt is cryptographic proof that a file existed before a point in time, not legal advice.</div>
+  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a matching, independently verified Bitcoin proof supports existence by the attesting block. This is not legal advice.</div>
 </footer>
 
 <script src="/assets/event.js?v=1" defer></script>

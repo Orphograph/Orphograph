@@ -47,16 +47,16 @@
   A small, stdlib-friendly HTTP API for anchoring file hashes to Bitcoin
   and reading back receipts. Built for plugin authors, automation,
   folder watchers, capture-time daemons, and anything that needs to ask
-  "did this exact bag of bytes exist at this exact UTC moment?" without
-  ever sending the bytes themselves.
+  whether matching bytes existed by a verifiable Bitcoin block, without
+  sending the file itself.
 </p>
 
 <p>
-  Three rules govern every endpoint here:
+  For ordinary file anchoring and receipt verification:
 </p>
 <ol>
-  <li>We never see file contents — only the SHA-256 hex digest you compute on your side.</li>
-  <li>Every receipt verifies against the public Bitcoin chain without us. If our domain dies, your receipt still works with the open-source verifier.</li>
+  <li>Compute file fingerprints locally. A single-file request can also include an optional SHA-512 fingerprint and client label.</li>
+  <li>A receipt can be issued before Bitcoin confirmation. If you retain the matching file and its upgraded proof, you can check it independently with an OpenTimestamps verifier and Bitcoin data. An issued receipt alone is not a verified Bitcoin proof.</li>
   <li>Anchoring is <em>not</em> idempotent on receipt ID. Submitting the same hash twice produces two distinct receipts. This is by design — see <a href="#idempotency">Idempotency</a>.</li>
 </ol>
 
@@ -70,7 +70,7 @@
     <li><a href="#get-api-health"><code>GET /api/health</code></a> — public health snapshot</li>
     <li><a href="#get-api-status"><code>GET /api/status</code></a> — coarse health and activity only</li>
     <li><a href="#get-api-stats"><code>GET /api/stats</code></a> — public counts (privacy-safe)</li>
-    <li><a href="#get-api-badge"><code>GET /api/badge/&lt;id&gt;.svg</code></a> — server-rendered verification badge</li>
+    <li><a href="#get-api-badge"><code>GET /api/badge/&lt;id&gt;.svg</code></a> — server-rendered receipt badge</li>
     <li><a href="#get-api-receipt-zip"><code>GET /api/receipt/&lt;id&gt;.zip</code></a> — download receipt + .ots files as ZIP</li>
     <li><a href="#get-api-receipt-summary"><code>GET /api/receipt/&lt;id&gt;/summary</code></a> — human-readable receipt with disclaimers</li>
     <li><a href="#get-api-config"><code>GET /api/config</code></a> — public config (Stripe URLs, pricing, toggles)</li>
@@ -207,12 +207,12 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
     <tr>
       <td><code>500</code></td>
       <td>Server error</td>
-      <td>Genuine internal failure. Retry with exponential backoff; if it persists, check <a href="/status">/status.html</a>.</td>
+      <td>Internal failure. For read-only requests, retry with exponential backoff. If an anchor submission may have succeeded, reconcile it before sending another. See <a href="/status">status</a>.</td>
     </tr>
     <tr>
       <td><code>503</code></td>
       <td>Dependency unavailable</td>
-      <td>Something the request needs is briefly unavailable: anchoring or checkout switched off for maintenance, a payment provider unreachable, or a ledger the request must write. Transient — retry in ~60 s. A calendar outage is <em>not</em> a 503: <code>/api/anchor</code> answers <code>200</code> with a receipt and <code>calendars_ok: 0</code>, meaning no calendar accepted the hash and the receipt has no Bitcoin commitment (a Pack credit spent on it is refunded). Check <code>calendars_ok</code> before treating an anchor as done.</td>
+      <td>Something the request needs is briefly unavailable: anchoring or checkout switched off for maintenance, a payment provider unreachable, or a ledger the request must write. For read-only requests, retry with backoff. If an anchor submission may have succeeded, reconcile the original attempt before resubmitting. For a paid x402 request, follow the response instructions; do not sign a fresh payment authorization while settlement is unknown. A calendar outage is <em>not</em> a 503: <code>/api/anchor</code> answers <code>200</code> with a receipt and <code>calendars_ok: 0</code>, meaning no calendar accepted the hash and the receipt has no Bitcoin commitment (a Pack credit spent on it is refunded). Check <code>calendars_ok</code> before treating an anchor as done.</td>
     </tr>
   </tbody>
 </table>
@@ -294,15 +294,17 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
 }</pre>
 
   <p>
-    <code>calendars_ok</code> counts calendar <em>servers</em> that accepted the
-    submission. <code>calendars_distinct_ok</code> counts the distinct
+    In the anchor response, <code>calendars_ok</code> counts calendar <em>servers</em>
+    that accepted the submission. <code>calendars_distinct_ok</code> counts the distinct
     <em>calendars</em> those servers reach: <code>a.pool</code> and
     <code>b.pool</code> are aggregators feeding the alice and bob calendars, so
     five calendar servers reach four calendars across three operators.
-    <code>low_redundancy</code> is <code>true</code> when fewer than 3
-    <em>distinct calendars</em> accepted the submission — usually transient.
-    Retry in a minute; the failed calendars will likely succeed. The flag is
-    informational: a flagged anchor is still issued and still verifiable.
+    <code>low_redundancy</code> is <code>true</code> when fewer than the configured
+    minimum of <em>distinct calendars</em> accepted the submission (normally 3). This is a redundancy
+    warning, not a Bitcoin confirmation result. If at least one calendar accepted,
+    save the receipt ID and check that same receipt later instead of submitting
+    again solely because redundancy was low. If none accepted, that receipt
+    cannot upgrade. Submit again only if you intend a separate anchor.
   </p>
 
   <h3>Errors</h3>
@@ -369,12 +371,11 @@ def anchor(path):
   <h3>Request</h3>
 <pre>POST /api/anchor/batch
 Content-Type: application/json
-X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
 
 {
   "hashes": [
-    {"hash_hex": "abc1…", "sha512_hex": "def1…", "client_label": "img_001.jpg"},
-    {"hash_hex": "abc2…", "sha512_hex": "def2…", "client_label": "img_002.jpg"}
+    {"hash_hex": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"},
+    {"hash_hex": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
   ]
 }</pre>
   <p>
@@ -392,6 +393,10 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
     {"index": 1, "ok": true,  "receipt_id": "def...", "created_at": "...", "calendars_ok": 5, "calendars_total": 5, "calendars_distinct_ok": 4, "calendars_distinct_total": 4, "low_redundancy": false, "client_label": "img_002.jpg"}
   ]
 }</pre>
+
+  <p>Read <code>succeeded</code> and each item’s <code>ok</code> field. HTTP 200 and top-level <code>ok: true</code> can accompany zero successful items, for example if you sent bare strings instead of item objects.</p>
+  <p>An item with <code>ok: true</code> has a recorded receipt and counts toward <code>succeeded</code>, even if no calendar accepted the submission (<code>calendars_ok: 0</code>). Check <code>calendars_ok</code> separately. A successful batch or item does not establish Bitcoin confirmation.</p>
+  <p>If the response times out or the connection drops, some receipts may already exist. Save any receipt IDs you received and reconcile the attempt before retrying. An identical anonymous retry is a new submission: it may use another slot and create new receipts.</p>
 
   <h3>Errors</h3>
   <ul>
@@ -417,7 +422,10 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
   </p>
 
   <h3>Auth</h3>
-  <p>None. Receipts are world-readable by ID — the ID itself is the unguessable bearer credential (96 bits of entropy from <code>secrets.token_urlsafe(12)</code>).</p>
+  <p>
+    Public receipts require no sign-in. Private receipts require the
+    authenticated owner's browser session; knowing the ID is not enough.
+  </p>
 
   <h3>Request</h3>
 <pre>GET /api/receipt/XwTULwlh76PcCst9</pre>
@@ -452,7 +460,7 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
     <thead><tr><th>Field</th><th>Type</th><th>Meaning</th></tr></thead>
     <tbody>
       <tr><td><code>status</code></td><td>string</td><td><code>pending</code> (just submitted), <code>partial</code> (some calendars pinned to BTC), <code>pinned</code> (Bitcoin block contains the Merkle root that includes your hash).</td></tr>
-      <tr><td><code>btc_pinned_at</code></td><td>string ‖ null</td><td>UTC timestamp the upgrade worker promoted the receipt to <code>pinned</code>. Null until first calendar lands in a block.</td></tr>
+      <tr><td><code>btc_pinned_at</code></td><td>string ‖ null</td><td>UTC time when the upgrade worker first recorded a Bitcoin attestation. It can be set while the receipt is <code>partial</code>; it is not the Bitcoin block time.</td></tr>
       <tr><td><code>checks[]</code></td><td>array</td><td>Per-<code>.ots</code> validation: magic bytes intact and the embedded hash matches what the receipt claims.</td></tr>
     </tbody>
   </table>
@@ -460,7 +468,7 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
   <h3>Errors</h3>
   <ul>
     <li><code>400</code> — receipt ID does not match <code>^[A-Za-z0-9_-]{1,64}$</code>.</li>
-    <li><code>404</code> — no receipt exists with that ID.</li>
+    <li><code>404</code> — The receipt is missing or is a private receipt not accessible to you. A 404 response does not distinguish these cases.</li>
   </ul>
 
   <h3>curl</h3>
@@ -504,7 +512,10 @@ print(receipt["status"], receipt.get("btc_pinned_at"))</pre>
   </div>
 
   <h3>Auth</h3>
-  <p>None.</p>
+  <p>
+    Public receipts require no sign-in. Private receipts require the
+    authenticated owner's browser session; knowing the ID is not enough.
+  </p>
 
   <h3>Request</h3>
 <pre>GET /api/verify/XwTULwlh76PcCst9</pre>
@@ -528,7 +539,7 @@ print(receipt["status"], receipt.get("btc_pinned_at"))</pre>
   <h3>Errors</h3>
   <ul>
     <li><code>400</code> — receipt ID does not match the allowed pattern.</li>
-    <li><code>404</code> — receipt not found.</li>
+    <li><code>404</code> — The receipt is missing or is a private receipt not accessible to you. A 404 response does not distinguish these cases.</li>
   </ul>
 
   <h3>curl</h3>
@@ -708,25 +719,20 @@ activity source cannot be read reliably. Activity never changes health.</p>
   <h2>
     <span class="method get">GET</span>
     <span class="path">/api/badge/&lt;receipt_id&gt;.svg</span>
-    <span class="pill planned">planned v0.2</span>
     <a class="anchor-link" href="#get-api-badge">#</a>
   </h2>
   <p class="lede">
-    Planned server-rendered "Anchored to Bitcoin · view receipt" SVG badge,
-    suitable for static embeds in README files, photo portfolios, and
-    galleries where you need an image rather than a script tag.
+    Embed a public receipt badge as an image. This endpoint returns
+    <code>image/svg+xml</code>. The static badge identifies the receipt;
+    it does not report Bitcoin status or independently verify the proof.
   </p>
-  <p>
-    Until v0.2, use the existing JavaScript badge — one line of HTML
-    pastes a live badge that links to the print-friendly receipt page,
-    with no external fetches and no tracking:
-  </p>
-<pre>&lt;script src="https://orphograph.com/badge.js"
-        data-receipt="XwTULwlh76PcCst9"
-        async&gt;&lt;/script&gt;</pre>
-  <p>
-    See the <a href="/badge-demo">badge demo</a> for the live rendered
-    output and tampering notes.
+  <p>Wrap the image in a link to the public receipt, as shown below:</p>
+<pre>&lt;a href="https://orphograph.com/r/XwTULwlh76PcCst9"&gt;
+  &lt;img src="https://orphograph.com/api/badge/XwTULwlh76PcCst9.svg"
+       alt="Orphograph receipt"&gt;
+&lt;/a&gt;</pre>
+  <p>For a dataset, link to its certificate at <code>/certificate/&lt;receipt_id&gt;</code>.
+    See the <a href="/badge-demo">badge demo</a> for live examples and verification notes.
   </p>
 </section>
 
@@ -742,13 +748,13 @@ activity source cannot be read reliably. Activity never changes health.</p>
 </p>
 <ul>
   <li>
-    A receipt asserts existence at a specific UTC moment. Two anchors of
-    the same file at different times are legitimately different claims —
-    e.g., "I had this file on Monday" and "I still had this file on Friday."
+    Different submissions have different server-recorded creation times.
+    A confirmed Bitcoin proof can bound when matching bytes existed; it does not
+    establish the exact moment of creation or who had the file.
   </li>
   <li>
-    Pack and subscription billing is per-receipt. Folding a duplicate
-    into a single receipt would silently change the cost model.
+    Another ordinary submission can use another free slot or Pack credit.
+    Treat a retry as a new submission, not a way to recover an earlier receipt.
   </li>
   <li>
     The OpenTimestamps calendars themselves are not idempotent on a
@@ -756,10 +762,10 @@ activity source cannot be read reliably. Activity never changes health.</p>
   </li>
 </ul>
 <p>
-  If you want at-most-once semantics inside your own integration,
-  deduplicate before calling <code>/api/anchor</code> (e.g., keep a
-  local <code>hash_hex → receipt_id</code> table). The server will not
-  do this for you.
+  Record each intended submission and save its receipt ID when you get one.
+  If a timeout leaves the outcome uncertain, reconcile that attempt before
+  sending it again. A local log helps avoid duplicates; it does not make the
+  ordinary <code>/api/anchor</code> endpoint idempotent.
 </p>
 
 <h2 id="privacy">Privacy promise</h2>
@@ -780,11 +786,11 @@ activity source cannot be read reliably. Activity never changes health.</p>
   <li>Five OTS proof blobs (binary, ~600 bytes each).</li>
 </ul>
 <p>
-  Receipts are world-readable by ID. The ID itself is the bearer
-  credential — anyone you give it to can read the receipt, but the
-  receipt does not bind to any specific identity unless you put your
-  identity into <code>client_label</code>. Pack tokens and API keys are
-  stored only as SHA-256 hashes; we cannot retrieve them after issuance.
+  Anyone with a public receipt ID can read that record without signing in.
+  Knowing the ID alone does not grant access to a private receipt, which
+  requires the authenticated owner's browser session. A receipt does not
+  establish authorship or the truth of a label. Pack tokens and API keys
+  are stored only as SHA-256 hashes; we cannot retrieve them after issuance.
 </p>
 
 <h2 id="versioning">Versioning</h2>
@@ -903,7 +909,7 @@ activity source cannot be read reliably. Activity never changes health.</p>
 </table>
 
 <h2 id="other-public-routes">Other public routes</h2>
-<p><code>GET /api/verify_output/&lt;id&gt;</code> takes a <code>sha256</code> query parameter, the SHA-256 you computed. <code>match</code> is true when that digest is the anchored hash or a leaf of a folder or agent-run receipt. A mismatch is still HTTP 200 with <code>match: false</code>. The answer does not show who produced the output or that the output is correct.</p>
+<p><code>GET /api/verify_output/&lt;id&gt;</code> takes a <code>sha256</code> query parameter, the SHA-256 you computed. <code>match</code> is true when that digest is the anchored hash or a leaf of a folder or agent-run receipt. A mismatch is still HTTP 200 with <code>match: false</code>. The <code>anchored_at_utc</code> field is the office's receipt creation time; <code>btc_pinned_at_utc</code>, when present, is the time the office observed the pin, not the block timestamp. This endpoint does not verify Bitcoin confirmation, establish when the output existed, or show who produced it or that it is correct.</p>
 <p><code>GET /api/verify_folder/&lt;id&gt;</code> returns a folder or agent-run receipt and the manifest it anchored. Leaf paths are withheld unless the receipt was anchored with paths public. Leaf digests stay visible so the root can be recomputed. A single-fingerprint receipt is a 400 here; use <code>GET /api/verify/&lt;id&gt;</code>.</p>
 <p><code>POST /api/anchor_folder</code> accepts a client-built manifest of paths and SHA-256 digests, not file bytes, and anchors one Merkle root. It does not accept x402.</p>
 <p><code>GET /.well-known/x402</code> is the discovery document for <code>POST /api/anchor/paid</code>. It lists a resource only while that rail is offered. The Base pay-to in it is the deployment setting, the same value <code>GET /api/config</code> and the served OpenAPI document report while the rail is offered.</p>
@@ -939,7 +945,10 @@ python3 verify_cli.py receipt.json</code></pre>
 <section class="endpoint" id="get-api-receipt-summary">
   <h2><code>GET /api/receipt/&lt;id&gt;/summary</code></h2>
   <h3>Auth</h3>
-  <p>None.</p>
+  <p>
+    Public receipts require no sign-in. Private receipts require the
+    authenticated owner's browser session; knowing the ID is not enough.
+  </p>
   <h3>Response</h3>
   <p>
     Returns the receipt JSON with extra human-readable fields:
@@ -948,6 +957,8 @@ python3 verify_cli.py receipt.json</code></pre>
     Intended for client UIs that want to show users the precise scope of
     what a receipt is and isn't.
   </p>
+  <h3>Errors</h3>
+  <p><code>404</code> — The receipt is missing or is a private receipt not accessible to you. A 404 response does not distinguish these cases.</p>
 </section>
 
 <section class="endpoint" id="get-api-config">
@@ -1027,7 +1038,7 @@ curl -s -b cookies.txt -O https://orphograph.com/api/me/anchors.zip</code></pre>
     <a href="/privacy">privacy</a> ·
     We never see your file
   </small>
-  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a receipt is cryptographic proof that a file existed before a point in time, not legal advice.</div>
+  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; this is not legal advice. A pending receipt is not a verified Bitcoin proof. An independently verified proof can show that matching bytes existed by the time the proof establishes.</div>
 </footer>
 
 <script src="/assets/event.js?v=1" defer></script>

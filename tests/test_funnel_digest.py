@@ -82,10 +82,10 @@ class TestFormatTextBody(unittest.TestCase):
         self.assertIn("Drop zone visible: 50", body)
         self.assertIn("File anchored:     12", body)
         self.assertIn("Checkout clicked:  4", body)
-        self.assertIn("Checkout paid:     2", body)
-        # End-to-end conversion line present
-        self.assertIn("End-to-end conversion", body)
-        self.assertIn("visible → paid", body)
+        self.assertIn("Checkout return events: 2", body)
+        # Returns are never represented as paid conversion.
+        self.assertNotIn("Checkout paid", body)
+        self.assertIn("Paid conversion is not measured", body)
         # Daily series — must list exactly 7 days ending on week_ending
         self.assertIn("Daily series:", body)
         for i in range(7):
@@ -93,7 +93,7 @@ class TestFormatTextBody(unittest.TestCase):
             self.assertIn(day, body)
         # The day we planted data for shows the right counts
         self.assertIn(
-            "2026-05-24  visible=10  anchored=3  checkout=1  paid=1",
+            "2026-05-24  visible=10  anchored=3  checkout=1  returns=1",
             body,
         )
         # 30-day context block

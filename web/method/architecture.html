@@ -173,10 +173,10 @@ const sha512_hex = hex(s512);
     <div class="arch-rule"></div>
     <p>The protocol's robustness is enumerated against the following failure scenarios:</p>
     <ul>
-      <li><strong>Calendar unavailability.</strong> Five-calendar redundancy ensures any single failure is invisible to the customer.</li>
-      <li><strong>This office becoming unreachable.</strong> Every receipt verifies against the Bitcoin chain independently. See <a href="/continuity">/continuity.html</a>.</li>
+      <li><strong>Calendar unavailability.</strong> Five submission slots offer possible paths to a proof, but a request can receive fewer acceptances or none.</li>
+      <li><strong>This office becoming unreachable.</strong> A recipient with the original file, an upgraded proof and Bitcoin chain data can verify without this office. Pending or missing proofs do not establish a Bitcoin time bound. See <a href="/continuity">/continuity.html</a>.</li>
       <li><strong>Bitcoin fee-market degradation.</strong> Aggregation amortises per-block transaction fees across all customers anchored in that block, keeping per-anchor cost negligible even under sustained fee pressure.</li>
-      <li><strong>Receipt vault data loss.</strong> The vault is convenience storage; the customer-held original file plus the <code>.ots</code> proof are sufficient to reconstruct the verification path.</li>
+      <li><strong>Receipt vault data loss.</strong> The vault is convenience storage. Keep the original file, receipt, and available <code>.ots</code> proofs separately. For a folder, also retain the manifest and relevant inclusion proof.</li>
     </ul>
   </section>
 

@@ -13,7 +13,7 @@
     } catch (e) { /* no-op */ }
 
     // Poll the status-only endpoint to see if the order has been credited
-    // (i.e. the claim code has been minted + emailed). Status only: the
+    // (a ledger credit was recorded). Status only: the
     // response never carries the code or email. When credited, update the
     // on-page text — but keep the "check your email" guidance, since the
     // code is delivered by email, never shown here. Safe DOM: textContent.
@@ -22,20 +22,17 @@
     var MAX_TRIES = 6;        // ~30s total
     var INTERVAL_MS = 5000;   // every 5s
 
-    // The static page says the payment is SENT and still confirming: it is
-    // shown before anything is checked, and the claim code is minted only on
-    // the processor's "confirmed"/"finished" callback. Only a credited order
-    // turns it into "received" (drift audit 2026-10-01).
+    // The status endpoint attests only that credits were recorded.
+    // Do not claim processor settlement or email delivery here.
     function markCredited() {
       try {
         var title = document.getElementById("ok-title");
-        if (title) title.textContent = "Payment received";
+        if (title) title.textContent = "Order credited";
         var lede = document.getElementById("ok-lede");
         if (lede) {
           lede.textContent =
-            "Payment confirmed — your claim code has been emailed. " +
-            "It usually arrives within a few minutes (check spam if you " +
-            "don't see it).";
+            "Your order has been credited. Check your checkout email for " +
+            "the claim code, including your spam folder.";
         }
       } catch (e) { /* no-op */ }
     }
@@ -47,7 +44,8 @@
       })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
-          if (data && data.credited === true) {
+          if (data && data.order_id === clean && data.credited === true &&
+              Number.isSafeInteger(data.credits) && data.credits > 0) {
             markCredited();
             return; // stop polling
           }

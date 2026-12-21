@@ -5,9 +5,9 @@
 <title>Orphograph — press kit</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A deeper press kit for Orphograph — boilerplate text in three lengths, verifiable third-party references, brand assets, a sample receipt, and quotable office statements for journalists writing about Bitcoin-anchored notarial receipts.">
+<meta name="description" content="A deeper press kit for Orphograph — boilerplate text in three lengths, verifiable third-party references, brand assets, a sample receipt, and quotable office statements for journalists writing about file receipts and Bitcoin timestamps.">
 <meta property="og:title" content="Orphograph — press kit">
-<meta property="og:description" content="Boilerplate, verifiable references, brand assets, a sample receipt, and quotable office statements for journalists writing about a Bitcoin-anchored notary.">
+<meta property="og:description" content="Boilerplate, verifiable references, brand assets, a sample receipt, and quotable office statements for journalists writing about file receipts and Bitcoin timestamps.">
 <meta property="og:url" content="https://orphograph.com/press-kit">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -53,7 +53,7 @@
   <section>
     <h2>1 · One sentence</h2>
     <div class="arch-rule"></div>
-    <p>Orphograph is an online notary that issues Bitcoin-anchored receipts proving a file existed at a specific moment — without the file itself ever leaving the customer's device.</p>
+    <p>Orphograph issues file-fingerprint receipts without uploading the files, with a Bitcoin timestamp that starts pending and can be verified independently once a completed OpenTimestamps proof is available.</p>
   </section>
 
   <section>
@@ -63,18 +63,18 @@
 
     <div class="boilerplate">
       <span class="meta">50 words</span>
-      <p>Orphograph is a Bitcoin-anchored notary. It issues receipts proving that a specific file existed at a specific moment in time, without the file itself ever leaving the customer's device. The cryptographic fingerprint is computed locally, anchored to the Bitcoin blockchain via OpenTimestamps, and verifiable forever by anyone.</p>
+      <p>Orphograph issues a receipt for a locally computed file fingerprint. The file stays on your device. The Bitcoin timestamp starts pending. A fingerprint match checks the bytes; an independently verified OpenTimestamps proof shows that matching bytes existed by the time evidenced by the proof. It does not show authorship.</p>
     </div>
 
     <div class="boilerplate">
       <span class="meta">100 words</span>
-      <p>Orphograph is a Bitcoin-anchored notary. It issues receipts proving that a specific file existed at a specific moment in time, without the file itself ever leaving the customer's device. The SHA-256 fingerprint of the file is computed locally in the browser; only the 32-byte fingerprint is transmitted to the office, which forwards it to five OpenTimestamps calendar servers for aggregation and Bitcoin commitment. A receipt becomes Bitcoin-attested from about an hour to several days later and is verifiable by anyone, forever, using an offline MIT-licensed tool. The protocol is open-source. The customer's file is never seen, stored, or transmitted.</p>
+      <p>Orphograph records a SHA-256 fingerprint computed on your device and submits it to OpenTimestamps calendars. The file itself is not uploaded. The receipt is issued before a Bitcoin proof is available. Matching a file to the receipt only checks its bytes; it does not verify a timestamp. When a completed proof is available, you can download it and verify it independently against Bitcoin. The verification can show that matching bytes existed by the time evidenced by the proof, not who created the file, whether its contents are true, or whether a claim about it is legally valid.</p>
     </div>
 
     <div class="boilerplate">
-      <span class="meta">250 words</span>
-      <p>Orphograph is a Bitcoin-anchored notary. It issues receipts proving that a specific file existed at a specific moment in time, without the file itself ever leaving the customer's device. The instrument is narrowly technical: a cryptographic attestation of file existence by a moment in time. It is not a legal opinion, not a content-authenticity claim, and not a verdict on how a file was made.</p>
-      <p class="mt-10">The mechanism is straightforward. The SHA-256 fingerprint of a file is computed locally in the customer's browser. Only the 32-byte fingerprint is transmitted to the office. The office forwards the fingerprint to five OpenTimestamps calendar servers, which aggregate millions of fingerprints into a single Merkle root and commit that root to the Bitcoin blockchain. From about an hour to several days later, the receipt is upgraded with a Bitcoin block-height attestation. From that point forward, the receipt is verifiable, forever, by anyone, against the public Bitcoin chain — using an MIT-licensed offline verifier that does not need to contact the office.</p>
+      <span class="meta">Extended</span>
+      <p>Orphograph issues receipts for file fingerprints without uploading the files themselves. A matching fingerprint checks the exact bytes, but it does not establish a Bitcoin timestamp. An independently verified Bitcoin proof places those bytes at or before the time evidenced by the proof. It is not a legal opinion, a content-authenticity claim, or a verdict on how a file was made.</p>
+      <p class="mt-10">The SHA-256 fingerprint is computed locally and submitted to OpenTimestamps calendars for aggregation and eventual commitment to Bitcoin. The receipt can remain pending while the proof is unavailable. Once a completed proof is available, you can use a compatible verifier to check it against Bitcoin independently of Orphograph.</p>
       <p class="mt-10">A folder anchoring construction shipped 2026-05-20 extends the same primitive to working sets: a single receipt covers an arbitrary directory by a sorted-leaves Merkle root, with selective disclosure of any one file through a logarithmic inclusion proof. The protocol is open-source under MIT. The customer's file is never seen, stored, or transmitted across the network. The office is replaceable; the Bitcoin chain is the source of truth.</p>
     </div>
   </section>
@@ -94,7 +94,7 @@
       </tr>
       <tr>
         <th>The final attestation layer</th>
-        <td>The Bitcoin blockchain. Every receipt resolves to a block height and a Merkle path that can be checked against any public Bitcoin node. The office is replaceable; the chain is not.</td>
+        <td>The Bitcoin blockchain. A completed OpenTimestamps proof can be checked against Bitcoin. A pending receipt is not yet evidence of a Bitcoin timestamp.</td>
       </tr>
     </table>
   </section>
@@ -144,7 +144,7 @@
   <section>
     <h2>5 · A live sample receipt</h2>
     <div class="arch-rule"></div>
-    <p>A real, publicly addressable receipt issued by the office. Reporters can open it, save the page, and re-verify it months from now against any Bitcoin node, with the same outcome.</p>
+    <p>A real, publicly addressable receipt issued by the office. Reporters can view the receipt and download its proof files for an independent Bitcoin check. Saving the page alone is not a substitute for saving the proof files.</p>
     <ul class="means-bullets">
       <li>Receipt page: <a href="/r/XwTULwlh76PcCst9">/r/XwTULwlh76PcCst9</a> — five-of-five OpenTimestamps calendars, fully Bitcoin-attested.</li>
       <li>Machine-readable sample metadata: <a href="/sample/index.json">/sample/index.json</a> — the SHA-512 of the fingerprint payload, the receipt identifier, and the per-calendar status.</li>

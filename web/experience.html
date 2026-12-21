@@ -34,8 +34,7 @@
     <div id="seal-stage" aria-hidden="true"></div>
     <div class="hero-copy">
       <h1 class="reveal-line"><span>Proof, sealed.</span></h1>
-      <p class="lede reveal">A file's fingerprint, pressed into the public ledger —
-        and verifiable for as long as the chain endures.</p>
+      <p class="lede reveal">A receipt for your file’s fingerprint. The Bitcoin timestamp starts pending; check the proof independently when it is available.</p>
     </div>
     <div class="scrollcue">Scroll</div>
   </section>
@@ -57,27 +56,25 @@
         </div>
         <div class="pin-step reveal">
           <span class="n">II.</span>
-          <h3>The fingerprint is pressed into Bitcoin.</h3>
-          <p class="muted">A one-way hash, committed through five calendar servers to a block that cannot be quietly rewritten.</p>
+          <h3>The fingerprint is submitted for a Bitcoin timestamp.</h3>
+          <p class="muted">OpenTimestamps calendars process the fingerprint. Submission alone does not establish a Bitcoin timestamp.</p>
         </div>
         <div class="pin-step reveal">
           <span class="n">III.</span>
-          <h3>The receipt outlives the office.</h3>
-          <p class="muted">It verifies against the chain itself. If we vanish,
-            the proof remains. Don't trust us — check the chain.</p>
+          <h3>Check a completed proof yourself.</h3>
+          <p class="muted">A matching fingerprint checks the file’s bytes. Independently verifying a completed proof against Bitcoin checks when those bytes existed.</p>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ── PARALLAX DEPTH ── -->
-  <section id="depth" aria-label="On permanence">
-    <div class="layer layer-1" data-depth="0.25"><div class="big">PERMANENCE</div></div>
+  <section id="depth" aria-label="On independent verification">
+    <div class="layer layer-1" data-depth="0.25"><div class="big">VERIFICATION</div></div>
     <div class="layer layer-2" data-depth="0.6">
-      <div class="big measure center-auto">Sixteen years of an
-        <em>unbroken</em> ledger, working for you.</div>
+      <div class="big measure center-auto">Check the proof against the <em>public</em> ledger.</div>
     </div>
-    <div class="layer layer-3" data-depth="1.05"><div class="big">2009 — ∞</div></div>
+    <div class="layer layer-3" data-depth="1.05"><div class="big">BITCOIN</div></div>
   </section>
 
   <!-- ── IMAGE EXPANSION ── -->
@@ -88,7 +85,7 @@
       </div>
       <div class="expand-caption" id="expand-caption">
         <p class="eyebrow eyebrow-light">The record</p>
-        <h2>One page. <em>Verifiable forever.</em></h2>
+        <h2>One page. <em>Proof status shown separately.</em></h2>
       </div>
     </div>
   </section>
@@ -134,9 +131,8 @@
   <!-- ── LOTTIE MOMENT ── -->
   <section id="commit">
     <div id="lottie-anchor" aria-hidden="true"></div>
-    <p class="eyebrow reveal">an hour to several days to the block</p>
-    <h2 class="reveal measure center-auto">Committed, and then
-      <em>permanent.</em></h2>
+    <p class="eyebrow reveal">Bitcoin confirmation is not immediate</p>
+    <h2 class="reveal measure center-auto">Pending first. <em>Independently checkable when confirmed.</em></h2>
   </section>
 
   <!-- ── CLOSING ── -->
@@ -160,7 +156,7 @@
   <script src="/assets/event.js?v=1" defer></script>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified Bitcoin proof shows that matching bytes existed by the time evidenced by the proof. A pending receipt or a fingerprint match alone does not establish that time. This is not legal advice.
   </div>
 </body>
 </html>

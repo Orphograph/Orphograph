@@ -220,16 +220,11 @@ class TestFunnelEndpointTokenSet(unittest.TestCase):
         self.assertGreaterEqual(totals["checkout_returned_success"], 1)
 
         rates = data["rates_30d_pct"]
-        for k in ("visible_to_anchored", "anchored_to_checkout",
-                  "checkout_to_paid", "visible_to_paid"):
-            self.assertIn(k, rates)
-            # A rate WITH observations is still a number. The stub plants all
-            # four funnel events, so every denominator here is non-zero.
+        for k in ("visible_to_anchored", "anchored_to_checkout"):
             self.assertIsInstance(rates[k], (int, float), f"{k} = {rates[k]!r}")
-
-        self.assertIn("unmeasured_reason", data)
-        self.assertEqual(data["unmeasured_reason"], {},
-                         "nothing should be unmeasured when all events are present")
+        for k in ("checkout_to_paid", "visible_to_paid"):
+            self.assertIsNone(rates[k])
+            self.assertIn("browser return events are not payments", data["unmeasured_reason"][k])
 
         self.assertIsInstance(data["series_by_day"], list)
 
@@ -241,10 +236,6 @@ class TestFunnelEndpointTokenSet(unittest.TestCase):
         was measured". The two are opposite signals: one says the funnel is
         broken, the other says the instrument is.
 
-        Not hypothetical: checkout_to_paid and visible_to_paid are both driven
-        by checkout_returned_success, whose only emitter is web/buy.js. When
-        the BTC-rail retirement deleted that file, both rates sat at 0.0 with
-        no error anywhere.
         """
         # An events file with NO funnel events at all — every denominator 0.
         path = _events_path_in(Path(self._tmp.name))

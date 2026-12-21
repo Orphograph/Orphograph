@@ -5,9 +5,9 @@
 <title>Orphograph — Accept receipts on your platform</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="How marketplaces, publishers, and review workflows verify Orphograph receipts programmatically — a free, CORS-open API, no account, and proofs that check out against Bitcoin even without us.">
+<meta name="description" content="How to look up a public receipt, match exact file bytes, and independently check a saved OpenTimestamps proof when one is available.">
 <meta property="og:title" content="Orphograph — Accept receipts">
-<meta property="og:description" content="Verify a receipt in ten lines of code. No account. No dependency on Orphograph staying online.">
+<meta property="og:description" content="Separate exact-byte matching, Orphograph’s recorded status, and independent Bitcoin verification.">
 <meta property="og:url" content="https://orphograph.com/accept">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -45,53 +45,89 @@
     Sooner or later, someone on your platform will answer a dispute with an
     Orphograph link: a claim that a file existed, unchanged, by a certain
     date. This page is for the engineer asked to decide whether that link
-    means anything. Short answer: you can check it yourself, for free,
-    without an account — and without trusting us.
+    supports that claim. A public lookup and a file match are free and need
+    no account. Independently checking Bitcoin is a separate step.
   </p>
 
-  <h2>Verify in ten lines</h2>
+  <h2>Check a public receipt and the file you received</h2>
   <div class="arch-rule"></div>
-  <p>Every receipt id resolves at a CORS-open, unauthenticated endpoint.
-  Fetch it, confirm the record exists, confirm the fingerprint matches the
-  file you were given, and check whether the proof is pinned to Bitcoin:</p>
-  <pre>const r = await fetch("https://orphograph.com/api/verify/" + id);
-const rec = await r.json();
-const fileHash = await sha256HexOf(file);      // hash the file YOU hold
-const genuine =
-  rec.found === true &amp;&amp;
-  rec.hash_hex === fileHash &amp;&amp;               // exact file, byte for byte
-  Boolean(rec.btc_pinned_at);                  // anchored in Bitcoin
-// rec.created_at = the sealed time; treat !btc_pinned_at as "pending"</pre>
-  <p>Or from a shell: <code>curl https://orphograph.com/api/verify/&lt;id&gt;</code>.
-  The fields that matter: <code>found</code>, <code>hash_hex</code>,
-  <code>created_at</code>, <code>btc_pinned_at</code>,
-  <code>calendars_ok</code>. Folder receipts additionally expose per-file
-  Merkle inclusion proofs at <code>/api/inclusion_proof</code>.</p>
+  <p>The public CORS-enabled lookup reports what Orphograph recorded. If it
+  returns a public single-file record, hash the file you hold locally and
+  compare the digest. A match does not require a Bitcoin attestation:</p>
+  <pre>async function checkPublicSingleFileReceipt(id, file) {
+  const result = {
+    lookup: "unavailable", fileDigest: "not_checked",
+    officeBitcoin: "unknown", independentBitcoin: "not_checked"
+  };
+  let rec;
+  try {
+    const r = await fetch("https://orphograph.com/api/verify/" +
+                          encodeURIComponent(id), { credentials: "omit" });
+    if (!r.ok) return result;
+    rec = await r.json();
+  } catch {
+    return result;
+  }
+  if (rec?.found !== true) return result;
+  result.lookup = "public_record";
+
+  const usable = rec.calendars_ok;
+  const pinned = rec.calendars_pinned_ok;
+  const pinTime = rec.btc_pinned_at;
+  const observed = typeof pinTime === "string" &amp;&amp;
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(pinTime) &amp;&amp;
+    Number.isFinite(Date.parse(pinTime));
+  if (Number.isInteger(usable) &amp;&amp; Number.isInteger(pinned) &amp;&amp;
+      0 &lt;= pinned &amp;&amp; pinned &lt;= usable &amp;&amp;
+      rec.bitcoin_attested === (pinned &gt; 0) &amp;&amp;
+      (pinned &gt; 0 ? observed : pinTime == null)) {
+    result.officeBitcoin = pinned &gt; 0 ? "attestation_reported" :
+      usable &gt; 0 ? "pending_reported" : "no_usable_proof_reported";
+  }
+
+  if ((rec.kind == null || rec.kind === "single" || rec.kind === "file") &amp;&amp;
+      typeof rec.hash_hex === "string" &amp;&amp; /^[0-9a-f]{64}$/i.test(rec.hash_hex)) {
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    const hex = Array.from(new Uint8Array(digest),
+      b =&gt; b.toString(16).padStart(2, "0")).join("");
+    result.fileDigest = hex === rec.hash_hex.toLowerCase() ? "match" : "mismatch";
+  }
+  return result;
+}</pre>
+  <p>Or from a shell: <code>curl --fail https://orphograph.com/api/verify/&lt;id&gt;</code>.
+  <code>created_at</code> is the office's recorded receipt time, not a sealed
+  creation time. <code>btc_pinned_at</code> is when the office reports observing
+  a pin, not the Bitcoin block time. If fields are missing or inconsistent,
+  treat the reported Bitcoin state as unknown. For a file in a folder receipt,
+  check its Merkle inclusion against the recorded root using
+  <code>/api/inclusion_proof</code>, not a comparison with the folder root itself.</p>
 
   <div class="accept-callout">
-    <p><strong>You are not trusting Orphograph.</strong> The receipt's
-    <code>.ots</code> proofs are standard OpenTimestamps records: your
-    pipeline can re-verify them against the public Bitcoin chain with
-    open-source tools — ours (<a href="/verify-js">in-browser</a>,
-    <a href="/learn">command-line</a>) or anyone else's. If orphograph.com
-    disappeared tomorrow, every receipt ever issued would still verify.</p>
+    <p><strong>Verify Bitcoin separately.</strong> The
+    <a href="/verify-js">browser verifier</a> compares exact bytes with a
+    receipt; it does not check Bitcoin. If you have a saved upgraded
+    <code>.ots</code> proof for the same digest or folder root, use the
+    <a href="https://opentimestamps.org/">OpenTimestamps client</a> with a
+    Bitcoin node to verify it against the chain. See the
+    <a href="/learn">command-line walkthrough</a>. Keep the matching bytes
+    and proof if you need later verification. A receipt may remain pending
+    or have no usable proof; an office status report does not establish a
+    chain result.</p>
   </div>
 
   <h2>Show status, not screenshots</h2>
   <div class="arch-rule"></div>
-  <p>A live status pill for any receipt can be embedded on your pages —
-  <code>&lt;img src="https://orphograph.com/api/badge/&lt;id&gt;.svg"&gt;</code> —
-  it reflects the receipt's current verification state, not a claim frozen
-  in a screenshot.</p>
+  <p>For a public receipt you can embed the office's recorded status:
+  <code>&lt;img src="https://orphograph.com/api/badge/&lt;id&gt;.svg"&gt;</code>.
+  The badge does not compare your file or verify Bitcoin independently.</p>
 
   <h2>What accepting a receipt means</h2>
   <div class="arch-rule"></div>
-  <p>A verified receipt establishes exactly two things: this exact file
-  existed in this exact form on or before the sealed date, and it has not
-  been altered since. It does not establish who created the file, who owns
-  it, or that its contents are true. Platforms that accept receipts well
-  treat them as a <em>timestamp of record</em> — a fact that narrows
-  disputes — not as a judgment.</p>
+  <p>A digest match shows that the bytes you checked match the recorded
+  fingerprint. If a corresponding proof independently verifies against
+  Bitcoin, it can also establish that the matching bytes existed by the
+  attested block. Neither check proves an exact creation time, continuous
+  custody, delivery, authorship, ownership, or the accuracy of the contents.</p>
 
   <div class="accept-cta">
     <h2>The acceptance program</h2>
@@ -115,7 +151,7 @@ const genuine =
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider — a receipt is cryptographic proof that a file existed before a point in time, not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. An independently verified proof can establish an existence bound for matching bytes. This is not legal advice.
   </div>
 </footer>
 

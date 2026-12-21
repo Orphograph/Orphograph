@@ -1,9 +1,13 @@
 # Orphograph MCP server
 
-A single-file Model Context Protocol server that lets a Claude / Claude Code /
-Cursor / any-MCP-host instance anchor files to the Bitcoin chain via
-[Orphograph](https://orphograph.com) without the file ever leaving the user's
-machine.
+The local stdio package for [Orphograph](https://orphograph.com). It is not
+the hosted endpoint at `https://orphograph.com/mcp`, which is free and read-only
+and exposes only `orphograph_verify_receipt` and
+`orphograph_verify_output` for public receipts. This package hashes files on
+the machine and submits fingerprints for an OpenTimestamps Bitcoin timestamp.
+A new receipt stays pending until the office records a calendar commit. Pending
+means the proof still ends at the calendar servers. This package does not
+check Bitcoin.
 
 <!-- Ownership marker for the official MCP registry (registry.modelcontextprotocol.io).
      The registry fetches this README from PyPI and requires this exact line to
@@ -12,7 +16,7 @@ machine.
 
 - **License:** MIT
 - **Dependencies:** Python ≥ 3.9 standard library only. See [PyPI release history](https://pypi.org/project/orphograph-mcp/#history) for published package versions.
-- **Implementation:** Single Python file. x402 requires 0.1.6 or later; see the [released MCPB](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6) for a payment-capable bundle.
+- **Implementation:** Single Python file, version 0.1.7. x402 requires 0.1.6 or later and stays off unless a payer key and a daily cap are both set. The [MCPB 0.1.7 bundle](https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7) is this same local server.
 - **Protocol:** MCP 2024-11-05 over stdio.
 
 ## Install
@@ -69,14 +73,14 @@ Or edit `~/.claude/settings.json` and add the same `mcpServers` block.
 
 | Tool | Purpose | Auth |
 |---|---|---|
-| `orphograph_anchor_file(path)` | Hash a local file and register the fingerprint on Bitcoin. | Optional API key |
-| `orphograph_anchor_folder(path)` | Hash a whole folder into an RFC-6962 Merkle tree and anchor one root covering every file. | Optional API key |
-| `orphograph_anchor_output(text, …)` | Hash generated output (an agent result, a transcript) in-process and anchor it. Accepts an optional `zk_proof`. The fingerprint is public on the receipt, so for short or guessable output pass `salt: true`: it anchors SHA-256(salt + text), returns `salt_hex` (never transmitted) and needs it to verify. Every anchor reply says `bitcoin_status`: `pending` until the calendars commit to a Bitcoin block (usually hours), then `confirmed`. | Optional API key |
-| `orphograph_verify_receipt(receipt_id)` | Look up what the office recorded for a receipt. A lookup — it does NOT consult the chain; run `ots verify` for that. | None |
-| `orphograph_verify_lineage(receipt_id)` | Walk an edit-lineage chain back through its committed parents. | None |
-| `orphograph_list_vault(limit?)` | List the subscriber's receipts. | API key required |
-| `orphograph_anchor_run(steps, label?)` | Anchor every step of an agent run under one receipt; each step provable alone. | None |
-| `orphograph_verify_output(receipt_id, text \| sha256_hex, salt_hex?)` | Check whether a receipt covers an exact output, trusting only the anchored hash. Pass `salt_hex` for an output anchored with a salt. | None |
+| `orphograph_anchor_file(path)` | Hash a local file and submit the fingerprint for an OpenTimestamps Bitcoin timestamp. The reply's `bitcoin_status` stays `pending` until the office records a pin time. | Optional API key |
+| `orphograph_anchor_folder(path)` | Hash a whole folder into an RFC-6962 Merkle tree and submit one root. The reply may still be pending. | Optional API key |
+| `orphograph_anchor_output(text, …)` | Hash generated output in-process and submit the fingerprint. Accepts an optional `zk_proof`. For short or guessable output pass `salt: true`: it submits SHA-256(salt + text), returns `salt_hex` (never transmitted), and needs it to verify. `bitcoin_status` stays `pending` until the office records a pin time. A later `confirmed` value is that office record, not an independent chain check. | Optional API key |
+| `orphograph_verify_receipt(receipt_id)` | Look up what the office recorded for a receipt. A lookup. It does not consult the chain; run `ots verify` for that. The Bitcoin timestamp may still be pending. | None |
+| `orphograph_verify_lineage(receipt_id)` | Walk an edit-lineage chain back through its committed parents. Local package only. | None |
+| `orphograph_list_vault(limit?)` | List the subscriber's receipts. Local package only. | API key required |
+| `orphograph_anchor_run(steps, label?)` | Submit every step of an agent run under one receipt; each step provable alone. The reply may still be pending. | None |
+| `orphograph_verify_output(receipt_id, text \| sha256_hex, salt_hex?)` | Check whether a receipt covers an exact output, trusting only the anchored hash. Pass `salt_hex` for an output anchored with a salt. Accepts text or a digest. The hosted tool of the same name accepts only `sha256_hex`. | None |
 
 ## Privacy contract
 
@@ -96,7 +100,7 @@ Or edit `~/.claude/settings.json` and add the same `mcpServers` block.
 | `ORPHO_X402_PAYER_KEY_FILE` | Optional (0.1.6). Path to a `chmod 600` file holding the hex private key of a dedicated Base wallet with USDC. With the daily cap below, anchors past the free tier are paid with x402. The key never leaves the machine. |
 | `ORPHO_X402_DAILY_CAP_CENTS` | Optional (0.1.6). The most the server may pay in one UTC day, in cents. Paying stays off unless this and the key file are both set. |
 | `ORPHO_X402_MAX_CENTS_PER_CALL` | Optional (0.1.6). The most one anchor may cost, in cents. Default 5. |
-| `ORPHO_X402_PAID_ONLY` | Optional (0.1.7 release candidate, off by default). Set to `1` to use `/api/anchor/paid` for public single-file or single-output anchors on a server offering that endpoint. Requires both payer key file and daily cap; incompatible with `ORPHO_API_KEY`. The documented setting for agent fleets that pay per run, once the server's paid route is live; free installs need nothing. See `docs/X402_AGENT_PAYMENTS.md`. |
+| `ORPHO_X402_PAID_ONLY` | Optional (0.1.7, off by default). Set to `1` to use `/api/anchor/paid` for public single-file or single-output anchors on a server offering that endpoint. Requires both payer key file and daily cap; incompatible with `ORPHO_API_KEY`. The documented setting for agent fleets that pay per run, once the server's paid route is live; free installs need nothing. See `docs/X402_AGENT_PAYMENTS.md`. |
 
 With paying on, the server pins the USDC contract, its signing domain and the chain (Base); a 402 asking for anything else, or for more than either cap, is declined and nothing is signed. Spending is recorded in `~/.orphograph/x402_spend.json`. A paid result carries `x402_payment` with the amount and the on-chain transaction.
 

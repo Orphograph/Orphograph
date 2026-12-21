@@ -16,12 +16,13 @@
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
 <link rel="stylesheet" href="/css/orpho-primitives.css?v=3">
 <link rel="stylesheet" href="/index.css?v=22">
-<link rel="stylesheet" href="/mcp.css?v=1">
+<link rel="stylesheet" href="/compact-nav.css?v=1">
+<link rel="stylesheet" href="/mcp.css?v=2">
 <meta name="copyright" content="© 2026 Orphograph. MIT — see /LICENSE">
 </head>
 <body class="orpho">
 
-<header class="orpho-header nav">
+<header class="orpho-header nav orpho-compact-header">
   <a href="/" class="orpho-brand brand">
     <img class="orpho-brand__mark" src="/seal-display.png?v=8" alt="" width="62" height="62">
     <span class="orpho-brand__text">
@@ -36,6 +37,18 @@
       <a href="/about">Office</a>
       <a href="/signin">Vault</a>
       <a href="/access" class="nav-signin">Sign in</a>
+    <details class="nav-dd orpho-compact-menu">
+      <summary>Menu</summary>
+      <div class="nav-dd-panel">
+        <a href="/learn">Method</a>
+        <a href="/writers">Writers</a>
+        <a href="/pricing">Pricing</a>
+        <a href="/status">Status</a>
+        <a href="/about">Office</a>
+        <a href="/signin">Vault</a>
+        <a href="/access">Sign in</a>
+      </div>
+    </details>
       <a href="/#drop" class="cta">Anchor a file</a>
   </nav>
 </header>
@@ -55,11 +68,11 @@
       and the hosted MCP endpoint over Streamable HTTP on POST. The hosted transport offers
       <code class="inline">orphograph_verify_receipt(receipt_id)</code> and
       <code class="inline">orphograph_verify_output(receipt_id, sha256_hex)</code>.
-      Both use public office receipt records. They cannot create anchors, take payments,
+      The hosted endpoint is free. Both tools are read-only and use public office receipt records. They cannot create anchors, take payments,
       access private vaults, or independently verify a Bitcoin proof.</p>
     <p>Compute the SHA-256 digest yourself before a hosted output check. The hosted tool takes
       <code class="inline">sha256_hex</code>, not the raw <code class="inline">text</code>
-      used by the local MCPB 0.1.6 tool of the same name. Do not send files, output text,
+      used by the local MCPB 0.1.7 tool of the same name. Do not send files, output text,
       account credentials, payment headers or private receipt IDs to the hosted endpoint.
       A version returned by a hosted connection describes that server, not a PyPI release
       or a downloadable MCPB bundle.</p>
@@ -91,8 +104,8 @@
       Check the published version on <a href="https://pypi.org/project/orphograph-mcp/">PyPI</a>
       before installing. Older package releases do not support x402; a GitHub or hosted server
       version does not imply the same version is available on PyPI.
-      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.6">released
-      MCPB 0.1.6 bundle on GitHub</a> supports x402 with a compatible host.
+      The <a href="https://github.com/Orphograph/Orphograph/releases/tag/mcp-v0.1.7">MCPB
+      0.1.7 bundle on GitHub</a> is the current local package and supports x402 with a compatible host.
       Installing it does not enable payment by itself; see the <a href="/docs/agents">agent payment guide</a>.
     </p>
 <pre><code>pip install orphograph-mcp
@@ -146,10 +159,11 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </section>
 
   <section class="mcp-section">
-    <h2>Local tool reference for MCPB 0.1.6</h2>
+    <h2>Local tool reference for MCPB 0.1.7</h2>
     <div class="mcp-rule"></div>
     <p>
       Each tool is registered with the host on startup and made available to the assistant. The file is read locally for the anchor operation; the script never transmits the file body to any external endpoint.
+      A new receipt's <code class="inline">bitcoin_status</code> stays pending until Orphograph records a Bitcoin anchor. Calendar acceptance is not Bitcoin confirmation. These tools report what Orphograph has recorded; they do not independently check Bitcoin.
     </p>
     <table class="mcp-table" aria-label="MCP tool reference">
       <thead>
@@ -178,15 +192,15 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
         </tr>
         <tr>
           <td>orphograph_anchor_run(steps)</td>
-          <td>Hashes each step of an agent run in the local process and anchors them under one receipt as a Merkle tree. Only one fingerprint per step and the root are transmitted. Any single step can later be checked on its own.</td>
+          <td>The local MCP tool hashes each step. It sends a manifest to <code>POST /api/anchor_folder</code> with public numbered step IDs, step and Merkle leaf SHA-256 digests, byte lengths (zero for prehashed steps), tree format and Merkle root, plus a label if supplied. The request does not include raw step text. A recipient can check one step without obtaining the others’ raw contents.</td>
         </tr>
         <tr>
           <td>orphograph_verify_output(receipt_id, text)</td>
-          <td>For the agent receiving an output: checks whether the receipt covers that exact output. It trusts only the anchored fingerprint; for a run, it recomputes the tree locally before any step counts. It shows the output existed by the anchor time, not who produced it or that it is correct.</td>
+          <td>For the agent receiving an output: checks whether the receipt covers that exact output. It trusts only the anchored fingerprint; for a run, it recomputes the tree locally before any step counts. The match alone does not establish a time bound, who produced the output, or whether it is correct.</td>
         </tr>
         <tr>
           <td>orphograph_list_vault()</td>
-          <td>Lists the signed-in subscriber's anchored receipts. Requires an Orphograph API key supplied via the <code class="inline">ORPHO_API_KEY</code> environment variable; without the key, this tool returns an authentication notice and no listing.</td>
+          <td>Lists receipts associated with the subscriber’s account. A Vault entry does not make a receipt private. Requires an Orphograph API key supplied via the <code class="inline">ORPHO_API_KEY</code> environment variable; without the key, this tool returns an authentication notice and no listing.</td>
         </tr>
       </tbody>
     </table>
@@ -199,7 +213,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
       The file remains on the device. For a single file only the SHA-256 and SHA-512 fingerprints are transmitted, with a label if one is given (a folder anchor also sends its manifest of relative paths, sizes and digests), and only the SHA-256 (for a folder, its Merkle root) is committed to Bitcoin via the OpenTimestamps calendars. This is the same structural privacy contract observed by the web interface: the office does not see the bytes, the network does not see the bytes, the chain does not see the bytes. The MIT verifier that checks a receipt produced from the website also checks a receipt produced through the MCP server; the receipt is the instrument, regardless of the path that produced it.
     </p>
     <div class="mcp-callout">
-      <p>Nothing in the assistant's transcript causes the file to be exfiltrated by the office. For a single file nothing but the fingerprint, and a label if one is given, leaves the local process; for a folder, its manifest leaves with it.</p>
+      <p>Nothing in the assistant's transcript causes the file to be exfiltrated by the office. A single-file request sends fingerprints and any label; folder and agent-run requests also send their metadata manifests. Avoid putting private information in labels.</p>
     </div>
   </section>
 
@@ -207,7 +221,10 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
     <h2>Tiers and limits</h2>
     <div class="mcp-rule"></div>
     <p>
-      Without an API key the local install is rate-limited to the free tier: three anchors per twenty-four hours per network address, the same allowance available to a free-tier visitor on the website. With an API key issued from <a href="/account" class="mcp-link-confirm">/account.html</a>, the subscriber's subscription tier and any pack credits attached to the account apply, and the receipts produced through the MCP server are recorded in the subscriber's vault.
+      For ordinary local anchor calls, the free tier allows three anchors per twenty-four hours per network address. An active Standing Order key from <a href="/account" class="mcp-link-confirm">your account</a> uses the subscription allowance through <code class="inline">X-Orpho-Api-Key</code>. Pack credits require <code class="inline">X-Pack-Token</code>, which the stock 0.1.7 local MCP anchor tools do not send. Optional x402 payment is configured separately; see the <a href="/docs/agents" class="mcp-link-confirm">agent payment guide</a>.
+    </p>
+    <p>
+      A subscription key alone does not make an anchor private. The stock 0.1.7 local tools do not send <code class="inline">private: true</code>; do not use them to create private receipts. Instead, send the JSON Boolean field <code class="inline">"private": true</code> to <a href="/docs/api#post-api-anchor" class="mcp-link-confirm">POST /api/anchor</a> with an active Standing Order key. If the request is refused, do not retry without the private flag.
     </p>
   </section>
 
@@ -256,7 +273,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
   </div>
   <!-- legal-disclaimer -->
   <div class="wrap legal-disclaimer">
-    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt is cryptographic proof that a file existed before a point in time — it is not legal advice.
+    Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider. A receipt records a fingerprint. An independently verified Bitcoin proof shows that matching bytes existed by a time. This is not legal advice.
   </div>
 </footer>
 

@@ -25,3 +25,11 @@ code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 .mcp-footer-inner { text-align:center; color:var(--muted); font-size:13px; padding:32px 0; }
 .mt-8 { margin-top:8px; }
 .mcp-link-muted { color:var(--muted); }
+
+/* Keep the tool table inside a compact viewport without clipping code. */
+@media (max-width: 600px) {
+  .mcp-wrap { overflow-wrap: anywhere; }
+  .mcp-wrap .mcp-table { table-layout: fixed; }
+  .mcp-wrap .mcp-table :is(th, td) { padding: 8px; }
+  .mcp-wrap pre { max-width: 100%; }
+}

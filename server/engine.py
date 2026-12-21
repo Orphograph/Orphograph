@@ -1024,8 +1024,8 @@ def _sanitize_metadata(metadata: dict | None) -> dict | None:
     return out or None
 
 
-# Hosted machine-to-machine readers have a fixed I/O budget. The full
-# website verifier retains its existing response fields and size policy.
+# The anonymous hosted MCP route has per-lookup IO limits. The direct
+# verifier and other existing integrations keep their original behavior.
 _HOSTED_META_MAX = 65536
 _HOSTED_PROOF_MAX = 65536
 _HOSTED_ENTRY_MAX = 32
@@ -1058,27 +1058,66 @@ def _open_contained_dir(parent_fd, name):
                    dir_fd=parent_fd)
 
 
-def _read_contained_file(parent_fd, name, max_size: int | None):
+def _read_regular_at(parent_fd, name):
+    """Read one regular file relative to parent_fd. Symlinks are not followed."""
+    if not _is_single_path_component(name):
+        raise OSError("receipt name rejected")
+    info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    if not stat.S_ISREG(info.st_mode):
+        raise OSError("receipt file is not regular")
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                 dir_fd=parent_fd)
+    try:
+        meta = os.fstat(fd)
+        if not stat.S_ISREG(meta.st_mode):
+            raise OSError("receipt file is not regular")
+        chunks = []
+        while True:
+            block = os.read(fd, 1024 * 1024)
+            if not block:
+                break
+            chunks.append(block)
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _contained_receipt_dir(receipt_id):
+    """Return (root_fd, receipt_fd) or None when the id is not a real directory.
+
+    The caller closes both fds. A symlink, a missing id, or a name that is
+    not one path component fails closed.
+    """
+    if not _is_single_path_component(receipt_id) or not _is_receipt_id(receipt_id):
+        return None
+    root_fd = _open_receipt_root()
+    if root_fd is None:
+        return None
+    try:
+        receipt_fd = _open_contained_dir(root_fd, receipt_id)
+    except OSError:
+        os.close(root_fd)
+        return None
+    return root_fd, receipt_fd
+
+
+def _read_contained_file(parent_fd, name, max_size):
     """Read one regular file by name relative to parent_fd, or raise OSError.
 
     Symlinks, directories, fifos and device nodes are rejected before any
     byte is returned. A type change between the stat and the open fails closed.
-    None preserves the legacy size policy but still requires a regular file.
     """
     if not _is_single_path_component(name):
         raise OSError("bounded public lookup name rejected")
     info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
-    if not stat.S_ISREG(info.st_mode) or (max_size is not None and info.st_size > max_size):
+    if not stat.S_ISREG(info.st_mode) or info.st_size > max_size:
         raise OSError("bounded public lookup file unavailable")
     fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
                  dir_fd=parent_fd)
     try:
         meta = os.fstat(fd)
-        if not stat.S_ISREG(meta.st_mode) or (max_size is not None and meta.st_size > max_size):
+        if not stat.S_ISREG(meta.st_mode) or meta.st_size > max_size:
             raise OSError("bounded public lookup file unavailable")
-        if max_size is None:
-            with os.fdopen(fd, "rb", closefd=False) as stream:
-                return stream.read()
         remaining = max_size + 1
         chunks = []
         while remaining:
@@ -1129,8 +1168,8 @@ def _verify_bounded_public_receipt(receipt_id: str) -> dict:
                 expected_hash = bytes.fromhex(recorded_hex)
             except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
                 return missing
-            # scandir leaves the supplied descriptor open; the finally block
-            # below owns and closes it, including on budget failures.
+            # scandir borrows receipt_fd; the surrounding finally closes it.
+            # Stop at the entry cap instead of listing the entire directory.
             ots_names = []
             with os.scandir(receipt_fd) as entries:
                 for i, entry in enumerate(entries, 1):
@@ -1172,72 +1211,56 @@ def verify_receipt(receipt_id: str, *, public_only=False, _bounded=False) -> dic
     if _bounded:
         return _verify_bounded_public_receipt(receipt_id)
     missing = {"receipt_id": receipt_id, "found": False, "error": "receipt not found"}
-    corrupt = missing if public_only else {
-        "receipt_id": receipt_id, "found": False, "error": "corrupt receipt"}
-    if not _is_receipt_id(receipt_id):
+    opened = _contained_receipt_dir(receipt_id)
+    if opened is None:
         return missing
-    root_fd = _open_receipt_root()
-    if root_fd is None:
-        return missing
+    root_fd, receipt_fd = opened
     try:
-        try:
-            receipt_fd = _open_contained_dir(root_fd, receipt_id)
-        except OSError:
-            return missing
-        try:
-            return _read_legacy_receipt(root_fd, receipt_fd, receipt_id, public_only,
-                                        missing, corrupt)
-        except (OSError, KeyError, ValueError, TypeError, RecursionError):
-            return corrupt
-        finally:
-            os.close(receipt_fd)
+        return _verify_open_receipt(receipt_id, root_fd, receipt_fd, missing, public_only)
     finally:
+        os.close(receipt_fd)
         os.close(root_fd)
 
 
-def _contained_receipt_exists(root_fd, receipt_id):
-    """Report a historical lineage link only for a regular in-store metadata file."""
+def _verify_open_receipt(receipt_id, root_fd, receipt_fd, missing, public_only) -> dict:
     try:
-        receipt_fd = _open_contained_dir(root_fd, receipt_id)
-    except OSError:
-        return False
-    try:
-        info = os.stat("receipt.json", dir_fd=receipt_fd, follow_symlinks=False)
-        return stat.S_ISREG(info.st_mode)
-    except OSError:
-        return False
-    finally:
-        os.close(receipt_fd)
-
-
-def _read_legacy_receipt(root_fd, receipt_fd, receipt_id, public_only, missing, corrupt):
-    try:
-        raw = _read_contained_file(receipt_fd, "receipt.json", None)
+        raw = _read_regular_at(receipt_fd, "receipt.json")
+        record = json.loads(raw)
+        # Check privacy before opening proofs. Old public receipts (including
+        # the stock sample) predate the flag; never accept a flagless receipt
+        # with an owner or an account identity.
+        if public_only and (type(record) is not dict
+                           or record.get("private", False) is not False
+                           or ("private" not in record and (record.get("owner_id") is not None
+                                                           or record.get("account_id") is not None))):
+            return missing
+        recorded_hex = record["hash_hex"]
+        if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
+            raise ValueError("malformed hash in receipt")
+        expected_hash = bytes.fromhex(recorded_hex)
     except FileNotFoundError:
         return missing
-    record = json.loads(raw.decode("utf-8"))
-    if type(record) is not dict:
-        return corrupt
-    # Keep the legacy public-only rule. In particular, old flagless records
-    # with an owner or account identity are not treated as public.
-    if public_only and (record.get("private", False) is not False
-                        or ("private" not in record and (record.get("owner_id") is not None
-                                                         or record.get("account_id") is not None))):
-        return missing
-    recorded_hex = record["hash_hex"]
-    if not isinstance(recorded_hex, str) or len(recorded_hex) != 64:
-        return corrupt
-    expected_hash = bytes.fromhex(recorded_hex)
+    except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
+        return (missing if public_only else
+                {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
+
+    ots_names = []
     with os.scandir(receipt_fd) as entries:
-        ots_names = sorted(entry.name for entry in entries if entry.name.endswith(".ots"))
+        for entry in entries:
+            name = entry.name
+            if type(name) is str and name.endswith(".ots") and _is_single_path_component(name):
+                ots_names.append(name)
     checks = []
     # Per-proof facts the published conformance vectors do NOT pin (they pin
     # exactly file/magic_ok/hash_match/ok), kept alongside `checks` rather
     # than inside it so adding them cannot break an independent verifier.
     valid_pairs: list[tuple[str, bytes]] = []
     pinned_pairs: list[tuple[str, bytes]] = []
-    for name in ots_names:
-        data = _read_contained_file(receipt_fd, name, None)
+    for name in sorted(ots_names):
+        try:
+            data = _read_regular_at(receipt_fd, name)
+        except OSError:
+            data = b""
         magic_ok = data.startswith(OTS_HEADER_MAGIC)
         offset = len(OTS_HEADER_MAGIC) + 2
         embedded = data[offset:offset + 32] if magic_ok else b""
@@ -1353,8 +1376,21 @@ def _read_legacy_receipt(root_fd, receipt_fd, receipt_id, public_only, missing, 
     if record.get("lineage"):
         lineage_out = dict(record["lineage"])
         parent_id = lineage_out.get("parent_receipt_id")
-        if _is_receipt_id(parent_id):
-            lineage_out["parent_receipt_found"] = _contained_receipt_exists(root_fd, parent_id)
+        if _is_receipt_id(parent_id) and _is_single_path_component(parent_id):
+            found_parent = False
+            try:
+                parent_fd = _open_contained_dir(root_fd, parent_id)
+            except OSError:
+                parent_fd = None
+            if parent_fd is not None:
+                try:
+                    _read_regular_at(parent_fd, "receipt.json")
+                    found_parent = True
+                except OSError:
+                    found_parent = False
+                finally:
+                    os.close(parent_fd)
+            lineage_out["parent_receipt_found"] = found_parent
         out["lineage"] = lineage_out
     if record.get("kind"):
         out["kind"] = record["kind"]

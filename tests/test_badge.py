@@ -163,7 +163,8 @@ def test_render_omits_client_label_and_email_and_hash():
 def test_render_handles_missing_created_at():
     svg = badge_svg.render({"receipt_id": "abc123_xyz"})
     # No date → subtitle should still read; should not throw.
-    assert "anchored to Bitcoin" in svg
+    assert "anchored to Bitcoin" not in svg
+    assert 'aria-label="Orphograph receipt"' in svg
 
 
 def test_render_handles_malformed_created_at():
@@ -187,8 +188,9 @@ def test_render_contains_brand_wordmark():
         "receipt_id": "abc123_xyz",
         "created_at": "2026-05-14T12:34:56+00:00",
     })
-    assert "Verified by Orphograph" in svg
-    assert "anchored to Bitcoin" in svg
+    assert "Orphograph receipt" in svg
+    assert "anchored to Bitcoin" not in svg
+    assert 'aria-label="Orphograph receipt"' in svg
 
 
 def test_render_no_external_assets():

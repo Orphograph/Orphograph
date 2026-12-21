@@ -116,3 +116,6 @@ h2.v-h2 { font-family: var(--serif-local); font-size: 22px; font-weight: 500; co
 .v-footer-inner { text-align: center; color: var(--muted); font-size: 13px; padding: 32px 0; }
 .mt-8 { margin-top: 8px; }
 .link-muted { color: var(--muted); }
+
+/* Keep the native receiving-side file picker within its form on mobile. */
+#chk-form #chk-file { box-sizing: border-box; max-inline-size: 100%; }

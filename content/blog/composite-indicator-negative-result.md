@@ -28,11 +28,14 @@ We tested a composite indicator built from rolling-window statistics as a foreca
 4. **Synthetic sanity checks.** Planted effects of ΔR² ≥ 0.01 were detected in 7 of 7 assets, and null data gave the nominal false-positive rate. The pipeline works; the indicator simply carries no incremental signal.
 5. **Leakage hypothesis rejected.** Centered (non-causal) windows did *not* inflate event AUC (0.42 centered vs 0.50 causal), so earlier optimistic results weren't explained by that leak.
 
+## Random-alert sensitivity
+An alert chosen independently of anomaly times can still land in a labeled event window by chance. That depends on the number of eligible alert times, the window widths and the alert budget. A fair comparison would give random alerts the same test windows, eligible times and budget as the tested detectors. A matched random-alert result was not verified for this analysis, so we do not claim it matched the baseline.
+
 ## What this does and does not show
 It shows that, on these domains and periods, the composite adds nothing over cheap baselines, and that its components are known statistics. It does not rule out value as a descriptive dashboard summary, which we did not test against users. Two further pre-registered domains (prospective hourly crypto and river-gauge data, Dec 2026 to Jun 2027) are still running. For the composite to pass overall, it would have to beat baselines in both.
 
 ## Reproducibility
-All data are public (exchange candles API; NAB on GitHub). The analysis used Python with numpy/pandas/scipy only, and every script was hashed before data were fetched.
+All data are public (exchange candles API; NAB on GitHub). The analysis used Python with numpy/pandas/scipy. The scripts for the volatility analysis were not all hashed before the data were fetched. The pre-registration described here refers to the NAB event-detection test, not to a pre-fetch commitment covering the volatility analysis.
 
 ## Disclosure
 We built the indicator; this is a self-audit.

@@ -10,17 +10,17 @@
     <managingEditor>hello@orphograph.com (Orphograph)</managingEditor>
     <lastBuildDate>Thu, 21 May 2026 00:00:00 +0000</lastBuildDate>
     <item>
-      <title>How to date-stamp a document permanently</title>
+      <title>How to verify a document’s timestamp</title>
       <link>https://orphograph.com/blog/date-stamp-a-document-permanently.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/date-stamp-a-document-permanently.html</guid>
-      <description>A plain-English guide to placing a permanent, third-party-verifiable date on a digital document — using a cryptographic fingerprint anchored to the Bitcoin chain, with no expiry and no trusted intermediary.</description>
+      <description>A matching file and an independently verified Bitcoin proof show the bytes existed by the referenced block.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>How to prove a contract existed before a date</title>
+      <title>How a Bitcoin timestamp can document a contract version</title>
       <link>https://orphograph.com/blog/prove-a-contract-existed-before-a-date.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/prove-a-contract-existed-before-a-date.html</guid>
-      <description>A plain-English method for proving that a signed or unsigned contract existed in its present form before a specific calendar date. Anchor the document's cryptographic fingerprint to the Bitcoin chain and hold a third-party-verifiable date of record.</description>
+      <description>Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
@@ -38,10 +38,10 @@
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>How to prove you created something before someone else</title>
+      <title>How to document when a draft already existed</title>
       <link>https://orphograph.com/blog/prove-i-created-something-before-someone-else.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/prove-i-created-something-before-someone-else.html</guid>
-      <description>A plain-English method for establishing priority of creation — proving a draft, sketch, manuscript, or design existed in your hands before someone else's competing claim. Bitcoin-anchored, third-party-verifiable, permanent.</description>
+      <description>Preserve exact draft bytes and an upgraded OpenTimestamps proof. Independent verification can show that matching bytes existed by a time, not who created or owns them.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
@@ -52,17 +52,17 @@
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>What makes a digital timestamp legally defensible</title>
+      <title>What to check before relying on a digital timestamp</title>
       <link>https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible.html</guid>
-      <description>An institutional explainer of the properties that make a digital timestamp hold up under examination — independent verification, cryptographic binding, public anchoring, and continuity beyond the issuer. From the Orphograph office.</description>
+      <description>Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.</description>
       <pubDate>Thu, 21 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>Why a Bitcoin block height is the strongest proof of existence in 2026</title>
+      <title>What a Bitcoin block height tells you about a timestamp</title>
       <link>https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth.html</guid>
-      <description>Why a Bitcoin block height is the strongest existence-proof anchor in 2026. Sixteen-year track record, attack costs, what would have to fail.</description>
+      <description>What a Bitcoin block height can tell you, how to check an OpenTimestamps proof, and what a pending receipt does not prove.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
@@ -76,28 +76,28 @@
       <title>Digital notary vs cryptographic timestamp — what each one proves</title>
       <link>https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp.html</guid>
-      <description>Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.</description>
+      <description>What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
-      <title>How to prove a photo existed before an AI model was released</title>
+      <title>What a photo timestamp can show about an AI model’s release date</title>
       <link>https://orphograph.com/blog/how-to-prove-photo-existed-before-ai-model-released.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/how-to-prove-photo-existed-before-ai-model-released.html</guid>
-      <description>Step-by-step walkthrough to prove a photo existed before AI training. Bitcoin-anchored timestamp, free tier, ten-minute setup.</description>
+      <description>Compare a verified photo timestamp with a documented model release date. It cannot backdate a file or tell you whether it was used in training.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
       <title>OpenTimestamps for non-developers — a 10-minute walkthrough</title>
       <link>https://orphograph.com/blog/opentimestamps-for-non-developers.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/opentimestamps-for-non-developers.html</guid>
-      <description>A practical explainer of what OpenTimestamps is, why it works, and how to use it without opening a terminal. Bitcoin-anchored proof of existence, with no per-record cost.</description>
+      <description>How OpenTimestamps batches file digests, what pending means, and what you need to verify a Bitcoin timestamp.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
       <title>How to prove your photo existed before AI scraped it (without a lawyer)</title>
       <link>https://orphograph.com/blog/prove-photo-existed-before-ai.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/prove-photo-existed-before-ai.html</guid>
-      <description>A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.</description>
+      <description>How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>
@@ -118,7 +118,7 @@
       <title>Why your domain dying shouldn&amp;#x27;t kill your timestamp receipt</title>
       <link>https://orphograph.com/blog/why-domain-dying-doesnt-kill-your-timestamp.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/why-domain-dying-doesnt-kill-your-timestamp.html</guid>
-      <description>Most SaaS receipts are worthless when the company disappears. A Bitcoin-anchored timestamp is structurally different — the proof outlives the issuer by design.</description>
+      <description>What to save for independent timestamp verification, and why a pending proof can still fail to upgrade.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>

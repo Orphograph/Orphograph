@@ -6,16 +6,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#14110F">
 <meta name="copyright" content="© 2026 Orphograph. MIT — see /LICENSE">
-<meta name="description" content="Bitcoin-anchored proof of existence. Drop a file in your browser and get a timestamp anyone can verify — the file never leaves your device.">
+<meta name="description" content="Timestamp a file fingerprint with OpenTimestamps without uploading the file. Bitcoin confirmation can remain pending.">
 <link rel="canonical" href="https://orphograph.com/">
-<meta property="og:title" content="Orphograph — Prove it existed. Forever.">
-<meta property="og:description" content="Bitcoin-anchored proof a file existed. The file never leaves your browser; the receipt verifies against Bitcoin without us.">
+<meta property="og:title" content="Orphograph — File timestamping">
+<meta property="og:description" content="Hash a file locally. Bitcoin confirmation can remain pending; upgraded proofs can be checked independently.">
 <meta property="og:image" content="https://orphograph.com/og-image-dark.png?v=1">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orphograph.com/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Orphograph — Prove it existed. Forever.">
-<meta name="twitter:description" content="Bitcoin-anchored proof a file existed. The file never leaves your browser.">
+<meta name="twitter:title" content="Orphograph — File timestamping">
+<meta name="twitter:description" content="Hash a file locally. Bitcoin confirmation can remain pending; upgraded proofs can be checked independently.">
 <meta name="twitter:image" content="https://orphograph.com/og-image-dark.png?v=1">
 <script type="application/ld+json">
 {
@@ -26,12 +26,12 @@
       "@id": "https://orphograph.com/#org",
       "name": "Orphograph",
       "alternateName": "Orphograph — Empirical Notary",
-      "disambiguatingDescription": "Orphograph (spelled with a 'ph', at orphograph.com) is a browser-based, Bitcoin-anchored proof-of-existence notary. Files are hashed locally in the browser and never uploaded; only the fingerprint is anchored to the Bitcoin blockchain via OpenTimestamps, returning a receipt anyone can verify independently.",
+      "disambiguatingDescription": "Orphograph (spelled with a 'ph', at orphograph.com) is a browser-based, Bitcoin-anchored proof-of-existence notary. Files are hashed locally in the browser and never uploaded; only the fingerprint is sent for timestamping via OpenTimestamps. A receipt can be issued before Bitcoin confirmation.",
       "sameAs": ["https://github.com/Orphograph/Orphograph"],
       "foundingDate": "2026",
       "url": "https://orphograph.com/",
       "logo": "https://orphograph.com/seal.png?v=8",
-      "description": "An empirical notary that issues Bitcoin-anchored receipts of file existence without the file leaving the customer's device.",
+      "description": "File timestamping with local hashing. An upgraded proof can be checked independently against Bitcoin.",
       "email": "hello@orphograph.com",
       "contactPoint": [
         {
@@ -58,14 +58,14 @@
       "@type": "Service",
       "@id": "https://orphograph.com/#service",
       "name": "Bitcoin-anchored file timestamping",
-      "description": "Compute a SHA-256 fingerprint of a file in the browser, submit only the fingerprint, and receive a Bitcoin-chain-anchored receipt that the file existed at the recorded time.",
+      "description": "Compute a SHA-256 fingerprint of a file in the browser, submit only the fingerprint, and receive a receipt. Verify an upgraded proof against Bitcoin to establish a time bound.",
       "provider": { "@id": "https://orphograph.com/#org" },
       "areaServed": "Worldwide"
     }
   ]
 }
 </script>
-<title>Orphograph — Prove it existed. Forever. Bitcoin-anchored proof of existence.</title>
+<title>Orphograph — File timestamping with OpenTimestamps</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=8">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png?v=8">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-180.png?v=8">
@@ -104,14 +104,14 @@
     <div class="hero-grid">
     <div>
       <div class="eyebrow">Bitcoin-anchored proof of existence</div>
-      <h1>Prove it existed.<br><em>Forever.</em></h1>
-      <p class="lede">Drop in any file and walk away with a timestamp that anyone can check — and that keeps working even if this site disappears.</p>
-      <p class="sub">Your file never leaves your device. We only ever see its fingerprint, anchored to Bitcoin so the date can't be forged or revoked.</p>
+      <h1>Show when it existed.<br><em>Check the proof.</em></h1>
+      <p class="lede">Fingerprint a file in your browser and keep the receipt. A receipt may be issued before Bitcoin confirmation.</p>
+      <p class="sub">Your file stays on your device while the browser sends its fingerprint for timestamping.</p>
       <div class="hero-cta-row">
         <button class="btn-primary" id="ctaAnchor">Anchor a file free</button>
         <a href="#how" class="btn-ghost">See how it works</a>
       </div>
-      <div class="counter"><span class="dot"></span><span>Every receipt verifies independently against Bitcoin — no account, no trust required</span></div>
+      <div class="counter"><span class="dot"></span><span>Keep the original file and upgraded proof to check against Bitcoin independently.</span></div>
     </div>
 
     <!-- live demo -->
@@ -172,13 +172,13 @@
       </div>
       <div class="step">
         <div class="n">02 / Anchor</div>
-        <h3>The fingerprint goes to Bitcoin</h3>
-        <p>We commit that fingerprint into the Bitcoin blockchain through OpenTimestamps. Once it's in, the date is fixed and can't be backdated, edited, or quietly removed.</p>
+        <h3>The fingerprint is submitted for timestamping</h3>
+        <p>We submit the fingerprint through OpenTimestamps. A calendar acceptance is not Bitcoin confirmation, and a submission might not get an acceptance.</p>
       </div>
       <div class="step">
         <div class="n">03 / Verify</div>
-        <h3>Anyone can check it, anytime</h3>
-        <p>You get a receipt that proves your file existed by that date. It checks out against Bitcoin directly — no Orphograph account, server, or company needed.</p>
+        <h3>Check the upgraded proof</h3>
+        <p>Use the original file, an upgraded proof and Bitcoin chain data to check the time bound without Orphograph. A pending receipt is not a confirmed proof.</p>
       </div>
     </div>
   </div>
@@ -194,11 +194,11 @@
     </div>
     <div class="grid">
       <div class="col can">
-        <h3>It proves</h3>
+        <h3>What an independently verified proof shows</h3>
         <ul>
-          <li><span class="glyph">✓</span><span>This exact file existed in this exact form on or before a specific date.</span></li>
-          <li><span class="glyph">✓</span><span>The date is fixed to Bitcoin and can't be moved earlier or later after the fact.</span></li>
-          <li><span class="glyph">✓</span><span>The proof survives you, the platform you stored it on, and us.</span></li>
+          <li><span class="glyph">✓</span><span>Matching bytes existed by the time established by the Bitcoin proof.</span></li>
+          <li><span class="glyph">✓</span><span>The proof ties the fingerprint to a Bitcoin block. The receipt creation time is separate.</span></li>
+          <li><span class="glyph">✓</span><span>With the original file, the upgraded proof and Bitcoin chain data, you can verify without Orphograph.</span></li>
         </ul>
       </div>
       <div class="col cant">
@@ -318,8 +318,8 @@
 <!-- NEW ENTRIES IN THE LEDGER -->
 <section class="pt-40">
   <div class="wrap">
-    <p><strong>Version history.</strong> A revision can be anchored so that it commits to the prior draft&rsquo;s receipt, and the receipt page shows the chain &mdash; draft two provably committed to draft one. The chain proves the order of commitment only: never what changed, when the edit happened, or who made it. Like every receipt, it verifies with our service gone. <a href="/docs/api">Notes for integrators &rarr;</a></p>
-    <p><strong>Receipts for agent output.</strong> AI agents anchor what they produce through the <a href="/mcp">MCP server</a> or the <a href="/anchor-output">agent-output counter</a> &mdash; the same portable, Bitcoin-anchored proof of when, issued to software. <a href="/lp/agent-receipts">How operators use it &rarr;</a></p>
+    <p><strong>Version history.</strong> A revision can be anchored so that it commits to the prior draft&rsquo;s receipt, and the receipt page shows the chain &mdash; draft two provably committed to draft one. The chain proves the order of commitment only: never what changed, when the edit happened, or who made it. Keep the linked receipts, manifests and upgraded proofs to check them independently. <a href="/docs/api">Notes for integrators &rarr;</a></p>
+    <p><strong>Receipts for agent output.</strong> AI agents anchor what they produce through the <a href="/mcp">MCP server</a> or the <a href="/anchor-output">agent-output counter</a> &mdash; a receipt whose proof may still need to upgrade. <a href="/lp/agent-receipts">How operators use it &rarr;</a></p>
   </div>
 </section>
 
@@ -328,28 +328,24 @@
   <div class="wrap">
     <div class="sec-head">
       <div class="eyebrow">Trust nothing — check everything</div>
-      <h2>The proof outlives us on purpose</h2>
-      <p>The verifier is open source, MIT-licensed, and runs entirely on your own machine. If Orphograph vanished tomorrow, every receipt ever issued would still check out against Bitcoin.</p>
+      <h2>Check the proof without Orphograph</h2>
+      <p>The open-source verifier checks the file match locally. For the Bitcoin check, keep an upgraded OpenTimestamps proof and use independently validated Bitcoin chain data.</p>
     </div>
     <div class="grid">
       <div>
-        <p class="verify-lede">A receipt is a small file. Anyone you hand it to can confirm for themselves, with open-source tools, that the fingerprint was committed to Bitcoin by the date it claims. No login. No call home. No dependency on this company continuing to exist.</p>
+        <p class="verify-lede">The file match and the Bitcoin check answer different questions. Pending or missing proofs do not establish a Bitcoin time bound.</p>
         <div class="hero-cta-row mt-26">
           <a href="/verify-js" class="btn-primary btn-inline">Open the verifier</a>
         </div>
       </div>
       <div class="term">
         <div class="bar"><i></i><i></i><i></i></div>
-<pre><span class="cm"># verify a receipt against Bitcoin, locally</span>
-$ orphograph-verify gallery-2026.ots
+<pre><span class="cm"># separate checks</span>
+1. Match the original file to the receipt.
+2. Keep the upgraded OpenTimestamps proof.
+3. Verify it against Bitcoin chain data.
 
-<span class="cm"># fingerprint matches the anchored commitment</span>
-hash    8f3c…a91d   <span class="ok">ok</span>
-anchor  Bitcoin block 954,120
-date    existed on or before
-        2026-06-17 17:14 UTC   <span class="ok">ok</span>
-
-<span class="ok">✓ proof valid — no server required</span></pre>
+<span class="cm"># a matching file is not a confirmed proof</span></pre>
       </div>
     </div>
   </div>
@@ -366,11 +362,11 @@ date    existed on or before
       </details>
       <details>
         <summary>What can I actually do with a receipt?<span class="pl">+</span></summary>
-        <p>Show, to anyone, that a specific file existed by a specific date — and let them confirm it independently. It speaks to timing, not authorship, and it isn't a legal determination. It's a checkable fact about when, nothing more and nothing less.</p>
+        <p>With an independently verified Bitcoin proof, you can show that matching bytes existed by a time. It does not prove authorship or make a legal determination.</p>
       </details>
       <details>
         <summary>What happens if Orphograph shuts down?<span class="pl">+</span></summary>
-        <p>Your receipts keep working. They verify against Bitcoin through open-source software you can run yourself, so the proof has no dependency on us staying online. That permanence is the entire design.</p>
+        <p>Keep the original file and an upgraded proof. With Bitcoin chain data and compatible tools, you can verify without Orphograph. If you only have a pending receipt, it may never yield a verifiable proof.</p>
       </details>
       <details>
         <summary>Why Bitcoin specifically?<span class="pl">+</span></summary>
@@ -395,7 +391,7 @@ date    existed on or before
           <span class="mark" role="img" aria-label="Orphograph seal"></span>
           ORPHOGRAPH
         </div>
-        <p class="foot-tagline">Proof that a file existed at a point in time. Anchored to Bitcoin, verifiable by anyone, forever.</p>
+        <p class="foot-tagline">File timestamping with OpenTimestamps. Check upgraded proofs independently.</p>
       </div>
       <div class="foot-cols">
         <div class="foot-col">

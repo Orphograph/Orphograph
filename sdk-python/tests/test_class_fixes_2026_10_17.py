@@ -100,6 +100,9 @@ class UserAgentNamesThePackageVersion(unittest.TestCase):
         version = re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1)
         self.assertEqual(orphograph.__version__, version)
         self.assertEqual(_client.USER_AGENT.split(" ")[0], "orphograph-python-sdk/" + version)
+        description = re.search(r'^description = "([^"]+)"', pyproject, re.M).group(1)
+        self.assertIn("pending", description)
+        self.assertNotIn("Model Context Protocol", description)
 
     def test_header_on_the_wire(self):
         with tempfile.TemporaryDirectory() as d:

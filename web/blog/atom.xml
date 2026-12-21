@@ -8,15 +8,15 @@
   <link href="https://orphograph.com/blog/"/>
   <entry>
     <id>https://orphograph.com/blog/date-stamp-a-document-permanently.html</id>
-    <title>How to date-stamp a document permanently</title>
+    <title>How to verify a document’s timestamp</title>
     <link href="https://orphograph.com/blog/date-stamp-a-document-permanently.html"/>
     <published>2026-05-21T00:00:00Z</published>
     <updated>2026-05-21T00:00:00Z</updated>
-    <summary>A plain-English guide to placing a permanent, third-party-verifiable date on a digital document — using a cryptographic fingerprint anchored to the Bitcoin chain, with no expiry and no trusted intermediary.</summary>
+    <summary>A matching file and an independently verified Bitcoin proof show the bytes existed by the referenced block.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
-  <h1>How to date-stamp a document permanently.</h1>
+  <h1>How to verify a document’s timestamp.</h1>
   <p class="arch-lede">
-    Reduce the document to a short cryptographic fingerprint on your own device, then submit only that fingerprint through a public timestamping protocol that writes it into a Bitcoin block. The block becomes part of the public ledger; the fingerprint is then permanently associated with the moment that block was mined. The document itself is never transmitted. Anyone with the document and the resulting receipt can verify the date, against the public chain, with no expiry and no trusted middleman.</p>
+    Compute the file’s SHA-256 fingerprint on your own device. OpenTimestamps groups fingerprints and commits an aggregate to Bitcoin; it does not write the document or its literal fingerprint into a block. A pending receipt is not Bitcoin confirmation. Keep the original file and a completed OpenTimestamps proof.</p>
 
   <section>
     <h2>The short version</h2>
@@ -24,7 +24,7 @@
     <ul class="means-bullets">
       <li>Compute a SHA-256 fingerprint of the document on your own device.</li>
       <li>Submit the fingerprint through OpenTimestamps, the open public protocol that aggregates submissions into a single Bitcoin transaction.</li>
-      <li>Keep the resulting receipt alongside the document. Any party can later verify that the document existed by the time of the recorded Bitcoin block.</li>
+      <li>Save the completed OpenTimestamps proof alongside the exact file. Use the proof and Bitcoin chain data to check that the matching bytes existed by the referenced block.</li>
     </ul>
   </section>
 
@@ -32,8 +32,8 @@
     <h2>What actually proves it</h2>
     <div class="arch-rule"></div>
     <p>A document — a contract, a draft, a memo, a manuscript — is a sequence of bytes. A cryptographic hash function reduces those bytes to a short fixed-length fingerprint. Two documents that differ by even a single byte produce different fingerprints. The function is one-way: the fingerprint reveals nothing about the document, but any copy can be checked against it in seconds.</p>
-    <p>The Bitcoin chain is a public sequence of blocks. Every block carries a timestamp and a transaction-level commitment, and once a block is buried under additional blocks, rewriting it is for practical purposes impossible. When a document's fingerprint is committed to a specific block, that fingerprint — and by extension the document whose bytes produce it — is permanently associated with a public moment that no single party can backdate or revoke.</p>
-    <p>The mechanism that connects the two is OpenTimestamps. The protocol aggregates many fingerprints into a Merkle tree and commits only the root to the chain. A receipt is the small set of hash operations that, applied to the document's own fingerprint, reproduces the on-chain root. A verifier reads the receipt, reads the chain, and either agrees or does not.</p>
+    <p>The proof connects the file’s fingerprint to a commitment in a Bitcoin block. The block supplies an upper bound, not the exact creation time of the file.</p>
+    <p>OpenTimestamps combines fingerprints through a Merkle tree and records the derived commitment in Bitcoin. A completed proof supplies the steps a verifier needs to check that connection against Bitcoin chain data.</p>
   </section>
 
   <section>
@@ -41,9 +41,9 @@
     <div class="arch-rule"></div>
     <p><strong>1.</strong> Save the final version of the document. PDF, DOCX, plain text, image, and source archive all work — what is anchored is the byte sequence, not the format.</p>
     <p><strong>2.</strong> Open the office at <a href="/">orphograph.com</a> and drop the file onto the anchor area. The browser computes the fingerprint locally. The document itself does not leave the device.</p>
-    <p><strong>3.</strong> The office submits the fingerprint through OpenTimestamps. Within roughly an hour, the protocol's calendars confirm a Bitcoin block has been mined containing the aggregate commitment.</p>
-    <p><strong>4.</strong> Download the receipt. Store it with the document in any backup the document already lives in — drive, archive, evidence folder. The receipt is a small file; it can sit beside the document indefinitely.</p>
-    <p><strong>5.</strong> When the date matters, hand the document and the receipt to any verifier. The independent verifier at <a href="/docs/verify.html">/docs/verify.html</a> reads both and returns a binary verdict: the recorded fingerprint matches the document, and the recorded Bitcoin block matches the public chain.</p>
+    <p><strong>3.</strong> The office submits the fingerprint through OpenTimestamps. The proof remains pending until it can be linked to a Bitcoin block; the time to confirmation varies.</p>
+    <p><strong>4.</strong> Once available, download the completed OpenTimestamps proof. Keep it with the unchanged document in your own backup.</p>
+    <p><strong>5.</strong> Follow the <a href="/docs/verify">verification guide</a> to compare the bytes and verify the completed proof against Bitcoin independently. A digest match alone is not Bitcoin verification.</p>
     <p>For a working set — a folder of contracts, exhibits, drafts, or workpapers — the same procedure applies once over the whole set using the folder extension at <a href="/method/folder-merkle.html">/method/folder-merkle.html</a>. One receipt covers the entire set; any single document inside it can be later proven to belong without revealing the rest.</p>
   </section>
 
@@ -58,19 +58,19 @@
     <p>No. The fingerprint is computed in the browser or the local command-line tool. Only the fingerprint, a short opaque string, is transmitted. The document itself stays on the customer's device. The architecture is described at <a href="/about-the-office.html">/about-the-office.html</a>.</p>
 
     <h3>What if the office is no longer operating?</h3>
-    <p>The receipt continues to verify against the Bitcoin chain without any participation from the office. The open-source verifier and the underlying OpenTimestamps protocol are both free and public. The chain is the trust anchor; the office is the convenience layer.</p>
+    <p>A completed proof can be checked without Orphograph if you retained the proof and original bytes and can access the relevant Bitcoin chain data. A pending receipt may still depend on the calendar that accepted it.</p>
 
     <h3>How much does it cost?</h3>
     <p>The free tier covers a small number of anchors per day, which is enough for most personal and small-business use. Paid tiers cover higher volumes and folder anchoring for working sets. Pricing is on the homepage.</p>
 
     <h3>How long does the date last?</h3>
-    <p>As long as the Bitcoin chain endures and the document's bytes are preserved. The receipt does not expire. There is no annual renewal. There is no central authority that can rescind the record.</p>
+    <p>Long-term verification depends on preserving the exact file and completed proof, and on having compatible verification software and the relevant chain data.</p>
   </section>
 
   <section>
     <h2>What this does not prove</h2>
     <div class="arch-rule"></div>
-    <p>The receipt proves one narrow thing: the document existed in its present byte form by the recorded moment. It does not prove who wrote the document. It does not prove the contents are true. It does not prove the document was created lawfully or that the customer holds rights in it. It does not prove anything about events that occurred after the recorded moment. The receipt establishes a dated-existence floor; the broader claims belong to the customer and their counsel.</p>
+    <p>A matching file and an independently verified Bitcoin proof show the bytes existed by the referenced block. It does not establish the exact creation time, authorship, accuracy, legality or ownership.</p>
   </section>
 
   <section>
@@ -84,7 +84,7 @@
   </p>
 
   <nav class="post-foot" style="margin-top:8px;">
-    Previous: <a href="/blog/prove-a-photo-was-not-edited.html" style="color:var(--muted);">How to prove a photo was not edited</a> &middot; Next: <a href="/blog/prove-i-created-something-before-someone-else.html" style="color:var(--muted);">How to prove you created something before someone else</a>
+    Previous: <a href="/blog/prove-a-photo-was-not-edited.html" style="color:var(--muted);">How to prove a photo was not edited</a> &middot; Next: <a href="/blog/prove-i-created-something-before-someone-else.html" style="color:var(--muted);">How to document when a draft already existed</a>
   </nav>
 
   <p class="post-foot" style="margin-top:8px;">
@@ -97,13 +97,13 @@
   </entry>
   <entry>
     <id>https://orphograph.com/blog/prove-a-contract-existed-before-a-date.html</id>
-    <title>How to prove a contract existed before a date</title>
+    <title>How a Bitcoin timestamp can document a contract version</title>
     <link href="https://orphograph.com/blog/prove-a-contract-existed-before-a-date.html"/>
     <published>2026-05-21T00:00:00Z</published>
-    <updated>2026-05-21T00:00:00Z</updated>
-    <summary>A plain-English method for proving that a signed or unsigned contract existed in its present form before a specific calendar date. Anchor the document's cryptographic fingerprint to the Bitcoin chain and hold a third-party-verifiable date of record.</summary>
+    <updated>2026-12-14T00:00:00Z</updated>
+    <summary>Keep the exact contract file and its upgraded proof. An independently verified Bitcoin timestamp is evidence of the bytes, not of signing, agreement, or enforceability.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Contracts and dated priority</p>
-  <h1>How to prove a contract existed before a date.</h1>
+  <h1>How a Bitcoin timestamp can document a contract version.</h1>
   <p class="arch-lede">
     Contract disputes frequently turn on a single question of time. Did the master service agreement exist before the work was performed. Did the side letter exist before the closing. Did the indemnity clause exist before the loss. The office's method does not adjudicate any of those questions, but it does fix the one fact a disputing party most often cannot establish on its own: the document in its present byte-exact form existed on or before a specific Bitcoin block.
   </p>
@@ -123,13 +123,13 @@
     <h2>What the method establishes</h2>
     <div class="arch-rule"></div>
     <p>
-      The office issues a receipt that proves one specific, narrow fact: <em>a file with this exact SHA-256 fingerprint existed on or before Bitcoin block N.</em> The fingerprint is sixty-four characters; the block has a published timestamp; the chain has a sixteen-year track record without a reorganization past about six blocks.
+      A receipt can start pending. A matching SHA-256 digest identifies the exact version; only an upgraded OpenTimestamps proof checked against independently validated Bitcoin chain data links those bytes to a Bitcoin block. Block height is a lookup reference, not proof on its own.
     </p>
     <p>
-      For a contract, that fact is usually enough to convert a date dispute into a math dispute, and the math is settled. Either the counterparty's copy of the contract hashes to the recorded fingerprint or it does not. Either the block was mined before the date in question or it was not. There is no room for argument about either of those two facts.
+      That can narrow a dispute about whether a specific version already existed. It does not establish the exact time of creation or settle what the parties agreed to.
     </p>
     <div class="arch-callout">
-      <p>The receipt does not prove the contract was signed, that the parties had capacity, that consideration was exchanged, or that the document is enforceable. Those questions are litigated on their own evidence. The receipt only proves the contract existed in its present byte-exact form by a specific date.</p>
+      <p>The timestamp does not establish who signed, whether the parties had capacity, or whether the contract is enforceable. Keep the evidence relevant to those questions separately.</p>
     </div>
   </section>
 
@@ -139,10 +139,10 @@
     <ul class="means-bullets">
       <li><strong>Save</strong> the final contract as a single file — typically the executed PDF, but the method does not care about format. Word, plain text, scanned image, even a zip of the contract and its exhibits — anything that reduces to a stable byte sequence works.</li>
       <li><strong>Drop the file</strong> at <a href="/" style="color:var(--confirm);">orphograph.com</a>. The browser computes the SHA-256 fingerprint locally; the contract's contents never leave the device. Only the sixty-four-character fingerprint is submitted to the calendars.</li>
-      <li><strong>Save the receipt.</strong> The receipt consists of a sixteen-character ID, a public URL of the form <code>orphograph.com/r/&lt;id&gt;</code>, and five small <code>.ots</code> proof files, one from each of five calendar servers. Keep them in the matter file alongside the executed contract.</li>
+      <li><strong>Save the receipt and proof files available to you.</strong> Preserve the original contract and keep an upgraded proof when available.</li>
     </ul>
     <p>
-      The fingerprint is committed to a Bitcoin block within about an hour. From that block forward, the receipt is evidence that the contract existed by no later than that block's mined timestamp.
+      The proof may still be pending when the receipt is issued. Do not report a Bitcoin timestamp until the proof upgrades and can be verified. There is no guaranteed upgrade time.
     </p>
   </section>
 
@@ -152,17 +152,17 @@
 
     <h3>The "did this clause exist before the event" dispute</h3>
     <p>
-      A counterparty asserts a clause was added after a triggering event — a default, a sale, a regulatory inquiry. The receipt fixes the contract's byte-exact form on a date before the event. The clause either appears in that version or it does not, and the question is settled without a hearing on credibility.
+      If a clause was allegedly added after an event, a matching version and independently verified earlier commitment can help show that the clause already appeared in those bytes. It does not decide the dispute.
     </p>
 
     <h3>The "the contract was never finalized" dispute</h3>
     <p>
-      A counterparty argues that the version produced in litigation is not the version the parties agreed to. The contemporaneously anchored version — its fingerprint recorded at finalization — fixes a specific byte sequence as the operative one. Any later substitution will hash to a different fingerprint, and the substitution will be visible.
+      A different draft should produce a different fingerprint. A match identifies the bytes checked; use signing records or other evidence to establish which version the parties agreed to.
     </p>
 
     <h3>The "we signed an earlier version" dispute</h3>
     <p>
-      Multiple drafts are common; arguments about which draft was the final one are also common. A receipt anchored at signing fixes the version. Anchoring earlier drafts as they are exchanged produces a chain of dated artifacts that traces the actual negotiation from the inside.
+      Timestamping drafts can help document when specific versions already existed. It does not establish that either party received or signed them.
     </p>
   </section>
 
@@ -174,11 +174,11 @@
     </p>
     <ul class="means-bullets">
       <li>Hash the contract again with any SHA-256 tool. The fingerprint must match the one recorded on the receipt.</li>
-      <li>Check the <code>.ots</code> proof files against any copy of the Bitcoin chain. The proof reveals a specific block height and timestamp.</li>
-      <li>Confirm that block height was mined on or before the date being claimed.</li>
+      <li>Check an upgraded <code>.ots</code> proof with an OpenTimestamps client against independently validated Bitcoin chain data.</li>
+      <li>Check whether the verified commitment supports the claimed timeframe. The block header is not a precise clock for the contract.</li>
     </ul>
     <p>
-      A reference verifier is published under MIT at <a href="/method/the-mit-verifier-annotated.html" style="color:var(--confirm);">/method/the-mit-verifier-annotated.html</a>. Any party in any jurisdiction can run it. The office is not required to be present, reachable, or in business for verification to succeed.
+      The <a href="/method/the-mit-verifier-annotated" class="link-confirm">MIT verifier</a> checks receipt structure; use an OpenTimestamps client and independently validated Bitcoin chain data to verify the upgraded proof.
     </p>
   </section>
 
@@ -196,7 +196,7 @@
     <h2>What survives the office</h2>
     <div class="arch-rule"></div>
     <p>
-      Receipts are verifiable through <a href="https://opentimestamps.org" style="color:var(--confirm);">OpenTimestamps</a>, the open public standard the office uses underneath, against any copy of the Bitcoin chain. The receipt is the artifact. The office is the convenience. The artifact outlives the office by design.
+      Keep the exact file and the upgraded <code>.ots</code> proof together. An OpenTimestamps client can verify the file against independently validated Bitcoin chain data without the issuer when those materials are available.
     </p>
   </section>
 
@@ -204,12 +204,12 @@
     <h2>Try it</h2>
     <div class="arch-rule"></div>
     <p>
-      Open <a href="/" style="color:var(--confirm);">orphograph.com</a>. Drop the executed contract. Save the receipt to the matter file. The date of record is now fixed, and a counterparty's later claim about when the document came into being can be answered with a fingerprint and a block height rather than a credibility argument.
+      Use Orphograph to request a timestamp, then save the receipt and original file. Once the proof upgrades, save the upgraded proof and independently verify it before relying on the Bitcoin timestamp.
     </p>
   </section>
 
   <div class="disclaimer-block">
-    <p><strong>Disclaimer.</strong> Proof of existence is not a legal opinion. A receipt establishes that a specific byte sequence existed by a specific Bitcoin block — it is one piece of evidence in a contract dispute, not a determination of enforceability, validity, or breach. Consult counsel for legal advice specific to a matter.</p>
+    <p><strong>Disclaimer.</strong> A verified timestamp is one piece of technical evidence. It is not a legal opinion or a determination of authenticity, enforceability, validity or breach.</p>
   </div>
 
   <p class="post-foot">Posted 2026-05-21 &middot; <a href="/blog/" style="color:var(--muted);">More from the blog</a></p>
@@ -302,7 +302,7 @@
   </p>
 
   <nav class="post-foot" style="margin-top:8px;">
-    Previous: <a href="/blog/prove-code-existed-before-a-competitors-commit.html" style="color:var(--muted);">How to prove code existed before a competitor's commit</a> &middot; Next: <a href="/blog/date-stamp-a-document-permanently.html" style="color:var(--muted);">How to date-stamp a document permanently</a>
+    Previous: <a href="/blog/prove-code-existed-before-a-competitors-commit.html" style="color:var(--muted);">How to prove code existed before a competitor's commit</a> &middot; Next: <a href="/blog/date-stamp-a-document-permanently.html" style="color:var(--muted);">How to verify a document’s timestamp</a>
   </nav>
 
   <p class="post-foot" style="margin-top:8px;">
@@ -457,15 +457,15 @@
   </entry>
   <entry>
     <id>https://orphograph.com/blog/prove-i-created-something-before-someone-else.html</id>
-    <title>How to prove you created something before someone else</title>
+    <title>How to document when a draft already existed</title>
     <link href="https://orphograph.com/blog/prove-i-created-something-before-someone-else.html"/>
     <published>2026-05-21T00:00:00Z</published>
-    <updated>2026-05-21T00:00:00Z</updated>
-    <summary>A plain-English method for establishing priority of creation — proving a draft, sketch, manuscript, or design existed in your hands before someone else's competing claim. Bitcoin-anchored, third-party-verifiable, permanent.</summary>
-    <content type="html"><![CDATA[<p class="post-meta">Blog · Priority of creation</p>
-  <h1>How to prove you created something before someone else.</h1>
+    <updated>2026-12-14T01:32:00Z</updated>
+    <summary>Preserve exact draft bytes and an upgraded OpenTimestamps proof. Independent verification can show that matching bytes existed by a time, not who created or owns them.</summary>
+    <content type="html"><![CDATA[<p class="post-meta">Blog · Evidence of existence</p>
+  <h1>How to document when a draft already existed.</h1>
   <p class="arch-lede">
-    The reliable answer to a priority dispute is a dated, third-party-verifiable record of the work as it existed at the moment of creation. Compute a cryptographic fingerprint of the draft — the manuscript, the sketch, the design file, the code archive — on your own device, and anchor that fingerprint into the Bitcoin chain through an open public protocol. Later, when a competing claim appears, you can show that the bytes in your possession existed by the recorded block. The bytes themselves never leave your device; the dated record is public and permanent.</p>
+    Save the exact draft and compute its fingerprint on your device. With a matching file and an independently verified OpenTimestamps proof, a third party can check that the matching bytes existed by the attesting Bitcoin block. A pending receipt is not a Bitcoin time bound. Keep separate records if you need to show who made or held the work.</p>
 
   <section>
     <h2>The short version</h2>
@@ -473,28 +473,28 @@
     <ul class="means-bullets">
       <li>Save the work as a single file or folder — manuscript, illustration, source archive, design export, audio master.</li>
       <li>Compute a SHA-256 fingerprint of the file (or a Merkle root over the folder) on your own device.</li>
-      <li>Submit the fingerprint through OpenTimestamps so it is anchored into the Bitcoin chain. Keep the receipt with the work.</li>
+      <li>Submit the fingerprint through OpenTimestamps. Keep the original file, the receipt and the upgraded proof when available.</li>
     </ul>
   </section>
 
   <section>
-    <h2>What actually proves it</h2>
+    <h2>What the evidence can show</h2>
     <div class="arch-rule"></div>
-    <p>Priority disputes — over a book idea, a melody, an illustration, a brand mark, a piece of source code — turn on which party held the work first. The work itself, however polished, cannot speak to its own date; metadata inside a file can be edited; an email to oneself can be backdated; a private cloud drive can be re-stamped. What is needed is a record of the work whose date no party to the dispute could have manipulated.</p>
-    <p>A cryptographic fingerprint of the work, anchored to the Bitcoin chain, is exactly such a record. The fingerprint is short, irreversible, and unique to the bytes that produced it. The Bitcoin chain is a public ledger of which data existed by the time of which block. If your fingerprint is in a block from before the other party's earliest plausible date, the chronology is settled at the level of the bytes.</p>
-    <p>A third party — an editor, a counsel, a forum, a publisher — verifies the claim with three inputs: the original file, the receipt, and access to the public Bitcoin chain. The verifier needs no account with the office and no trust in any single party. The chain decides.</p>
+    <p>An editable file date or private storage timestamp is not the same as an independently verifiable commitment. Preserve any separate dated drafts, contributor records, permissions and correspondence that help establish the relevant history.</p>
+    <p>An independent verifier can recompute the fingerprint from the original bytes and validate the upgraded proof against Bitcoin. This yields a time bound on those bytes, not a first-creation date or a priority decision.</p>
+    <p>A verifier needs the exact original bytes, the upgraded OpenTimestamps proof, and a way to check Bitcoin. A matching receipt alone checks bytes, not whether the timestamp has been independently verified.</p>
   </section>
 
   <section>
     <h2>The step-by-step</h2>
     <div class="arch-rule"></div>
-    <p><strong>1.</strong> Save the canonical version of the work. For a manuscript, the working file; for an illustration, the master layered file; for a piece of code, a clean source archive; for a musical work, the master export. The exact bytes are what gets dated.</p>
+    <p><strong>1.</strong> Save the canonical version of the work. For a manuscript, the working file; for an illustration, the master layered file; for a piece of code, a clean source archive; for a musical work, the master export. Keep the original version so its exact bytes can be checked later.</p>
     <p><strong>2.</strong> Open the office at <a href="/">orphograph.com</a> and drop the file onto the anchor area. The fingerprint is computed locally; the file itself does not leave the device.</p>
     <p><strong>3.</strong> The office submits the fingerprint through OpenTimestamps. A Bitcoin block is mined containing the aggregate commitment within roughly an hour.</p>
-    <p><strong>4.</strong> Download the receipt. Save it alongside the work, in whatever backup the work already lives in. The receipt is small and self-contained.</p>
-    <p><strong>5.</strong> Re-anchor on meaningful milestones — outline, first draft, revision passes, final master. Each anchor is independent. A sequence of anchored milestones tells a chronological story that is itself harder to dispute than any single anchor.</p>
-    <p><strong>6.</strong> For projects that involve dozens or thousands of working files — a novel with research notes, an illustration with reference plates, a software repository — anchor the whole folder using the extension at <a href="/method/folder-merkle.html">/method/folder-merkle.html</a>. One receipt covers the set; any single file inside can later be proven to belong without exposing the rest.</p>
-    <p><strong>7.</strong> When a competing claim appears, hand the file and the receipt to any independent verifier. The verifier at <a href="/docs/verify.html">/docs/verify.html</a> recomputes the fingerprint and checks the chain. The verdict is binary.</p>
+    <p><strong>4.</strong> Save the receipt and the original in your backup. Export the upgraded OpenTimestamps proof when available, and verify the exported evidence separately before relying on it.</p>
+    <p><strong>5.</strong> Re-anchor on meaningful milestones — outline, first draft, revision passes, final master. A series of verified versions can document which bytes existed by each proved time. Keep author and contribution records separately.</p>
+    <p><strong>6.</strong> For projects that involve dozens or thousands of working files — a novel with research notes, an illustration with reference plates, a software repository — anchor the whole folder using the extension at <a href="/method/folder-merkle.html">/method/folder-merkle.html</a>. Retain the manifest and proof. An inclusion proof can check one disclosed file against the committed root without sharing the other files’ contents.</p>
+    <p><strong>7.</strong> For an authorized recipient, share only the necessary file and proof. The guide at <a href="/docs/verify.html">/docs/verify.html</a> explains how to compare the bytes and independently check the Bitcoin proof. These are separate results.</p>
   </section>
 
   <section>
@@ -505,22 +505,22 @@
     <p>The federal rules of evidence and the model state code already address electronic records and self-authentication by reliable digital process; several states and the European trust-services framework name distributed-ledger records explicitly. The receipt is a clean technical record on which counsel can build the argument. The landscape is described at <a href="/method/evidence-law.html">/method/evidence-law.html</a>. Admissibility in a specific forum is a question for that forum and the customer's counsel.</p>
 
     <h3>Does the office see the work?</h3>
-    <p>No. The fingerprint is computed on the customer's device. Only the fingerprint — a short opaque string — is transmitted. The work itself stays where it was. The reasoning is at <a href="/about-the-office.html">/about-the-office.html</a> and <a href="/method/folder-merkle.html">/method/folder-merkle.html</a>.</p>
+    <p>For file anchoring, the fingerprint is computed locally and the file bytes stay on your device. Folder anchoring also sends manifest metadata such as paths, digests, sizes and an optional label. Keep sensitive names and labels out of online submissions. The reasoning is at <a href="/about-the-office.html">/about-the-office.html</a> and <a href="/method/folder-merkle.html">/method/folder-merkle.html</a>.</p>
 
     <h3>What if the office is gone by the time the dispute appears?</h3>
-    <p>The receipt continues to verify against the Bitcoin chain. The open-source verifier and the underlying OpenTimestamps protocol are both free and public. The chain is the trust anchor; the office is the convenience layer.</p>
+    <p>You can recompute the file’s fingerprint without a network call. The offline verifier checks proof structure only, not Bitcoin confirmation. To verify a Bitcoin time bound independently of Orphograph, keep the complete upgraded proof and use an OpenTimestamps client with independently validated Bitcoin node data. A pending receipt alone is not enough.</p>
 
     <h3>How much does it cost?</h3>
-    <p>The free tier covers a small number of anchors per day, which is enough for most independent creators. Paid tiers cover higher volumes and folder anchoring for working sets. Pricing is on the homepage.</p>
+    <p>Check <a href="/pricing">current pricing</a> for the free tier and paid plans.</p>
 
     <h3>How long is the proof good for?</h3>
-    <p>As long as the Bitcoin chain endures and the bytes of the work are preserved. The receipt does not expire. There is no annual renewal and no central authority that can rescind the record.</p>
+    <p>Keep the original bytes, an upgraded proof, and a verifier that can still check it. Periodically test that your backup restores and verifies; no fixed lifetime is guaranteed.</p>
   </section>
 
   <section>
     <h2>What this does not prove</h2>
     <div class="arch-rule"></div>
-    <p>The receipt proves one narrow thing: the work, in its present byte form, existed by the recorded moment. It does not prove the work is original to the customer; another party may have created it earlier and not anchored it. It does not prove ownership of the underlying intellectual property; that question is a matter of substantive law. It does not prove lawful creation, lawful use of references, or rights cleared from collaborators. The receipt establishes a dated-existence floor against which any competing claim must measure itself; the broader claims belong to the customer and their counsel.</p>
+    <p>A matching file and independently verified proof show those bytes existed by a time. That does not show who created them, when they were created, or who owns them. It does not establish first invention, authorship, legal priority, licensing or admissibility. It is not a substitute for legal protection or qualified advice.</p>
   </section>
 
   <section>
@@ -534,7 +534,7 @@
   </p>
 
   <nav class="post-foot" style="margin-top:8px;">
-    Previous: <a href="/blog/date-stamp-a-document-permanently.html" style="color:var(--muted);">How to date-stamp a document permanently</a>
+    Previous: <a href="/blog/date-stamp-a-document-permanently.html" style="color:var(--muted);">How to verify a document’s timestamp</a>
   </nav>
 
   <p class="post-foot" style="margin-top:8px;">
@@ -671,15 +671,15 @@
   </entry>
   <entry>
     <id>https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible.html</id>
-    <title>What makes a digital timestamp legally defensible</title>
+    <title>What to check before relying on a digital timestamp</title>
     <link href="https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible.html"/>
     <published>2026-05-21T00:00:00Z</published>
-    <updated>2026-05-21T00:00:00Z</updated>
-    <summary>An institutional explainer of the properties that make a digital timestamp hold up under examination — independent verification, cryptographic binding, public anchoring, and continuity beyond the issuer. From the Orphograph office.</summary>
+    <updated>2026-12-14T00:00:00Z</updated>
+    <summary>Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Evidence and defensibility</p>
-  <h1>What makes a digital timestamp legally defensible.</h1>
+  <h1>What to check before relying on a digital timestamp.</h1>
   <p class="arch-lede">
-    A digital timestamp is only as good as the question it can answer under cross-examination. Most everyday timestamps — file system dates, document metadata, email headers, screenshots of a clock — fail that test the first time a serious challenger asks how the date could be altered, who controls the record, and what happens if the issuer disappears. The office's method satisfies four properties that the everyday timestamps do not. Those four properties are what defensibility means here.
+    When a timestamp is challenged, a reviewer may need to know what bytes it covers, what clock or record it relies on, and whether it can be checked without the issuer. The four checks below describe technical evidence, not what a court will accept.
   </p>
 
   <section>
@@ -695,7 +695,7 @@
       <li><strong>Continuity beyond the issuer.</strong> The timestamp must remain verifiable if the issuer closes, is sold, is compromised, or becomes a party to the dispute.</li>
     </ul>
     <p>
-      Each is necessary. Together they are sufficient for the narrow question a timestamp answers — that a specific file existed by a specific date — to survive cross-examination.
+      These checks help a reviewer understand what a timestamp shows. They do not guarantee authenticity, admissibility, or success in a dispute.
     </p>
   </section>
 
@@ -709,7 +709,7 @@
       A SHA-256 fingerprint binds to the bytes themselves. Change one bit anywhere in the file and the fingerprint changes completely. There is no known way to construct a different file with the same SHA-256 fingerprint in the time the universe has been around. So when a timestamp commits to a fingerprint, it commits to a specific byte sequence — and any later attempt to substitute a different file is immediately visible to anyone with both the original and the recorded fingerprint.
     </p>
     <div class="arch-callout">
-      <p>The fingerprint is the file's signature. Anchor the fingerprint and the file is anchored, byte by byte, without sending the file anywhere.</p>
+      <p>A fingerprint identifies a byte sequence; it is not a digital signature and does not identify the person who created the file.</p>
     </div>
   </section>
 
@@ -720,7 +720,7 @@
       If the date of a timestamp is recorded in a database the issuer controls, the issuer can change it. That is true whether the issuer is a notary, a software vendor, a cloud provider, or a government office. Defensibility under cross-examination requires the date to be fixed somewhere the issuer cannot reach.
     </p>
     <p>
-      The office uses the Bitcoin chain as the anchor. The chain has a sixteen-year track record without a reorganization past about six blocks. No one party controls it. The mined timestamp of a block is visible to anyone with a copy of the chain — which is to say, anyone with a moderately fast internet connection and a few hours of disk space. To alter the recorded date, an adversary would need to alter the chain itself, which has not been done at scale by any party, public or private, since the chain began.
+      An upgraded OpenTimestamps proof can link a digest to a commitment in a Bitcoin block. A block height is a lookup reference, not proof on its own. More confirmations generally reduce reorganization risk, but no fixed count makes a block immutable.
     </p>
     <p>
       The architectural explainer is at <a href="/method/bitcoin-attestation.html" style="color:var(--confirm);">/method/bitcoin-attestation.html</a>.
@@ -731,10 +731,10 @@
     <h2>Property three — independent verifiability</h2>
     <div class="arch-rule"></div>
     <p>
-      A defensible timestamp does not require the verifier to trust the issuer. The verifier needs only the file, the receipt, and any standard SHA-256 tool. The receipt's proof files reveal the block height and timestamp; any copy of the Bitcoin chain confirms when that block was mined. Nothing in that loop touches the office's servers.
+      To verify a Bitcoin timestamp independently, use the exact file, an upgraded OpenTimestamps proof, and independently validated Bitcoin chain data. Matching the digest alone does not confirm the timestamp.
     </p>
     <p>
-      A reference verifier under MIT is published at <a href="/method/the-mit-verifier-annotated.html" style="color:var(--confirm);">/method/the-mit-verifier-annotated.html</a>. The verifier is a few hundred lines of code and runs offline once the chain is local. Any opposing party, court-appointed expert, or auditor can run it without an account, an API key, or a cooperation request to the office. That is what verifiability without trust means in practice.
+      The <a href="/method/the-mit-verifier-annotated" class="link-confirm">MIT verifier</a> checks receipt structure. Verifying an upgraded Bitcoin proof requires an OpenTimestamps client and independently validated Bitcoin chain data.
     </p>
   </section>
 
@@ -745,7 +745,7 @@
       Every conventional timestamp service inherits a weakness from the structure of the service itself: the date is real until the company stops paying its hosting bill. When the database goes dark, the receipts in customer hands point at a tombstone. The proof is gone.
     </p>
     <p>
-      The office's receipts do not have that property. The proof is in the file the customer holds, the fingerprint the file produces, and the block height encoded in the <code>.ots</code> proof file. The office is a convenience for issuing the receipt; the receipt itself is independent of the office. If the office closes tomorrow, every receipt issued today still verifies tomorrow, next year, and as long as the Bitcoin chain is running. A treatment of this property is at <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp" style="color:var(--confirm);">/blog/why-domain-dying-doesnt-kill-your-timestamp</a>.
+      Independent verification can continue without Orphograph if the verifier has the exact file, a usable upgraded proof, and independently validated Bitcoin chain data. A pending or missing proof may never upgrade. See <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp" class="link-confirm">what to keep if an issuer goes away</a>.
     </p>
   </section>
 
@@ -775,7 +775,7 @@
 
     <h3>Bitcoin-anchored timestamps</h3>
     <p>
-      Satisfy all four properties when implemented through a public standard with multiple independent calendars and a chain-based anchor. That is the configuration the office runs. The redundancy argument for using five calendars rather than one is at <a href="/blog/why-5-opentimestamps-calendars-not-1" style="color:var(--confirm);">/blog/why-5-opentimestamps-calendars-not-1</a>.
+      An upgraded proof can help meet these technical checks. Multiple calendar submissions provide redundancy, but they do not guarantee acceptance, an upgrade, or legal sufficiency.
     </p>
   </section>
 
@@ -784,8 +784,8 @@
     <div class="arch-rule"></div>
     <ul class="means-bullets">
       <li>It does not mean a court will admit the receipt automatically. Admission depends on jurisdiction, on the relevance of the underlying fact, and on the foundation laid by counsel. The receipt is evidence; admissibility is a separate question.</li>
-      <li>It does not mean the receipt proves authorship, signing, or delivery. It proves a specific byte sequence existed by a specific block. Those other questions are litigated on their own evidence.</li>
-      <li>It does not mean the receipt is irrebuttable. A counterparty can argue the file was anchored after fabrication, that the wrong file was anchored, or that the surrounding context is misleading. The receipt only forecloses the one specific argument that the file did not exist by the recorded date.</li>
+      <li>A verified timestamp can support when the matching bytes already existed. It does not establish authorship, signing, or delivery.</li>
+      <li>A proof does not establish that the document is genuine or true. A reviewer can still challenge the file, proof, or its relevance to the disputed facts.</li>
     </ul>
   </section>
 
@@ -793,7 +793,7 @@
     <h2>Try it</h2>
     <div class="arch-rule"></div>
     <p>
-      Open <a href="/" style="color:var(--confirm);">orphograph.com</a>. Drop any file. The browser hashes it on the device; the office anchors the fingerprint through five calendar servers and into the Bitcoin chain. The receipt that comes back satisfies the four properties above and will be verifiable by any third party for as long as the chain is running.
+      Use Orphograph to request a timestamp. Save the exact file and any proof available. Do not report Bitcoin confirmation before an upgraded proof has been independently verified.
     </p>
   </section>
 
@@ -813,68 +813,29 @@
   </entry>
   <entry>
     <id>https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth.html</id>
-    <title>Why a Bitcoin block height is the strongest proof of existence in 2026</title>
+    <title>What a Bitcoin block height tells you about a timestamp</title>
     <link href="https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth.html"/>
     <published>2026-05-17T00:00:00Z</published>
-    <updated>2026-05-17T00:00:00Z</updated>
-    <summary>Why a Bitcoin block height is the strongest existence-proof anchor in 2026. Sixteen-year track record, attack costs, what would have to fail.</summary>
+    <updated>2026-12-14T02:32:20Z</updated>
+    <summary>What a Bitcoin block height can tell you, how to check an OpenTimestamps proof, and what a pending receipt does not prove.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
-  <h1>Why a Bitcoin block height is the strongest proof of existence in 2026</h1>
+  <h1>What a Bitcoin block height tells you about a timestamp</h1>
+<p>A block height tells you where to look in the Bitcoin chain. It does not prove anything about your file on its own. To verify a Bitcoin timestamp, you need the exact file, an upgraded OpenTimestamps proof linking its digest to a block, and independently validated Bitcoin chain data.</p>
+<h2>From a file digest to a block</h2>
+<p>An OpenTimestamps proof records the operations that link a file digest to a commitment in Bitcoin. An upgraded proof includes a Bitcoin attestation. The attestation identifies a block height, and the proof operations must reproduce the Merkle root in the corresponding block header. A height copied into a receipt, or a matching file digest by itself, is not a Bitcoin verification.</p>
+<p>A calendar can accept a digest before it has been committed to a Bitcoin block. That proof is pending. It can take time to upgrade, and it may never upgrade. A receipt with no upgraded proof cannot establish a Bitcoin timestamp.</p>
+<h2>What confirmations change</h2>
+<p>A Bitcoin node identifies the active chain from the valid chain with the most accumulated proof of work. A chain reorganization can replace a block. More confirmations generally reduce that risk, but no fixed number makes a block immutable and block arrivals are not on a fixed schedule.</p>
+<p>The block header contains a miner-set time subject to network rules. That is not a precise clock reading for the file or the moment it was created.</p>
+<h2>How to check a receipt</h2>
+<ol>
+  <li>Keep the original bytes and the upgraded proof. Check that the digest in the proof matches the file you actually received.</li>
+  <li>Use an OpenTimestamps client to verify the proof against a synced Bitcoin node you trust or independently validated Bitcoin chain data.</li>
+  <li>Confirm that the proof links the matching digest to a block in the active chain. If the proof is pending, missing or cannot be checked against the chain, do not report Bitcoin confirmation.</li>
+</ol>
+<p>A valid match is evidence that those exact bytes already existed by the time of the verified commitment. It does not establish who created the file, when they created it, who owns it, or whether its contents are true. Keep the bytes and proof together so the check does not depend on a receipt page remaining available.</p>
+<p>See <a href="https://opentimestamps.org/">OpenTimestamps</a> for the proof format and client, and <a href="https://bitcoincore.org/en/doc/29.0.0/rpc/blockchain/getblockchaininfo/">Bitcoin Core&#x27;s chain status documentation</a> for what a node reports.</p>
 
-  <p>When you anchor a file&#x27;s hash to a Bitcoin block, the receipt references a specific block height — for example, &quot;this file&#x27;s hash is committed to the Merkle root inside block 892,341, mined at 2026-05-17 14:00 UTC.&quot;</p>
-  <p>That block height is the load-bearing piece of the proof. Everything else in the receipt — the Merkle path, the calendar servers, the issuing service — is auxiliary. The block height is the part that anyone can independently check against a public record sixteen years long.</p>
-  <p>This post explains why a block height is currently the strongest existence-proof anchor available, what its actual track record looks like, and what would have to be true for a Bitcoin-anchored timestamp to fail. The goal is to give you enough information to decide for yourself whether you trust it.</p>
-  <h2>What a block height represents</h2>
-  <p>A Bitcoin block is a batch of transactions, sealed with a header that contains:</p>
-  <ul>
-  <li>The hash of the previous block.</li>
-  <li>A Merkle root summarizing every transaction in the block.</li>
-  <li>A timestamp set by the miner, validated by the network to be within roughly two hours of consensus time.</li>
-  <li>A nonce, found by trial and error, that makes the block&#x27;s own hash satisfy a target difficulty.</li>
-  </ul>
-  <p>The block height is just the position of that block in the chain. Block 0 is the genesis block, mined in January 2009. Block 892,341 is the 892,341st block in the chain. Each block can only have one predecessor, and the predecessor&#x27;s hash is baked into the successor&#x27;s header. Changing block N requires changing every block from N onward, because each header is cryptographically bound to the one before it.</p>
-  <p>This is the structural property that makes a block height useful as a timestamp anchor. The block exists at exactly one point in a totally ordered sequence, and that ordering is enforced by hashes, not by any operator&#x27;s policy.</p>
-  <h2>The sixteen-year track record</h2>
-  <p>As of May 2026, Bitcoin has been producing blocks continuously for just over sixteen years. The chain has never been rewritten beyond about six blocks deep — and even those shallow reorganizations have been rare events caused by near-simultaneous block discovery, not by attack.</p>
-  <p>A few specific facts worth sitting with:</p>
-  <ul>
-  <li>The deepest reorganization in Bitcoin&#x27;s history was a 53-block rollback in March 2013, caused by a bug in the database backend of an earlier client version. That bug was patched within hours. No subsequent reorganization has come close.</li>
-  <li>Since 2013, no reorganization has exceeded six blocks. The rolling average is below one block.</li>
-  <li>The chain has survived multiple hard forks, several exchange failures, two halvings, and a period in 2024 when the network&#x27;s hash rate briefly dropped due to mining-equipment relocations. In each case the chain kept producing blocks.</li>
-  <li>The cumulative proof-of-work in the chain — the sum of all the computational effort the network has expended — increases monotonically. Reversing any historical block requires redoing every block of work since.</li>
-  </ul>
-  <p>For a timestamp anchor, this matters because the question is not &quot;can Bitcoin be attacked in theory&quot; but &quot;has it been attacked in practice, over sixteen years, with billions of dollars in incentives, ever.&quot; The answer is no. Not even close.</p>
-  <h2>What a six-block confirmation means in practice</h2>
-  <p>Most timestamping services, including Orphograph, treat a block as &quot;deeply confirmed&quot; once six additional blocks have been mined on top of it. That is roughly one hour of additional work.</p>
-  <p>The convention exists because of probability. The chance of a block being rolled back declines exponentially with each additional block of work on top of it. After six blocks, the probability of a rollback is, in practice, indistinguishable from zero — given sixteen years of empirical data showing no rollback at that depth.</p>
-  <p>This is also why timestamping receipts say &quot;block-pinned after one hour.&quot; That hour is the six-block confirmation window. After it, the block is treated as permanent.</p>
-  <h2>Why a block height beats other anchors</h2>
-  <p>Compare a Bitcoin block height to the alternatives:</p>
-  <p>A timestamp on a private database depends on the operator not editing the row. The operator can edit the row at any time. The row is gone the day the company shuts down.</p>
-  <p>A timestamp from a qualified trust service provider is stronger, because the TSA is regulated and audited. It still depends on the TSA&#x27;s signing key not being compromised and on the TSA continuing to exist. Qualified TSAs have had keys revoked and providers have wound down.</p>
-  <p>A timestamp on a private chain is the database, with extra steps. The validators run the show. If they agree to rewrite history, history is rewritten.</p>
-  <p>A Bitcoin block height depends on no entity having enough sustained hash rate to rewrite the chain back to your block. That trust is calibrated by sixteen years of empirical data and by an attack cost currently in the billions of dollars per day.</p>
-  <p>None of these are absolute. The question is which one has the strongest track record in 2026. The answer, by every available measure, is Bitcoin.</p>
-  <h2>What would have to be true for a Bitcoin timestamp to fail</h2>
-  <p>Be honest about the failure modes. A Bitcoin-anchored timestamp fails only if at least one of the following is true:</p>
-  <p>A sustained 51% attack succeeds against the chain. An attacker must control more than half of Bitcoin&#x27;s global hash rate continuously, from the block of your anchor forward, until the attacker&#x27;s alternative chain is longer than the honest chain. The attacker must also keep winning every new block forever. As of 2026, the cost of doing this for one day is estimated at roughly $20–40M. For one year, it exceeds the GDP of most countries. The attacker also gets no reward — the attempt destroys the value of the asset being attacked.</p>
-  <p>A SHA-256 collision is found. No public SHA-256 collision has ever been found. Best known academic attacks require roughly 2^126 operations. If SHA-256 is ever broken, the impact would be a once-in-a-generation cryptographic event affecting essentially the entire internet. Orphograph receipts include a SHA-512 sibling hash that would still verify in that scenario.</p>
-  <p>The entire Bitcoin network agrees to a coordinated rollback. The closest historical precedent is the March 2013 rollback, caused by a software bug, lasting hours, reverting 24 blocks. Nothing of comparable scope has happened since.</p>
-  <p>Bitcoin ceases to exist. The historical chain is currently stored on tens of thousands of independent nodes worldwide, including in academic archives. Total disappearance is implausible on any timeline shorter than decades.</p>
-  <p>If any one of these happens, your timestamp is at risk. If none of them happens, your timestamp is good for the working life of Bitcoin.</p>
-  <h2>What this means for a receipt</h2>
-  <p>Practically, the block height in your receipt is the part you should focus on when checking the proof. The verification step is straightforward:</p>
-  <p><strong>1.</strong> Look up the block at that height on any public block explorer, or on your own Bitcoin node.</p>
-  <p><strong>2.</strong> Confirm the block&#x27;s timestamp matches what the receipt claims.</p>
-  <p><strong>3.</strong> Confirm the Merkle root in the block&#x27;s header matches the one the receipt&#x27;s path computes to.</p>
-  <p><strong>4.</strong> Confirm the file&#x27;s hash leads, via the Merkle path, to that root.</p>
-  <p>If all four match, the file existed by the block&#x27;s timestamp. The service that issued the receipt is no longer in the trust chain. The calendar that batched the submission is no longer in the trust chain. The only trust required is in the Bitcoin chain itself, and that trust is what the sixteen-year track record is calibrating.</p>
-  <h2>The practical takeaway</h2>
-  <p>A Bitcoin block height is not magic. It is a specific position in a specific chain that has, over sixteen years and through substantial financial incentive to break it, never been successfully rewritten beyond a handful of blocks.</p>
-  <p>That track record is what you are relying on when you anchor a file to Bitcoin. The cryptography matters, but the empirical record is the part that converts a theoretical guarantee into a useful one. In 2026 there is no other anchor with comparable properties.</p>
-  <p>If the receipt format outlives the service that issued it — which Orphograph&#x27;s does, by design — then the only question that matters for the next decade is whether the Bitcoin chain continues. So far it has, every ten minutes, for sixteen years.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. Receipts verify against any Bitcoin node, independent of Orphograph.</em> Related reading: <a href="/blog/why-5-opentimestamps-calendars-not-1.html" style="color:var(--confirm);">why five OpenTimestamps calendars, not one</a>. Method overview: <a href="/learn.html" style="color:var(--confirm);">how the protocol works</a>.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
@@ -1027,8 +988,8 @@
     <title>Digital notary vs cryptographic timestamp — what each one proves</title>
     <link href="https://orphograph.com/blog/digital-notary-vs-cryptographic-timestamp.html"/>
     <published>2026-05-17T00:00:00Z</published>
-    <updated>2026-05-17T00:00:00Z</updated>
-    <summary>Digital notary vs cryptographic timestamp — what each actually proves, why they are not interchangeable, and which one your use case needs.</summary>
+    <updated>2026-12-14T00:00:00Z</updated>
+    <summary>What notaries and cryptographic timestamps establish, and why a pending proof is not Bitcoin confirmation.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
   <h1>Digital notary vs cryptographic timestamp — what each one proves</h1>
 
@@ -1099,14 +1060,14 @@
   </ul>
   <h2>Legal weight in 2026</h2>
   <p>A notarized document carries a defined legal weight in every U.S. state and in most jurisdictions worldwide. Courts know what to do with it. Statutes spell out its effect.</p>
-  <p>A cryptographic timestamp carries less codified legal weight, but it is increasingly accepted as evidence. In the EU, qualified electronic timestamps under eIDAS have an explicit legal presumption of accuracy. In the U.S., a Bitcoin-anchored timestamp is treated as a form of self-authenticating digital evidence under the Federal Rules of Evidence — admissible, but the weight is up to the trier of fact.</p>
+  <p>A Bitcoin timestamp does not by itself establish authenticity or admissibility in court. U.S. federal evidence rules provide specific routes for authenticating electronic records and copies. Meeting an authentication requirement does not by itself settle other objections to admission. The applicable rules depend on the jurisdiction and proceeding. See <a href="https://www.uscourts.gov/forms-rules/current-rules-practice-procedure/federal-rules-evidence">Federal Rules of Evidence, Rule 902</a>.</p>
   <p>What the court treats it as depends on the dispute. In an AI training dispute, where the question is &quot;did this file exist before the training cutoff,&quot; a Bitcoin-anchored timestamp is often the strongest available evidence because the alternative is self-attested EXIF data, which is trivially editable. In a contract dispute over who signed what, a timestamp adds little — the notary is the load-bearing piece.</p>
   <h2>What Orphograph is and is not</h2>
-  <p>Orphograph is a cryptographic timestamping service. The browser computes a hash, submits it to five OpenTimestamps calendar servers, and returns a receipt that anchors to Bitcoin within an hour. The receipt verifies against any Bitcoin node, with or without Orphograph&#x27;s servers.</p>
+  <p>Orphograph is a cryptographic timestamping service. The browser computes a digest locally and sends it for anchoring. The initial receipt can be pending. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion.</p>
   <p>Orphograph is not a notary public, not a qualified trust service provider under eIDAS, and not a court-authorized digital signature authority. It does not verify the identity of users. It does not witness signatures. It does not retain a notarial journal. It is a proof-of-existence service for files, and that is the entire scope.</p>
   <p>If a matter needs a notarial act, hire a notary. If it needs a qualified electronic timestamp under eIDAS, contact a qualified TSA in the relevant jurisdiction. If it needs a strong, free or low-cost, permissionless anchor of &quot;this file existed by this date&quot; — that is the thing Orphograph does well.</p>
   <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Receipts verify against any Bitcoin node, independent of Orphograph. Orphograph is not a notary public.</em> Method overview: <a href="/method/evidence-law.html" style="color:var(--confirm);">how evidence law treats these receipts</a>. Related: <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp.html" style="color:var(--confirm);">why the receipt survives if the issuer disappears</a>.</p>
+  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. You can verify Bitcoin inclusion without Orphograph with the original file, an upgraded proof, a compatible verifier, and independently validated Bitcoin chain data. Orphograph is not a notary public.</em> Method overview: <a href="/method/evidence-law" class="link-confirm">how evidence law treats these receipts</a>. Related: <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp" class="link-confirm">why the receipt survives if the issuer disappears</a>.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
@@ -1122,71 +1083,26 @@
   </entry>
   <entry>
     <id>https://orphograph.com/blog/how-to-prove-photo-existed-before-ai-model-released.html</id>
-    <title>How to prove a photo existed before an AI model was released</title>
+    <title>What a photo timestamp can show about an AI model’s release date</title>
     <link href="https://orphograph.com/blog/how-to-prove-photo-existed-before-ai-model-released.html"/>
     <published>2026-05-17T00:00:00Z</published>
-    <updated>2026-05-17T00:00:00Z</updated>
-    <summary>Step-by-step walkthrough to prove a photo existed before AI training. Bitcoin-anchored timestamp, free tier, ten-minute setup.</summary>
+    <updated>2026-12-14T00:00:00Z</updated>
+    <summary>Compare a verified photo timestamp with a documented model release date. It cannot backdate a file or tell you whether it was used in training.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
-  <h1>How to prove a photo existed before an AI model was released</h1>
+  <h1>What a photo timestamp can show about an AI model’s release date</h1>
 
-  <p>By the middle of 2026 most working photographers have seen the same thing happen at least once: an image gets posted, weeks later a similar one shows up in an AI-generated set, and the argument over who shot what starts. The dispute is almost always settled by whichever party has the better paper trail — not the better argument.</p>
-  <p>This post is a practical walkthrough for locking that paper trail to a moment in time, before any 2026 AI model finishes training on your work. The technique is called cryptographic timestamping, and it produces a receipt that a third party can check against the public Bitcoin chain without trusting you, without trusting the service that issued the receipt, and without involving a lawyer.</p>
-  <h2>What &quot;prove it existed&quot; actually means</h2>
-  <p>A timestamp does not prove you authored a file. It proves a specific byte sequence existed by a specific moment. That is a narrower claim than &quot;I made this,&quot; but it is the one claim that matters in an AI-training dispute.</p>
-  <p>The dispute usually breaks down to one question: did the disputed file exist before the model&#x27;s training data cutoff? If your receipt points to a Bitcoin block mined before that cutoff, the model could not have been trained on a future version of the file. The argument collapses into a date check.</p>
-  <p>For 2026 disputes the relevant cutoffs are public. Most major foundation models published in 2026 used training data with cutoffs between mid-2024 and early 2026. If your receipt is older than the cutoff, the model could not have produced the original.</p>
-  <h2>What you need before you start</h2>
-  <p>You need three things:</p>
-  <p><strong>1.</strong> The original file. RAW is ideal. JPEG works. The file&#x27;s bytes must not change after the anchor — re-saving the image in any editor produces a new file with a different hash.</p>
-  <p><strong>2.</strong> A way to compute a SHA-256 hash. Every modern browser has this built in via WebCrypto. No installation is required.</p>
-  <p><strong>3.</strong> A place to save the receipt. Anywhere the normal photo backup lives is fine — any cloud-sync service or an external drive.</p>
-  <p>You do not need a Bitcoin wallet. You do not need to pay a miner. You are not putting money on chain. You are submitting a 32-byte fingerprint of your file to a calendar server that batches many users&#x27; fingerprints into one Bitcoin transaction.</p>
-  <h2>Step 1: hash the file</h2>
-  <p>Open Orphograph in a browser. Drag the file onto the drop zone. The hash is computed locally — the file&#x27;s bytes never leave your machine. The page shows two hashes: SHA-256 and SHA-512. Both are included in the receipt so that if SHA-256 is ever broken, the SHA-512 sibling still verifies independently.</p>
-  <p>If you want to do this without any service, the command-line path is <code>shasum -a 256 my_photo.jpg</code>. You will see the same 64-character hex string the browser produced. Save that string somewhere. The hash itself reveals nothing about the file — it is a one-way fingerprint.</p>
-  <h2>Step 2: submit to a calendar</h2>
-  <p>The browser sends the hash (not the file) to five OpenTimestamps calendar servers. Each calendar is run by a different operator. They each batch your hash with other users&#x27; hashes into a Merkle tree and write the tree&#x27;s root into a Bitcoin transaction within the next hour.</p>
-  <p>You get back a receipt bundle: a JSON file plus five <code>.ots</code> proof files, one per calendar. The bundle downloads as a single zip.</p>
-  <p>Save the zip to your photo backup right now. If you lose the receipt, the anchor still exists on Bitcoin, but you have no way to prove which block contains your hash. The receipt is the index.</p>
-  <h2>Step 3: wait for the block</h2>
-  <p>Within roughly one hour the calendar&#x27;s Merkle root is included in a Bitcoin block. The receipt&#x27;s status updates from &quot;pending&quot; to &quot;block-pinned at block N.&quot; From this point forward the proof is self-contained: anyone with a Bitcoin node can verify that your hash is committed to block N, mined at a specific timestamp.</p>
-  <p>You can see what a finished receipt looks like at <a href="https://orphograph.com/r/o3WGD22T4UwqfCrb">https://orphograph.com/r/o3WGD22T4UwqfCrb</a> — the genesis receipt, public, pinned to a real Bitcoin block.</p>
-  <h2>Step 4: verify it yourself</h2>
-  <p>This is the step most photographers skip, and it is the most important one. A receipt you have never verified is a receipt you do not actually trust. Run the verification once, on your own machine, so you know what the output looks like:</p>
-  <pre><code>pip install opentimestamps-client
-  ots verify my_photo.jpg.ots</code></pre>
-  <p>The verifier walks the Merkle path inside the <code>.ots</code> file, locates the Bitcoin transaction, fetches the block header, and confirms that the block&#x27;s timestamp is what the receipt claims. If anything fails, you see the failure here, not later in a dispute.</p>
-  <p>The verifier does not depend on Orphograph. It does not depend on the calendar that issued the proof. It depends only on a Bitcoin node and the file. This is why the receipt outlives any single service.</p>
-  <h2>Step 5: anchor at capture time, not at publication time</h2>
-  <p>Here is the part that determines whether your receipts actually help in a dispute. The cryptography proves a file existed by a block&#x27;s timestamp. It does not prove you, specifically, were the first to anchor it.</p>
-  <p>If you post a photo on a social platform on Tuesday and anchor it on Thursday, anyone who downloaded the photo on Wednesday could have anchored it before you. Both timestamps are equally valid. The cryptography cannot distinguish.</p>
-  <p>The defense is to anchor the file before publication, while the file is still only on your camera and your laptop. The gap between &quot;file exists privately&quot; and &quot;file exists publicly&quot; is the only window where your anchor is provably first. Anchor inside that window.</p>
-  <p>For working photographers this means: anchor RAW files before you post JPEGs. Anchor a fashion week shoot&#x27;s selects before they ship to the publication. Anchor portraits before you deliver them.</p>
-  <h2>What this does not do</h2>
-  <p>Be honest with yourself about the limits.</p>
-  <p>A timestamped hash proves:</p>
-  <ul>
-  <li>A specific byte sequence existed at or before a Bitcoin block&#x27;s timestamp.</li>
-  </ul>
-  <p>A timestamped hash does not prove:</p>
-  <ul>
-  <li>That the holder authored the file.</li>
-  <li>That the file was produced by a camera rather than generated.</li>
-  <li>That the holder owns the rights to the subject.</li>
-  <li>That the file is legally authentic under any qualified trust-service-provider framework.</li>
-  </ul>
-  <p>For full legal authentication you need a qualified TSA (in the EU) or a notary (in jurisdictions that recognize digital notarial acts). Orphograph is not either of those. It is a strong, permissionless, mathematical anchor to a specific date — which is the piece most photographers are missing.</p>
-  <h2>What to do this week</h2>
-  <p>If you do nothing else, do this:</p>
-  <p><strong>1.</strong> Pick the three photos from the last month you would most regret losing the &quot;I shot this&quot; argument over.</p>
-  <p><strong>2.</strong> Anchor each one. The free tier covers three anchors per 24 hours, which is exactly enough.</p>
-  <p><strong>3.</strong> Save the receipt zips to your normal photo backup.</p>
-  <p><strong>4.</strong> Run <code>ots verify</code> on one of them, just so you know the verification works on your machine.</p>
-  <p>The whole thing takes about ten minutes. The receipt is good for the working life of Bitcoin, which is the longest-running proof-of-existence anchor available in 2026.</p>
-  <p>Start with the free tier at <a href="https://orphograph.com">https://orphograph.com</a>.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. Receipts verify against any Bitcoin node, independent of Orphograph.</em> Related: <a href="/blog/bitcoin-merkle-roots-unforgeable-timestamps.html" style="color:var(--confirm);">the cryptography that makes the receipt un-falsifiable</a>. Method overview: <a href="/learn.html" style="color:var(--confirm);">how the protocol works</a>.</p>
+  <p>If you already have an independently verified timestamp for the exact photo file, compare the attested block with a documented release date. This can support that those bytes existed before the public release. A new timestamp cannot backdate a photo.</p>
+  <h2>Release date, training date, and file date are different</h2>
+  <p>A model's public release date is not its training cutoff. A public cutoff is not a list of the files used to train a model. A timestamp alone cannot establish whether a photo was in a training dataset, whether a model generated it, who created it, or who owns it. If either date is uncertain, leave the comparison unresolved.</p>
+  <h2>Keep the original file and the proof</h2>
+  <p>Hash the exact RAW or JPEG file you want to document. Re-exported or edited files have different bytes. In the basic Orphograph workflow the browser computes the digest locally and sends the digest, not the photo. Save the original file and the receipt separately.</p>
+  <h2>A receipt can still be pending</h2>
+  <p>A calendar can accept a digest before there is any Bitcoin commitment. A pending proof may never upgrade. If it upgrades, keep a usable copy of the upgraded proof as well as the original file. A file match or a proof-structure check alone is not Bitcoin confirmation.</p>
+  <h2>Verify independently before relying on a date</h2>
+  <p>Check the exact original file and the upgraded proof with compatible verification software and independently validated Bitcoin chain data. Keep the result and the source you used for the model release date. If the required proof or chain data is unavailable, do not report a confirmed result.</p>
+  <h2>What you can do now</h2>
+  <p>For new work, keep the original files, unedited exports, and ordinary project records. Anchoring early can help you document the bytes going forward; it does not make you the first creator or replace other evidence. For an older photo, preserve any earlier records you actually have and keep their limits explicit.</p>
+  <p><a href="/docs/verify">Open the independent verification guide</a>.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
@@ -1207,127 +1123,29 @@
     <published>2026-05-17T00:00:00Z</published>
     <updated>2026-05-17T00:00:00Z</updated>
     <summary>A practical explainer of what OpenTimestamps is, why it works, and how to use it without opening a terminal. Bitcoin-anchored proof of existence, with no per-record cost.</summary>
-    <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
-  <h1>OpenTimestamps for non-developers — a 10-minute walkthrough</h1>
+    <content type="html"><![CDATA[
+  <h2>What OpenTimestamps records</h2>
+  <p>OpenTimestamps creates a proof for a file digest, not a copy of the file. Compatible clients hash the original bytes. SHA-256 produces a fixed-length digest, but the client still has to read every byte. Hashing a larger file generally takes longer.</p>
+  <h2>Why batching helps</h2>
+  <p>Calendars can combine many commitments into a Merkle tree and commit its root in a Bitcoin transaction. A proof links one digest into that shared commitment. The shared transaction still has a fee; the batching design does not require a separate on-chain transaction for every file.</p>
+  <h2>Pending and confirmed are different</h2>
+  <p>A calendar can accept your commitment before there is a Bitcoin attestation. The first .ots file can be pending. A pending proof may never upgrade. There is no guaranteed confirmation time. Several calendars improve redundancy without guaranteeing an upgrade.</p>
+  <h2>How to verify</h2>
+  <p>Keep the exact original file and a usable upgraded .ots proof. Independent Bitcoin verification needs compatible software and independently validated Bitcoin chain data. A local check of the digest or proof structure alone cannot confirm Bitcoin inclusion. A reorganization or unavailable evidence can also change what you can verify.</p>
+  <h2>What a successful check means</h2>
+  <p>You have evidence that a commitment matching those bytes was included by the attested block. The proof does not establish who created the file, its exact creation time, whether it is accurate, or whether an AI model used it.</p>
+  <h2>Using Orphograph</h2>
+  <p>For the basic file workflow, the browser sends a digest rather than uploading the file itself. Save the exact file and your proof separately. See the <a href="/docs/verify">verification guide</a> for the independent verification procedure.</p>
 
-  <p>A creator finishes a piece of work — a photograph, a draft chapter, a research note — and wants a way to prove later, to someone skeptical, that this exact file existed on this exact date. The usual answers (file metadata, cloud-sync timestamps, a saved email) all collapse under one fact: each of them can be edited by the person making the claim. What is needed is a record from a party with no incentive to lie, dated by a clock no one controls.</p>
-  <p>OpenTimestamps is the open protocol that produces that record. It anchors a fingerprint of a file to the Bitcoin chain, costs nothing per anchor, and produces a receipt anyone can verify without trusting any company.</p>
-  <p>This post explains how it works without requiring a Python install. After reading, the reader will understand:</p>
-  <ul>
-  <li>What &quot;timestamping&quot; actually means in a cryptographic sense.</li>
-  <li>Why anchoring to Bitcoin is the strongest available proof-of-existence anchor.</li>
-  <li>Why OpenTimestamps does not cost gas fees the way other on-chain writes do.</li>
-  <li>The three layers (the user&#x27;s, the calendar&#x27;s, Bitcoin&#x27;s) and what each one does.</li>
-  <li>How to use it today, without a CLI.</li>
-  </ul>
-  <h2>What a timestamp actually is</h2>
-  <p>When most people say &quot;timestamp,&quot; they mean &quot;the metadata field on a file that says when it was created.&quot; That&#x27;s not really a timestamp — it&#x27;s a self-attestation, and self-attestations can be changed by anyone with editor access.</p>
-  <p>A cryptographic timestamp is different: it&#x27;s a signed promise from a party with no incentive to lie that the data they saw existed at or before a specific time. Specifically:</p>
-  <p><strong>1.</strong> You take a file (any file: photo, contract, video).</p>
-  <p><strong>2.</strong> You compute a <strong>hash</strong> of it — a fixed-length fingerprint that uniquely identifies the file&#x27;s contents. Any change to the file produces a totally different hash.</p>
-  <p><strong>3.</strong> You submit the hash (not the file — just the 32-byte fingerprint) to a trusted timestamping authority.</p>
-  <p><strong>4.</strong> The authority writes the hash into a record that is itself reliably dated, then signs the package.</p>
-  <p>Anyone with the original file + the timestamp can later prove the file existed by:</p>
-  <ul>
-  <li>Re-computing the hash of the file</li>
-  <li>Confirming the hash matches what was timestamped</li>
-  <li>Confirming the timestamp authority&#x27;s record is intact</li>
-  </ul>
-  <p>If the file changes by even one bit, the hash changes, and the timestamp no longer matches. <strong>You cannot edit a timestamped file without invalidating the timestamp.</strong> That&#x27;s the magic.</p>
-  <h2>Why Bitcoin makes this stronger</h2>
-  <p>The traditional model of cryptographic timestamping uses <strong>Qualified Trust Service Providers</strong> (QTSPs) — government-accredited entities in Europe (under eIDAS) and similar bodies elsewhere. They sign timestamps with private keys backed by hardware security modules. That&#x27;s strong against most threats, but it has two limits:</p>
-  <p><strong>1.</strong> You&#x27;re trusting one company. If they&#x27;re hacked, bribed, or shut down, your timestamps become questionable.</p>
-  <p><strong>2.</strong> They charge per timestamp (~$0.10–$2.00 each, depending on volume).</p>
-  <p>The Bitcoin model fixes both:</p>
-  <p><strong>1.</strong> <strong>Trustless verification.</strong> A Bitcoin timestamp is &quot;signed&quot; not by any one party but by the entire proof-of-work of Bitcoin&#x27;s chain. Forging a fake timestamp would require an attacker to re-mine years of blocks faster than the entire global mining network produced them — economically impossible for any foreseeable adversary.</p>
-  <p><strong>2.</strong> <strong>No per-record cost.</strong> Here&#x27;s the trick that makes this scale: OpenTimestamps doesn&#x27;t write each user&#x27;s hash directly into Bitcoin. Instead, it batches them.</p>
-  <h2>How batching works (the part that costs nothing)</h2>
-  <p>If you&#x27;ve used Ethereum, you know &quot;anchoring data on-chain&quot; usually costs gas — $1 to $30 per transaction, depending on network congestion. So how does OpenTimestamps anchor your hash without charging you anything?</p>
-  <p>The protocol uses a tree structure called a <strong>Merkle tree</strong>.</p>
-  <p>Imagine you and 999 other people all want to timestamp a file at roughly the same time. A &quot;calendar server&quot; collects all 1,000 of your hashes. It hashes them pairwise, then hashes those pairs, then hashes those pairs again — building up a tree until only one hash remains at the top: the <strong>Merkle root</strong>.</p>
-  <p>The calendar then writes JUST that single 32-byte Merkle root into a single Bitcoin transaction.</p>
-  <p>The single transaction proves the existence of ALL 1,000 hashes, because each individual hash is reachable by walking up the tree.</p>
-  <p>Your &quot;proof&quot; file — the <code>.ots</code> file you save with your original — contains the steps from your specific hash up the tree to the Merkle root, plus the Bitcoin transaction ID. To verify, anyone can:</p>
-  <p><strong>1.</strong> Re-compute your hash from your original file</p>
-  <p><strong>2.</strong> Walk the tree up to the Merkle root using the steps in your <code>.ots</code></p>
-  <p><strong>3.</strong> Check the Bitcoin transaction containing that root</p>
-  <p>The verifier needs no special account, no API key, no permission. Just a copy of the Bitcoin chain (which is fully public) and the <code>.ots</code> file you saved.</p>
-  <p>Marginal cost to OpenTimestamps: one shared Bitcoin transaction amortized across thousands of users, so effectively zero per record. Marginal cost to you: zero.</p>
-  <h2>The three layers</h2>
-  <p>OpenTimestamps has three layers, each doing one specific job:</p>
-  <h3>Layer 1 — Your file</h3>
-  <p>This stays on your machine. You compute its SHA-256 hash and that&#x27;s the only thing that leaves your computer.</p>
-  <h3>Layer 2 — Calendar servers</h3>
-  <p>These are the OpenTimestamps community-run servers (5 of them by default — <code>a.pool</code>, <code>b.pool</code>, <code>alice</code>, <code>finney</code>, <code>btc.catallaxy</code>). Each calendar:</p>
-  <ul>
-  <li>Receives a submitted hash.</li>
-  <li>Adds it to a Merkle tree alongside many other users&#x27; hashes.</li>
-  <li>Once per hour, writes the tree&#x27;s root into a Bitcoin transaction.</li>
-  <li>Returns a small proof file (the <code>.ots</code>) that includes the steps from the submitted hash to the Merkle root, plus the Bitcoin transaction ID.</li>
-  </ul>
-  <p>Calendars are public servers. Two of them (alice and bob) sit on the OpenTimestamps project&#x27;s own domain; the finney and catallaxy calendars are run under separate domains. Orphograph submits to five servers at once, which reach those four calendars, so a single calendar going down doesn&#x27;t lose your proof.</p>
-  <h3>Layer 3 — Bitcoin</h3>
-  <p>Bitcoin&#x27;s job here is the simplest: it remembers things. Each block written contains all the transactions from the past 10 minutes, including any OpenTimestamps Merkle roots. Once a block is mined into the chain and has accumulated enough subsequent blocks (called &quot;confirmations&quot;), the data inside is for all practical purposes immutable.</p>
-  <p>This is the part that gives OpenTimestamps its strength. The calendar operators could go offline, get hacked, or lie — but the hash is already in Bitcoin&#x27;s chain, which is replicated across tens of thousands of independent nodes globally.</p>
-  <h2>What this looks like in practice</h2>
-  <p>If you&#x27;re comfortable in a terminal, here&#x27;s the whole protocol in four commands:</p>
-  <pre><code># Install the official Python client:
-  pip install opentimestamps-client
-  
-  # Anchor a file:
-  ots stamp my_photo.jpg
-  # → produces my_photo.jpg.ots (the proof file)
-  
-  # Wait ~1 hour for the calendar to publish its Bitcoin tx.
-  
-  # Upgrade the .ots to include the full Bitcoin merkle proof:
-  ots upgrade my_photo.jpg.ots
-  
-  # Verify any time, even years later:
-  ots verify my_photo.jpg.ots</code></pre>
-  <p>The <code>.ots</code> file is tiny (~200–500 bytes), and once upgraded, can be verified offline against any Bitcoin node.</p>
-  <h2>What if you don&#x27;t want to install Python?</h2>
-  <p>The protocol is great. The CLI is a wall.</p>
-  <p>A handful of services wrap OpenTimestamps with a browser-based UI. <a href="https://orphograph.com">Orphograph</a> is one: drop a file in the browser, receive a receipt. The file never uploads — hashing happens locally via WebCrypto. The free tier covers three anchors per 24 hours; a Pack of Two Hundred is $20 one-time, credits never expire (Standing Order $9/month for unlimited). The open-source verifier means receipts continue to verify against any Bitcoin node even if the wrapper service is gone.</p>
-  <p>Other timestamping services exist with different focuses — some target specific publishing platforms, others target enterprise. The office does not maintain a comparison directory; readers evaluating alternatives should compare them on protocol openness (does the receipt verify without the issuer&#x27;s tools), and pricing model.</p>
-  <p>For a photographer worried about AI training scraping the work, who wants a way to prove &quot;this photo existed on October 4&quot; without installing anything, the Orphograph free tier or Pack of Two Hundred is the shortest path. For zero dependency on any single company, the OpenTimestamps CLI is the direct route.</p>
-  <h2>Common questions</h2>
-  <h3>Does the timestamp prove I authored the file?</h3>
-  <p>No. It proves the file existed by a certain time. If you publicly post a photo and someone immediately anchors it before you do, both of you can prove &quot;this file existed by Day 1.&quot; The trick is to anchor at capture time, before anyone else has access — that&#x27;s the temporal moat.</p>
-  <h3>What if Bitcoin disappears?</h3>
-  <p>Then a lot of things break. But also: your proof relies on the historical chain, not on Bitcoin continuing into the future. Existing blocks are baked-in PoW; even if Bitcoin&#x27;s mining halts forever tomorrow, your already-anchored proofs remain verifiable.</p>
-  <h3>Is this admissible in court?</h3>
-  <p>It&#x27;s strong cryptographic evidence of proof-of-existence. It is NOT a qualified eIDAS timestamp. Whether a specific court accepts it depends on the case, the jurisdiction, and the lawyer. Treat it as &quot;strong evidence the file existed by time T&quot; not as a notary replacement.</p>
-  <h3>How long does the proof last?</h3>
-  <p>Until Bitcoin&#x27;s chain is rewritten or abandoned. Practical answer: indefinitely. Earliest OpenTimestamps anchors are now 8+ years old and still verify.</p>
-  <h3>Can I anchor a 4GB video?</h3>
-  <p>Yes — the protocol hashes the file with SHA-256, and SHA-256 takes the same fixed time regardless of input size. Only the 32-byte hash goes to the calendar.</p>
-  <h2>Why this matters</h2>
-  <p>The question &quot;did a human or an AI make this?&quot; is being litigated at scale — in courtrooms, on public social platforms, in copyright registries, in identity-verification flows. The clearest answer a creator can give is &quot;this file existed on Bitcoin&#x27;s chain before any AI model saw it.&quot; That is the entire OpenTimestamps thesis in one sentence.</p>
-  <p>The protocol is free. It is permissionless. It does not require trust in any single party. And unlike much of the broader crypto landscape, it has been quietly working in production since 2017.</p>
-  <p>Anchor the work.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. The file&#x27;s bytes never leave the browser; only the hash is submitted. <a href="https://orphograph.com/#sample">Try the sample receipt without signing up.</a></em> Related: <a href="/blog/why-5-opentimestamps-calendars-not-1.html" style="color:var(--confirm);">why five calendars and not one</a>. Method overview: <a href="/learn.html" style="color:var(--confirm);">how the protocol works end-to-end</a>.</p>
-
-  <p class="post-foot">
-    Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
-  </p>
-
-  <p class="post-foot" style="margin-top:8px;">
-    Start here: <a href="/what-is-this.html" style="color:var(--confirm);">What this office actually does</a>.
-  </p>
-
-  <div class="disclaimer-block">
-    <p><strong>Disclaimer.</strong> The office is not a law firm, not a qualified electronic-trust-service provider, and not a financial advisor. The summaries above describe a technical method in plain English; they are not legal advice and do not establish an attorney–client relationship. The doctrine in any particular jurisdiction may differ from the broad sketch above, and statutes are amended over time. A customer with an actual dispute should consult counsel admitted in the relevant jurisdiction.</p>
-  </div>]]></content>
+]]></content>
   </entry>
   <entry>
     <id>https://orphograph.com/blog/prove-photo-existed-before-ai.html</id>
     <title>How to prove your photo existed before AI scraped it (without a lawyer)</title>
     <link href="https://orphograph.com/blog/prove-photo-existed-before-ai.html"/>
     <published>2026-05-17T00:00:00Z</published>
-    <updated>2026-05-17T00:00:00Z</updated>
-    <summary>A practical guide for photographers who want timestamp-grade proof of when they made an image. Bitcoin-anchored timestamps, free tier, ten-second workflow.</summary>
+    <updated>2026-12-14T00:00:00Z</updated>
+    <summary>How photographers can preserve evidence of exact image bytes, check Bitcoin confirmation, and understand what a timestamp cannot prove.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
   <h1>How to prove your photo existed before AI scraped it (without a lawyer)</h1>
 
@@ -1337,17 +1155,12 @@
   <p>This post walks through the better answer: cryptographic timestamping — a way to lock today&#x27;s date to a file&#x27;s contents such that the only path to forge the claim is to re-mine the entire Bitcoin chain. No reasonable adversary will do that for a wedding shoot.</p>
   <h2>The fundamental tool: OpenTimestamps</h2>
   <p><a href="https://opentimestamps.org/">OpenTimestamps</a> is a free, open protocol that works like this:</p>
-  <p><strong>1.</strong> Compute the SHA-256 hash of the file. The hash is 32 bytes and reveals nothing about the photo.</p>
-  <p><strong>2.</strong> Submit the hash to one of roughly five &quot;calendar servers.&quot;</p>
-  <p><strong>3.</strong> Each calendar batches many users&#x27; hashes into a single Merkle root and writes that root into a Bitcoin transaction approximately once per hour.</p>
-  <p><strong>4.</strong> The submitter receives a small <code>.ots</code> proof file. The proof says: this hash is provably included in Bitcoin block N, mined at time T.</p>
-  <p>Verification is the inverse: given the original file plus the <code>.ots</code> proof, anyone with a Bitcoin node — or with the public chain — can confirm that the hash existed at time T. No trust in any server is required at verification time.</p>
-  <p>This is the strongest available proof-of-existence anchor. It is free, it is permissionless, and it does not go away if any single company disappears.</p>
+  <p>Compute the file digest and submit it to an OpenTimestamps calendar. The initial <code>.ots</code> can be pending. A calendar can batch digests and commit the shared root in a Bitcoin transaction. A pending proof may never upgrade. To verify Bitcoin inclusion independently, retain the exact original file and a usable upgraded proof, and use a compatible verifier with independently validated Bitcoin chain data. A file match or proof-structure check alone does not confirm Bitcoin inclusion. A verified proof supports that the exact bytes existed by the attested block; it does not establish authorship or exact capture time.</p>
   <h2>The catch with raw OpenTimestamps</h2>
   <p>OpenTimestamps is a strong protocol, but the default interface is a CLI:</p>
   <pre><code>pip install opentimestamps-client
   ots stamp photo.jpg
-  # ... wait ~1 hour for the calendar to publish the block ...
+  # If the calendar has published, try upgrading the pending proof:
   ots upgrade photo.jpg.ots
   ots verify photo.jpg.ots</code></pre>
   <p>A reader who is comfortable in a Python shell can stop here and run it directly. For the working photographer who does not live in <code>pip install</code>, the CLI is a wall — a Python environment, a working build chain for native bindings, terminal comfort, and the discipline to file <code>.ots</code> files alongside RAW photos. Most photographers will not do any of that. So most photos go unanchored, and the AI-vs-real disputes happen with no usable evidence on either side.</p>
@@ -1356,8 +1169,7 @@
   <p><strong>1.</strong> Open the site, drag the file onto the drop zone.</p>
   <p><strong>2.</strong> The hash is computed locally in the browser using WebCrypto. The image bytes never leave the device.</p>
   <p><strong>3.</strong> The receipt — a JSON file plus five OpenTimestamps proofs — downloads as a single bundle.</p>
-  <p><strong>4.</strong> The block-pinning upgrade happens automatically over the following hour; the receipt updates from &quot;pending&quot; to &quot;block-pinned at block N.&quot;</p>
-  <p>The receipt verifies later against any Bitcoin node using the open-source verifier published at <a href="/verify/">orphograph.com/verify/</a> — no Orphograph dependency. The receipt is designed to outlive the issuing service.</p>
+  <p><strong>4.</strong> Check the receipt status. If the proof upgrades, save the upgraded proof separately from the original file. See the <a href="/docs/verify">verification guide</a> to distinguish a file match from Bitcoin confirmation.</p>
   <p>Pricing: the free tier covers three anchors per 24 hours. A Pack of Two Hundred is $20 (one-time, credits never expire); a Standing Order is $9/month for unlimited. Packs are one-time purchases, credits never expire.</p>
   <h2>Three working paths for a portfolio</h2>
   <p>Pick the path that matches the reader&#x27;s comfort level. The defensibility is identical across all three — the same OpenTimestamps proofs land in the same Bitcoin blocks.</p>
@@ -1366,7 +1178,7 @@
   # anchor:
   ots stamp my_photo.jpg
   # returns my_photo.jpg.ots — save it next to the photo
-  # upgrade after 1 hour to get the full Bitcoin merkle proof:
+  # If the calendar has published, try upgrading the pending proof:
   ots upgrade my_photo.jpg.ots
   # verify any time:
   ots verify my_photo.jpg.ots</code></pre>
@@ -1380,7 +1192,7 @@
   <p>The limits matter — disputes around AI training are being litigated, and a holder of a receipt should know exactly what it will and will not prove.</p>
   <p>A timestamped hash proves:</p>
   <ul>
-  <li>A specific byte sequence existed at or before time T.</li>
+  <li>An independently verified proof supports existence of the exact bytes by the attested block, not an exact creation time.</li>
   </ul>
   <p>A timestamped hash does not prove:</p>
   <ul>
@@ -1401,9 +1213,9 @@
   <li>Orphograph open-source verifier: <a href="/verify/">orphograph.com/verify/</a>.</li>
   <li>eIDAS-grade timestamps, for legally binding contexts: consult the relevant national qualified-trust-service-provider list. EU — the European Trust List. UK — the ICO trust list. US — there is no federal QTSP regime; consult a digital-evidence attorney.</li>
   </ul>
-  <p>Real-world use cases settled with a Bitcoin-anchored receipt are the most useful input the office can receive. The office keeps a public record of cases where the customer consents to publication; <a href="mailto:hello@orphograph.com" style="color:var(--confirm);">write to the office</a> to share one.</p>
+  <p>Real-world use cases settled with a Bitcoin-anchored receipt are the most useful input the office can receive. The office keeps a public record of cases where the customer consents to publication; <a href="mailto:hello@orphograph.com" class="link-confirm">write to the office</a> to share one.</p>
   <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. The file&#x27;s bytes never leave the browser; only the hash is submitted. <a href="https://orphograph.com/#sample">Try the sample receipt without signing up.</a></em> Related: <a href="/blog/how-to-prove-photo-existed-before-ai-model-released.html" style="color:var(--confirm);">the step-by-step model-cutoff walkthrough</a>. Method overview: <a href="/learn.html" style="color:var(--confirm);">how the protocol works end-to-end</a>.</p>
+  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. The file&#x27;s bytes never leave the browser; only the hash is submitted. <a href="https://orphograph.com/#sample">Try the sample receipt without signing up.</a></em> Related: <a href="/blog/how-to-prove-photo-existed-before-ai-model-released" class="link-confirm">the step-by-step model-cutoff walkthrough</a>. Method overview: <a href="/learn" class="link-confirm">how the protocol works end-to-end</a>.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.
@@ -1623,78 +1435,28 @@
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
   <h1>Why your domain dying shouldn&#x27;t kill your timestamp receipt</h1>
 
-  <p>The number-one question every working photographer asks before paying anything for a timestamping service: <strong>what happens to my proof if your company disappears?</strong></p>
-  <p>This is a reasonable thing to ask. Earlier consumer-facing timestamping services have appeared, attracted some traction, and then either shut down, let their certificates lapse, or pivoted to enterprise-only sales channels. The pattern is consistent enough that any prospective customer is right to wonder what happens to their receipt when the operator of the service is no longer around to vouch for it.</p>
-  <p>If you anchored five hundred photos through such a service before it disappeared, what would you have? Probably a forgotten password to a defunct login page and a vague memory that you&#x27;d &quot;done something.&quot;</p>
-  <p>This post explains why Orphograph receipts are structurally different — the proof works without Orphograph, by construction — and exactly which files a holder needs to save to make that promise real.</p>
-  <h2>The two kinds of timestamping services</h2>
-  <p>There are two architectural shapes a timestamping service can take. One survives the company&#x27;s death; the other doesn&#x27;t.</p>
-  <h3>Type A — proprietary verifier (don&#x27;t trust these for the long haul)</h3>
-  <p>The service issues a &quot;receipt&quot; that&#x27;s basically a database record keyed to your account. Verification means logging back into their site and clicking &quot;verify.&quot; If the site is down, your receipt is worthless.</p>
-  <p>These services usually have nice UX and slick marketing. They sell trust, not durability.</p>
-  <h3>Type B — open-standard receipts (these survive)</h3>
-  <p>The service is a wrapper around an open standard. Their receipts are not their property — they&#x27;re standardized files anyone can verify against the underlying chain or protocol. If the wrapper dies, the receipts still work.</p>
-  <p>Orphograph is type B by design. So is raw OpenTimestamps. Other timestamping services vary in their architecture: some emit receipts that verify only against their proprietary tools, others emit receipts that verify against the underlying chain or open protocol independently. Readers evaluating an alternative should ask whether the receipt verifies without the issuer&#x27;s servers — that is the test.</p>
-  <h2>How an Orphograph receipt survives the office</h2>
-  <p>When a file is anchored with Orphograph, the holder receives:</p>
-  <p><strong>1.</strong> <strong>A receipt JSON file</strong> (~1KB) — contains the SHA-256 hash of the file, the timestamp, and pointers to the OpenTimestamps calendar servers that received it.</p>
-  <p><strong>2.</strong> <strong>Five <code>.ots</code> proof files</strong> (~200–500 bytes each) — one per OpenTimestamps calendar. Each contains the cryptographic path from the hash up to a Bitcoin transaction.</p>
-  <p><strong>3.</strong> <strong>A SHA-512 sibling witness</strong> in the receipt — a hedge against any future weakness in SHA-256.</p>
-  <p>Total bundle: about 3KB. Save it next to the photo.</p>
-  <p>To verify five years from now, three things are required — none of which depend on Orphograph still existing:</p>
-  <p><strong>1.</strong> <strong>The original file</strong> (the holder has it).</p>
-  <p><strong>2.</strong> <strong>The receipt and .ots files</strong> (the holder saved them).</p>
-  <p><strong>3.</strong> <strong>A copy of the open-source verifier</strong> — available at <a href="/verify/">orphograph.com/verify/</a> (MIT, roughly 100 lines of Python; a paranoid holder can keep a local copy).</p>
-  <p>Plus, optionally, the public Bitcoin chain, which is replicated across tens of thousands of independent nodes worldwide.</p>
-  <p>That is the contract. The math, not the issuing company, is the trust.</p>
-  <h2>What to actually save</h2>
-  <p>Here&#x27;s the minimum-paranoid backup posture:</p>
-  <h3>Tier 1 — what you save next to every photo (zero effort)</h3>
-  <p>Just save the receipt JSON next to your photo, like an <code>.xmp</code> sidecar. The five <code>.ots</code> files are tiny; tar them up alongside.</p>
-  <pre><code>my_photo.jpg
-  my_photo.jpg.orpho.json     ← the receipt
-  my_photo.jpg.orpho.tar      ← the 5 .ots files</code></pre>
-  <p>Most photographers already do something like this for RAW + JPG pairs. Add <code>.orpho.json</code> to the workflow and the job is done. The Orphograph folder-watcher CLI does this automatically.</p>
-  <h3>Tier 2 — what you save in case of zombie internet (low effort)</h3>
-  <p>Once, save a copy of the verifier somewhere you control:</p>
-  <pre><code>curl -O https://orphograph.com/verify/orphograph-verify-0.1.tar.gz</code></pre>
-  <p>Throw it on the existing photo backup drive. The tarball is 5KB. If Orphograph goes away, the verifier is still there. If the verifier on the site changes versions later, the saved copy still verifies older receipts — the protocol is stable.</p>
-  <h3>Tier 3 — what you save if you&#x27;re really worried (moderate effort)</h3>
-  <p>Run <a href="https://opentimestamps.org/">the OpenTimestamps client</a> yourself to &quot;upgrade&quot; your .ots files into full Bitcoin merkle proofs. This bakes the entire Bitcoin transaction proof into the .ots file, so verification becomes:</p>
-  <p><strong>1.</strong> Re-hash the original file</p>
-  <p><strong>2.</strong> Walk the merkle path inside the .ots to a Bitcoin block hash</p>
-  <p><strong>3.</strong> Verify the block hash against the public chain</p>
-  <p>No company involved. No website needed. Pure cryptography against a public ledger.</p>
-  <pre><code>pip install opentimestamps-client
-  ots upgrade my_photo.jpg.orpho.tar/*.ots
-  ots verify my_photo.jpg.orpho.tar/*.ots</code></pre>
-  <p>If you&#x27;re anchoring evidence-grade work (legal disputes, IP litigation), do this for every important receipt within a week of anchoring. The .ots upgrade locks the proof to a specific Bitcoin block, after which no future events can affect it.</p>
-  <h3>Tier 4 — what you save if you&#x27;re a working journalist or whistleblower (high effort)</h3>
-  <p>For the highest-paranoia use cases:</p>
-  <p><strong>1.</strong> Upgrade the .ots files (tier 3).</p>
-  <p><strong>2.</strong> Anchor your full archive to multiple chains (BTC + ETH + ICP via different services) so a Bitcoin-specific failure doesn&#x27;t take you down.</p>
-  <p><strong>3.</strong> Store the receipts on physically distributed media (a USB stick in a safe deposit box, a copy at a trusted family member&#x27;s house, an offline-capable hard drive in your studio).</p>
-  <p><strong>4.</strong> Anchor the receipts themselves periodically (Orphograph can anchor any file — including a .tar.gz of your other receipts).</p>
-  <p>This is overkill for 99% of photographers. It&#x27;s the right move if you&#x27;re documenting human-rights abuses or sitting on a Pulitzer-shaped story.</p>
-  <h2>What can actually still kill your receipt</h2>
-  <p>To be honest about the threat model:</p>
+  <p>A timestamp should not depend on being able to sign in to the company that issued it. A completed OpenTimestamps proof can be checked independently of Orphograph, but only if you keep the right files and can validate the Bitcoin chain data it relies on.</p>
+  <h2>Save these files</h2>
+  <ul>
+    <li><strong>The original file, unchanged.</strong> Even a small edit changes its digest.</li>
+    <li><strong>The receipt JSON.</strong> It records the digest and details of your request. It is not a substitute for an upgraded Bitcoin proof.</li>
+    <li><strong>The upgraded <code>.ots</code> proof for that file.</strong> Save it separately from the pending copy. If you have several proof files, retain them and keep track of which ones independently verify.</li>
+  </ul>
+  <p>Keep a backup you can restore. If you keep proof files in an archive, extract the files before verifying them.</p>
+  <h2>Check the proof before you need it</h2>
+  <p>A pending proof may never upgrade. A file match, calendar acceptance or a status displayed by Orphograph is not independent Bitcoin confirmation.</p>
+  <p>Follow the <a href="/docs/verify">verification guide</a> with the exact file, a usable upgraded proof, compatible OpenTimestamps software and independently validated Bitcoin chain data. If the check succeeds, it shows that a commitment matching those bytes was included in the chain by the attested block. It does not establish authorship, ownership, or the exact time the file was created.</p>
+  <h2>What can still fail</h2>
   <table>
-  <thead><tr><th>Threat</th><th>What it kills</th><th>What survives</th></tr></thead>
-  <tbody>
-  <tr><td>Orphograph (the company) shuts down</td><td>The orphograph.com website. The <code>/api/verify/</code> shortcut.</td><td><strong>The receipt and the open-source verifier still work.</strong></td></tr>
-  <tr><td>OpenTimestamps calendar servers all shut down</td><td>The &quot;upgrade&quot; path for new anchors made after the shutdown.</td><td><strong>Already-upgraded .ots files survive.</strong> Once a proof is locked to a Bitcoin block, no calendar is needed for verification.</td></tr>
-  <tr><td>Bitcoin is abandoned, 51%-attacked, or forked into oblivion</td><td>Trust in the chain itself.</td><td><strong>Already-mined historical blocks remain in the chain&#x27;s PoW history.</strong> Even a future fork would have to rewrite years of accumulated work to fake a historical anchor.</td></tr>
-  <tr><td>The holder loses the receipt files</td><td>The proof. No recovery.</td><td>Nothing — this is the one failure mode the holder controls. <strong>Back up receipts the way photos are backed up.</strong></td></tr>
-  <tr><td>The holder&#x27;s hard drive dies</td><td>Same as above.</td><td>Same.</td></tr>
-  </tbody></table>
-  <p>The one threat Orphograph cannot insulate a holder from: losing the receipt file. The cryptography is durable; user error is the limit.</p>
-  <h2>Why this is written this way</h2>
-  <p>Most SaaS services ask the customer to trust the company and hope the question of long-term durability never comes up. Photographers especially think in decade-long horizons — an archive is forever, and a proof tied to a specific company&#x27;s continued existence is structurally incompatible with that.</p>
-  <p>Orphograph exists because the protocol — OpenTimestamps plus Bitcoin — already solves this. The Orphograph wrapper makes the protocol accessible without <code>pip install</code>. The receipts are the same shape OpenTimestamps would issue directly. No proprietary fields, no watermarks, no reserved right to invalidate.</p>
-  <p>If Orphograph is around in 10 years: useful. If not: the receipts still work.</p>
-  <p>That is the whole pitch.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier at <a href="/verify/">/verify/</a>. Receipts verify against any Bitcoin node, independent of Orphograph.</em> Related: <a href="/blog/why-5-opentimestamps-calendars-not-1.html" style="color:var(--confirm);">why five calendars and not one</a>. Method overview: <a href="/method/the-mit-verifier-annotated.html" style="color:var(--confirm);">the verifier source, annotated</a>.</p>
+    <thead><tr><th>What happens</th><th>What it means</th></tr></thead>
+    <tbody>
+      <tr><td>Orphograph goes offline</td><td>The hosted verifier and downloads may be unavailable. Your saved upgraded proof and original file can still be checked with compatible software and independently validated chain data.</td></tr>
+      <tr><td>Calendars become unavailable before upgrade</td><td>The pending proof may not upgrade. A usable, already upgraded proof does not need the calendar for verification.</td></tr>
+      <tr><td>The file, usable proof, or independently validated chain data is unavailable</td><td>Do not claim independent verification. Recover the required material before drawing a conclusion.</td></tr>
+      <tr><td>The referenced block is not on the chain you independently validate</td><td>That check does not confirm the timestamp. Do not treat prior confirmation as a guarantee against a future reorganization.</td></tr>
+    </tbody>
+  </table>
+  <p>Portable proof means you can verify without the issuer when the required evidence is available. It is not a guarantee that the evidence or the service will always be available.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.

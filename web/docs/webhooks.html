@@ -5,10 +5,10 @@
 <title>Orphograph — Webhooks</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Webhook dispatch for Orphograph account-holders. Signed HTTP notifications for anchor and subscription events, with verification protocol and registration procedure.">
+<meta name="description" content="Webhook dispatch for Orphograph account-holders. Best-effort signed HTTP notifications for anchor events, with verification protocol and registration procedure.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph — Webhooks">
-<meta property="og:description" content="Signed HTTP notifications for anchor and subscription events.">
+<meta property="og:description" content="Best-effort signed HTTP notifications for anchor events.">
 <meta property="og:url" content="https://orphograph.com/docs/webhooks">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -45,7 +45,7 @@
   <p class="u-eyebrow">Documentation</p>
   <h1 class="doc-h1">Webhooks.</h1>
   <p class="doc-lede">
-    The office dispatches signed HTTP notifications to a destination of the account-holder's choosing when relevant events occur on the account. The mechanism is intended for integration with downstream systems of record; it does not replace the receipt, which remains the canonical instrument.
+    The office sends signed, best-effort notifications for anchor events to a destination the account-holder chooses. A notification does not replace the receipt, which remains the record to check.
   </p>
 
   <section class="doc-section">
@@ -81,14 +81,9 @@
             Issued when a previously-issued receipt has been committed to a Bitcoin block. The <code>data</code> object contains <code>receipt_id</code>, <code>hash_hex</code>, <code>btc_pinned_at</code>, <code>pinned_count</code>, <code>pinned_total</code>, <code>status</code>, and <code>receipt_url</code>.
           </td>
         </tr>
-        <tr>
-          <td>subscription.renewed</td>
-          <td>
-            Issued at the rollover of a Stripe billing period for an active Standing Order. The payload schema is being finalised and will be published in a subsequent revision of this document.
-          </td>
-        </tr>
       </tbody>
     </table>
+    <p><code>subscription.renewed</code> is not currently sent. Do not depend on this webhook for subscription renewals.</p>
   </section>
 
   <section class="doc-section">
@@ -127,8 +122,9 @@ def verify(secret: str, body: bytes, signature_header: str) -&gt; bool:
     <h2>Recommended consumer practice</h2>
     <div class="doc-section-rule"></div>
     <ul>
-      <li><strong>Idempotency.</strong> Dispatch is at-least-once. Consumers are expected to deduplicate on the envelope <code>id</code> and treat repeated arrivals of the same identifier as the same event.</li>
-      <li><strong>Timeout.</strong> The office expects a response within five seconds. Endpoints that exceed this limit are treated as failed and retried under the standard backoff schedule.</li>
+      <li><strong>Idempotency.</strong> If the same envelope <code>id</code> arrives again, treat it as the same event.</li>
+      <li><strong>Timeout.</strong> The HTTP client uses a five-second timeout. Delivery is best effort: timeouts and failed responses are not retried. A notification may be missing.</li>
+      <li><strong>Receipt check.</strong> Fetch the current receipt before relying on its status. If you expected an update and no notification arrived, check the receipt directly.</li>
       <li><strong>Acknowledge promptly.</strong> Return a 2xx status as soon as the request is validated and accepted into the consumer's own durable queue. Processing should be deferred to an asynchronous worker so that downstream latency does not block acknowledgement.</li>
       <li><strong>Secret custody.</strong> The signing secret is to be held server-side, in environment configuration or a dedicated secret store. It is not to be embedded in source repositories, client-side code, mobile binaries, or build artifacts.</li>
       <li><strong>Replay window.</strong> Reject envelopes whose <code>t</code> value lies outside a tolerated window from the receiving clock. A few minutes is conventional; the appropriate width is a matter of the consumer's threat model.</li>

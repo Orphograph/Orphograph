@@ -2,8 +2,10 @@
 """orphograph_mcp.py — Model Context Protocol server for Orphograph.
 
 A single-file MCP server that lets a Claude / Claude Code / Cursor /
-any-MCP-host instance anchor files to the Bitcoin chain via Orphograph
-without the file ever leaving the user's machine. The server reads
+any-MCP-host instance submit file fingerprints for an OpenTimestamps
+Bitcoin timestamp via Orphograph, without the file ever leaving the
+user's machine. A new receipt may still be pending; this program does
+not check Bitcoin. The server reads
 files from the local filesystem, computes their SHA-256 (and SHA-512
 sibling witness) in-process, and transmits ONLY those fingerprints
 to https://orphograph.com/api/anchor. The file body itself is never
@@ -1594,11 +1596,14 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_file",
         "description": (
-            "Anchor a local file to the Bitcoin chain via Orphograph. "
-            "Reads the file locally, computes SHA-256 and SHA-512 in-process, "
-            "and transmits ONLY those fingerprints. The file body never "
-            "leaves the device. Returns a receipt id, a receipt URL, and "
-            "calendar attestation counts."
+            "Submit a local file's fingerprints for an OpenTimestamps Bitcoin "
+            "timestamp via Orphograph. Reads the file locally, computes SHA-256 "
+            "and SHA-512 in-process, and transmits ONLY those fingerprints. The "
+            "file body never leaves the device. Returns a receipt id, a receipt "
+            "URL, calendar attestation counts, and bitcoin_status. A new receipt "
+            "stays pending until the office records a calendar commit. This tool "
+            "does not check Bitcoin. Local stdio only; the hosted endpoint does "
+            "not offer it."
         ),
         "inputSchema": {
             "type": "object",
@@ -1622,12 +1627,15 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_folder",
         "description": (
-            "Anchor a whole folder (a dataset) to the Bitcoin chain via "
-            "Orphograph. Every file is hashed locally into an RFC-6962 Merkle "
-            "tree; ONLY the manifest (relative paths + SHA-256 digests + the "
-            "root) is transmitted — no file body leaves the device. Returns a "
-            "receipt id and a hosted certificate URL; each file stays "
-            "independently verifiable via an inclusion proof."
+            "Submit a folder's Merkle root for an OpenTimestamps Bitcoin "
+            "timestamp via Orphograph. Every file is hashed locally into an "
+            "RFC-6962 Merkle tree; ONLY the manifest (relative paths + SHA-256 "
+            "digests + the root) is transmitted — no file body leaves the device. "
+            "Returns a receipt id and a hosted certificate URL. A new receipt "
+            "stays pending until the office records a calendar commit. This tool "
+            "does not check Bitcoin. Each file stays independently verifiable "
+            "via an inclusion proof. Local stdio only; the hosted endpoint does "
+            "not offer it."
         ),
         "inputSchema": {
             "type": "object",
@@ -1647,12 +1655,14 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_output",
         "description": (
-            "Anchor a string of generated OUTPUT (an AI agent's result, a model "
-            "response, a transcript, any text) to the Bitcoin chain — without "
-            "writing a file first. Hashes the UTF-8 text in-process and transmits "
-            "ONLY the SHA-256/512 fingerprints; the text never leaves the device. "
-            "Use this to prove an exact output existed at a specific time. Returns "
-            "a receipt id, a receipt URL, and calendar attestation counts."
+            "Submit a string of generated output (an agent's result, a model "
+            "response, a transcript, any text) for an OpenTimestamps Bitcoin "
+            "timestamp, without writing a file first. Hashes the UTF-8 text "
+            "in-process and transmits ONLY the SHA-256/512 fingerprints; the text "
+            "never leaves the device. Returns a receipt id, a receipt URL, and "
+            "calendar attestation counts. A new receipt stays pending until the "
+            "office records a calendar commit. This tool does not check Bitcoin. "
+            "Local stdio only; the hosted endpoint does not offer it."
         ),
         "inputSchema": {
             "type": "object",
@@ -1703,12 +1713,14 @@ TOOL_DEFINITIONS = [
         "description": (
             "Look up an existing Orphograph receipt and return what the "
             "office recorded for it: the anchored hashes, the calendar "
-            "attestation counts, and (when available) the time the pin to "
-            "Bitcoin was OBSERVED. This reads the office's record — it does "
-            "NOT independently verify the Bitcoin chain, and the observed "
-            "pin time is not the block's own timestamp. For an independent "
-            "chain check, run the OpenTimestamps client (`ots verify`) "
-            "against the receipt's .ots files. Does not require an API key."
+            "attestation counts, and (when the office has one) the time the "
+            "pin to Bitcoin was OBSERVED. Until that pin is recorded, the "
+            "Bitcoin timestamp is still pending. This reads the office's "
+            "record — it does NOT independently verify the Bitcoin chain, and "
+            "the observed pin time is not the block's own timestamp. For an "
+            "independent chain check, run the OpenTimestamps client "
+            "(`ots verify`) against the receipt's .ots files. Does not require "
+            "an API key. The hosted tool of the same name is public receipts only."
         ),
         "inputSchema": {
             "type": "object",
@@ -1726,7 +1738,8 @@ TOOL_DEFINITIONS = [
         "description": (
             "Walk the parent links of a receipt's edit lineage and verify each "
             "link. Reports anchor-time ordering only — it does not assess content "
-            "similarity, authorship, or whether siblings exist."
+            "similarity, authorship, or whether siblings exist. Local stdio only; "
+            "the hosted endpoint does not offer this tool."
         ),
         "inputSchema": {
             "type": "object",
@@ -1749,7 +1762,8 @@ TOOL_DEFINITIONS = [
         "description": (
             "List the signed-in subscriber's anchored receipts. Requires "
             "ORPHO_API_KEY in the environment. The key is issued from "
-            "https://orphograph.com/account.html."
+            "https://orphograph.com/account.html. Local stdio only; the hosted "
+            "endpoint does not offer this tool and does not accept an API key."
         ),
         "inputSchema": {
             "type": "object",
@@ -1766,14 +1780,15 @@ TOOL_DEFINITIONS = [
     {
         "name": "orphograph_anchor_run",
         "description": (
-            "Anchor every step of an AI agent run under ONE Bitcoin-anchored "
-            "receipt. Each step is hashed locally; only one SHA-256 digest per "
-            "step and the Merkle root are transmitted, never the step text. "
-            "Any single step stays provable on its own with "
-            "orphograph_verify_output. Proves the steps existed by the anchor "
-            "time, not who produced them or that they are correct. Step "
-            "digests are public on the receipt: add a random nonce to short "
-            "or guessable steps."
+            "Submit every step of an AI agent run under one OpenTimestamps "
+            "Bitcoin timestamp. Each step is hashed locally; only one SHA-256 "
+            "digest per step and the Merkle root are transmitted, never the "
+            "step text. Any single step stays provable on its own with "
+            "orphograph_verify_output. A new receipt stays pending until the "
+            "office records a calendar commit. This tool does not check Bitcoin "
+            "and does not show who produced the steps. Step digests are public "
+            "on the receipt: add a random nonce to short or guessable steps. "
+            "Local stdio only; the hosted endpoint does not offer this tool."
         ),
         "inputSchema": {
             "type": "object",
@@ -1804,7 +1819,11 @@ TOOL_DEFINITIONS = [
             "agent RECEIVING the output. Works for single anchors and for "
             "agent runs. Trusts only the anchored hash: for a run, the "
             "manifest is recomputed locally and must match it. Returns "
-            "match true/false, the anchor time, and the reason when false."
+            "match true/false, the office's anchor time, and the reason when "
+            "false. btc_pinned_at_utc is empty while the Bitcoin timestamp is "
+            "still pending. This tool does not check Bitcoin. It accepts text "
+            "or sha256_hex. The hosted tool of the same name accepts only a "
+            "public receipt id and sha256_hex, and only for a single file."
         ),
         "inputSchema": {
             "type": "object",
