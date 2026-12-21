@@ -1168,11 +1168,10 @@ def _verify_bounded_public_receipt(receipt_id: str) -> dict:
                 expected_hash = bytes.fromhex(recorded_hex)
             except (json.JSONDecodeError, KeyError, ValueError, OSError, RecursionError):
                 return missing
-            # Duplicate the directory fd: scandir closes the descriptor it is
-            # given, and it stops at the entry cap instead of listing a huge
-            # directory into memory first.
+            # scandir borrows receipt_fd; the surrounding finally closes it.
+            # Stop at the entry cap instead of listing the entire directory.
             ots_names = []
-            with os.scandir(os.dup(receipt_fd)) as entries:
+            with os.scandir(receipt_fd) as entries:
                 for i, entry in enumerate(entries, 1):
                     if i > _HOSTED_ENTRY_MAX:
                         raise OSError("bounded public lookup entry limit exceeded")
@@ -1246,7 +1245,7 @@ def _verify_open_receipt(receipt_id, root_fd, receipt_fd, missing, public_only) 
                 {"receipt_id": receipt_id, "found": False, "error": "corrupt receipt"})
 
     ots_names = []
-    with os.scandir(os.dup(receipt_fd)) as entries:
+    with os.scandir(receipt_fd) as entries:
         for entry in entries:
             name = entry.name
             if type(name) is str and name.endswith(".ots") and _is_single_path_component(name):
