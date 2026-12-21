@@ -58,7 +58,7 @@
   <p class="mcp-eyebrow">Model Context Protocol</p>
   <h1 class="mcp-h1">An office at the coding assistant's elbow.</h1>
   <p class="mcp-lede">
-    Orphograph offers a local MCP program and separate hosted, read-only MCP endpoints. The local program runs inside your MCP client’s environment. When it anchors a file, it computes SHA-256 and SHA-512 locally and sends only the digests and any label you supply. It does not send the file itself. The tools available locally depend on the release you install.
+    Orphograph offers a local MCP program and separate hosted, read-only MCP endpoints. The local program runs inside your MCP client’s environment. When it anchors a file, it computes SHA-256 and SHA-512 locally and sends only the digests and any label you supply. It does not send the file itself. Folder and run anchors also send metadata manifests. The tools available locally depend on the release you install.
   </p>
 
   <section class="mcp-section" id="hosted-read-only">
@@ -180,11 +180,11 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
         </tr>
         <tr>
           <td>orphograph_anchor_output(text)</td>
-          <td>Hashes assistant output in the local process and anchors the fingerprint — a receipt for what an agent produced, at the moment it produced it. An optional zero-knowledge execution proof may accompany the anchor; it proves a fixed hash-chain procedure ran — not that a specific AI model ran — and the proving key ceremony is development-grade; we do not yet make this claim in any certified sense.</td>
+          <td>Hashes the supplied output locally and submits its fingerprint. The receipt records the submission; it does not establish who produced the output or when. An independently verified Bitcoin proof can show matching bytes existed by a time. A pending receipt is not Bitcoin confirmation. An optional zero-knowledge execution proof may accompany the anchor; it proves a fixed hash-chain procedure ran — not that a specific AI model ran — and the proving key ceremony is development-grade; we do not yet make this claim in any certified sense.</td>
         </tr>
         <tr>
           <td>orphograph_verify_lineage(receipt_id)</td>
-          <td>Walks an edit-lineage chain from the given receipt, re-deriving each parent commitment from the manifests. Reports the order of commitment only — never what changed, when the edit happened, or who made it.</td>
+          <td>Walks an edit-lineage chain from the given receipt, re-deriving each parent commitment from the manifests. Checks the recorded parent links; it does not establish the order or time of submission, what changed, or who made the edit.</td>
         </tr>
         <tr>
           <td>orphograph_verify_receipt(receipt_id)</td>

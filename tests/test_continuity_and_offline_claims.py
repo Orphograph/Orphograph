@@ -35,3 +35,14 @@ def test_offline_verifier_footer_and_scope_do_not_imply_confirmation():
     assert "corresponding file or manifest" in page
     assert "trusted view of the Bitcoin chain" in page
     assert 'src="/verify-js.js?v=5"' in page
+
+
+def test_public_mcp_copy_distinguishes_submission_lineage_and_proof():
+    page = (WEB / "mcp.html").read_text()
+    assert "at the moment it produced it" not in page
+    assert "Reports the order of commitment only" not in page
+    assert "does not establish who produced the output or when" in page
+    assert "does not establish the order or time of submission" in page
+    assert "An independently verified Bitcoin proof can show matching bytes existed by a time." in page
+    assert "A pending receipt is not Bitcoin confirmation." in page
+    assert "Folder and run anchors also send metadata manifests." in page
