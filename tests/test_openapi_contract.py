@@ -262,6 +262,24 @@ class TestOpenapiContract(unittest.TestCase):
                 self.assertEqual(challenge["extensions"]["bazaar"]["info"]["input"]["method"], "POST")
             self.assertFalse((Path(data_dir) / "stub_egress_blocked.jsonl").exists())
 
+    def test_paid_offer_amount_retains_network_specific_string_units(self):
+        per_offer = _schema(self.spec, "X402PaymentRequired")["properties"]["accepts"]["items"]
+        amount = per_offer["properties"]["amount"]
+        self.assertEqual(amount["type"], "string")
+        self.assertIsNotNone(re.fullmatch(amount["pattern"], "10000"))
+        self.assertIsNotNone(re.fullmatch(amount["pattern"], "0.01"))
+
+        # The generic decimal grammar must not loosen EVM atomic-unit amounts.
+        evm = per_offer["if"]["properties"]["network"]["pattern"]
+        atomic = per_offer["then"]["properties"]["amount"]["pattern"]
+        self.assertIsNotNone(re.search(evm, "eip155:8453"))
+        self.assertIsNotNone(re.search(evm, "eip155:84532"))
+        self.assertIsNone(re.search(evm, "xrpl:0"))
+        self.assertIsNotNone(re.fullmatch(atomic, "10000"))
+        self.assertIsNone(re.fullmatch(atomic, "0.01"))
+        for invalid in ("-0.01", "1e-2", ".01", "", "0.01 USDC"):
+            self.assertIsNone(re.fullmatch(amount["pattern"], invalid))
+
     # -- folders: POST /api/anchor_folder, GET /api/verify_folder/{id}
     def test_documented_folder_example_anchors(self):
         self.assertEqual(self.folder_code, 200, self.folder)
