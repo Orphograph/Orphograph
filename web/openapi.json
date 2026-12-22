@@ -398,7 +398,7 @@
         "properties": {
           "x402Version": {"const": 2},
           "resource": {"type": "object", "required": ["url"], "properties": {"url": {"const": "https://orphograph.com/api/anchor/paid"}}},
-          "accepts": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["scheme", "network", "asset", "amount", "payTo", "maxTimeoutSeconds"], "properties": {"scheme": {"const": "exact"}, "network": {"type": "string"}, "asset": {"type": "string"}, "amount": {"type": "string", "pattern": "^[0-9]+$"}, "payTo": {"type": "string"}, "maxTimeoutSeconds": {"type": "integer"}, "extra": {"type": "object"}}}},
+          "accepts": {"type": "array", "minItems": 1, "items": {"type": "object", "required": ["scheme", "network", "asset", "amount", "payTo", "maxTimeoutSeconds"], "properties": {"scheme": {"const": "exact"}, "network": {"type": "string"}, "asset": {"type": "string"}, "amount": {"type": "string", "pattern": "^[0-9]+([.][0-9]+)?$", "description": "Amount in the units of the offered network and asset. EVM offers use integer atomic units; issued-currency offers can use a decimal value."}, "payTo": {"type": "string"}, "maxTimeoutSeconds": {"type": "integer"}, "extra": {"type": "object"}}, "if": {"properties": {"network": {"pattern": "^eip155:"}}}, "then": {"properties": {"amount": {"pattern": "^[0-9]+$"}}}}},
           "extensions": {"type": "object", "required": ["bazaar"], "properties": {"bazaar": {"type": "object", "required": ["info", "schema"], "properties": {"info": {"type": "object"}, "schema": {"type": "object"}}}}}
         }
       },
