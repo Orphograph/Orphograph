@@ -84,11 +84,11 @@
 
   <section class="cert-scope">
     <div class="scope-col scope-proves">
-      <h2>What this certifies</h2>
+      <h2>What you can verify</h2>
       <ul>
-        <li>This dataset, its license/consent documents, and its acquisition log all existed in this exact form by the anchored date.</li>
-        <li>No file has been added, removed, or modified since — any change alters the Merkle root.</li>
-        <li>Each file is independently verifiable below, without re-disclosing the rest of the set.</li>
+        <li>A matching inclusion proof ties the checked file to the recorded manifest.</li>
+        <li>A Bitcoin time bound requires an independently verified, completed proof for this root. A pending proof does not establish a Bitcoin time bound.</li>
+        <li>Neither check monitors later edits or shows that a file was never changed. A file can be checked without sharing the rest of the set.</li>
       </ul>
     </div>
     <div class="scope-col scope-limits">
@@ -98,7 +98,7 @@
         <li>That the acquisition log is truthful or complete.</li>
         <li>Authorship of any file.</li>
       </ul>
-      <p class="muted small">Corroborating evidence of integrity and time — not a license, not ownership.</p>
+      <p class="muted small">A manifest match is not a license or evidence of ownership.</p>
     </div>
   </section>
 
@@ -215,7 +215,7 @@
   </small>
 </footer>
 
-<script src="/certificate.js?v=8"></script>
+<script src="/certificate.js?v=9"></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>
 </html>

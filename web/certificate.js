@@ -490,7 +490,7 @@ async function main() {
 
   // Header
   $("#dataset-name").textContent = rec.client_label || "(unnamed dataset)";
-  renderTimePairInto($("#anchored"), "Anchored", rec.created_at);
+  renderTimePairInto($("#anchored"), "Recorded by Orphograph", rec.created_at);
 
   // Summary
   $("#total-files").textContent = String(rec.leaf_count != null ? rec.leaf_count : leaves.length);
