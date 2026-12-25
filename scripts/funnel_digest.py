@@ -38,7 +38,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "server"))
 
-from funnel_rollup import FUNNEL_EVENTS, rollup as rollup_funnel
+from funnel_rollup import (FUNNEL_EVENTS, read_snapshot, retained_from,
+                           rollup as rollup_funnel, rollup_snapshot, window_complete)
 
 DATA_DIR = REPO / "data"
 EVENTS_PATH = DATA_DIR / "events.jsonl"
@@ -84,8 +85,8 @@ def _daily_dates(now_utc: _dt.datetime):
 
 def _compacted_note(kept_from: str) -> str:
     return (f"Note: the ledger was compacted to stay under its size cap. Rows "
-            f"before {kept_from} are no longer held, so any window reaching "
-            "past that time is a lower bound, not a full count.")
+            f"before the declared retention boundary {kept_from} may be missing, so "
+            "a window extending before it is a lower bound, not a full count.")
 
 
 def _kept_from(events_path: pathlib.Path) -> str | None:
@@ -110,6 +111,36 @@ def _rollup(
     return totals, per_day, scanned
 
 
+def _retention_marker(kept_from: str | None, marker_present: bool) -> dict | None:
+    return {"oldest_kept_ts": kept_from} if marker_present or kept_from is not None else None
+
+
+def _daily_coverage(day: str, partial: bool, marker: dict | None, now_utc: _dt.datetime) -> tuple[str, bool]:
+    """Return label and whether recorded counts cover the day's report interval."""
+    suffix = " (partial UTC day)" if partial else ""
+    if marker is None:
+        return suffix, True
+    boundary = retained_from(marker)
+    day_start = _dt.datetime.combine(_dt.date.fromisoformat(day), _dt.time(), tzinfo=_dt.timezone.utc)
+    start = max(day_start, now_utc - _dt.timedelta(days=7))
+    end = min(day_start + _dt.timedelta(days=1), now_utc)
+    if boundary is None:
+        return suffix + " (retention unknown)", False
+    if start >= boundary:
+        return suffix, True
+    if end <= boundary:
+        return suffix + " (before retained coverage)", False
+    return suffix + " (partial retained day)", False
+
+
+def _retention_note(marker: dict | None, kept_from: str | None) -> str | None:
+    if marker is None:
+        return None
+    if retained_from(marker) is None:
+        return "Retention boundary unknown after ledger compaction; counts are retained lower bounds, not full-window totals."
+    return _compacted_note(kept_from)
+
+
 def _format_text_body(
     now_utc: _dt.datetime,
     totals_7d: dict[str, int],
@@ -117,10 +148,14 @@ def _format_text_body(
     totals_30d: dict[str, int],
     events_scanned: int | None,
     kept_from: str | None = None,
+    marker_present: bool = False,
 ) -> str:
+    marker = _retention_marker(kept_from, marker_present)
+    complete_7d = window_complete(marker, now_utc - _dt.timedelta(days=7))
+    complete_30d = window_complete(marker, now_utc - _dt.timedelta(days=30))
     rates_7d = {
-        "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]),
-        "anchored_to_checkout": _rate(totals_7d["checkout_clicked"], totals_7d["file_anchored"]),
+        "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]) if complete_7d else None,
+        "anchored_to_checkout": _rate(totals_7d["checkout_clicked"], totals_7d["file_anchored"]) if complete_7d else None,
     }
 
     lines: list[str] = []
@@ -135,6 +170,8 @@ def _format_text_body(
         lines.append("Source unavailable: counts and ratios not measured.")
         lines.append("Paid conversion is not measured; checkout return events do not confirm payment.")
         return "\n".join(lines) + "\n"
+    if not complete_7d:
+        lines.append("7-day retained counts (lower bound); full-window ratios not measured.")
     lines.append(f"  Drop zone visible: {totals_7d['drop_zone_visible']}")
     lines.append(
         f"  File anchored:     {totals_7d['file_anchored']}  "
@@ -150,16 +187,22 @@ def _format_text_body(
     lines.append("Daily series:")
     for day, partial in _daily_dates(now_utc):
         row = per_day_7d.get(day, {e: 0 for e in FUNNEL_EVENTS})
+        suffix, complete_day = _daily_coverage(day, partial, marker, now_utc)
+        if not complete_day and not any(row.values()):
+            lines.append(f"  {day}  not measured{suffix}")
+            continue
         lines.append(
             f"  {day}  visible={row['drop_zone_visible']}  "
             f"anchored={row['file_anchored']}  "
             f"checkout={row['checkout_clicked']}  "
             f"returns={row['checkout_returned_success']}"
-            + (" (partial UTC day)" if partial else "")
+            + suffix + (" (retained lower bound)" if not complete_day else "")
         )
     lines.append("")
     lines.append("30-day totals for context:")
     lines.append(_window_label(now_utc, 30))
+    if not complete_30d:
+        lines.append("30-day retained counts (lower bound); full-window counts not measured.")
     lines.append(f"  Drop zone visible: {totals_30d['drop_zone_visible']}")
     lines.append(f"  File anchored:     {totals_30d['file_anchored']}")
     lines.append(f"  Checkout clicked:  {totals_30d['checkout_clicked']}")
@@ -167,8 +210,9 @@ def _format_text_body(
     lines.append("")
     lines.append("─" * 32)
     lines.append(f"Source: data/events.jsonl on the Fly machine ({events_scanned} lines scanned)")
-    if kept_from:
-        lines.append(_compacted_note(kept_from))
+    note = _retention_note(marker, kept_from)
+    if note:
+        lines.append(note)
     return "\n".join(lines) + "\n"
 
 
@@ -179,10 +223,14 @@ def _format_html_body(
     totals_30d: dict[str, int],
     events_scanned: int | None,
     kept_from: str | None = None,
+    marker_present: bool = False,
 ) -> str:
+    marker = _retention_marker(kept_from, marker_present)
+    complete_7d = window_complete(marker, now_utc - _dt.timedelta(days=7))
+    complete_30d = window_complete(marker, now_utc - _dt.timedelta(days=30))
     rates_7d = {
-        "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]),
-        "anchored_to_checkout": _rate(totals_7d["checkout_clicked"], totals_7d["file_anchored"]),
+        "visible_to_anchored": _rate(totals_7d["file_anchored"], totals_7d["drop_zone_visible"]) if complete_7d else None,
+        "anchored_to_checkout": _rate(totals_7d["checkout_clicked"], totals_7d["file_anchored"]) if complete_7d else None,
     }
 
     def _row(label: str, count: int, rate_label: str = "", rate_val: float | None = None) -> str:
@@ -202,14 +250,13 @@ def _format_html_body(
     daily_rows: list[str] = []
     for day, partial in _daily_dates(now_utc):
         row = per_day_7d.get(day, {e: 0 for e in FUNNEL_EVENTS})
+        suffix, complete_day = _daily_coverage(day, partial, marker, now_utc)
+        show_counts = complete_day or any(row.values())
+        cells = "".join(f'<td style="padding:3px 10px;text-align:right;">{row[e] if show_counts else "not measured"}</td>' for e in FUNNEL_EVENTS)
         daily_rows.append(
             "<tr>"
-            f"<td style=\"padding:3px 10px;font-family:monospace;\">{day}{' (partial UTC day)' if partial else ''}</td>"
-            f"<td style=\"padding:3px 10px;text-align:right;\">{row['drop_zone_visible']}</td>"
-            f"<td style=\"padding:3px 10px;text-align:right;\">{row['file_anchored']}</td>"
-            f"<td style=\"padding:3px 10px;text-align:right;\">{row['checkout_clicked']}</td>"
-            f"<td style=\"padding:3px 10px;text-align:right;\">{row['checkout_returned_success']}</td>"
-            "</tr>"
+            f'<td style="padding:3px 10px;font-family:monospace;">{day}{suffix}{" (retained lower bound)" if not complete_day and show_counts else ""}</td>'
+            + cells + "</tr>"
         )
 
     html = []
@@ -226,6 +273,8 @@ def _format_html_body(
         html.append("<p>Source unavailable: counts and ratios not measured.</p>")
         html.append("<p>Paid conversion is not measured; checkout return events do not confirm payment.</p></div>")
         return "".join(html)
+    if not complete_7d:
+        html.append("<p>7-day retained counts (lower bound); full-window ratios not measured.</p>")
     html.append("<table style=\"border-collapse:collapse;width:100%;\">")
     html.append(_row("Drop zone visible", totals_7d["drop_zone_visible"]))
     html.append(_row("File anchored", totals_7d["file_anchored"], "visible &rarr; anchored", rates_7d["visible_to_anchored"]))
@@ -250,6 +299,8 @@ def _format_html_body(
 
     html.append("<h3 style=\"margin:20px 0 6px 0;\">30-day totals for context</h3>")
     html.append(f"<p>{_window_label(now_utc, 30)}</p>")
+    if not complete_30d:
+        html.append("<p>30-day retained counts (lower bound); full-window counts not measured.</p>")
     html.append("<table style=\"border-collapse:collapse;width:100%;\">")
     html.append(_row("Drop zone visible", totals_30d["drop_zone_visible"]))
     html.append(_row("File anchored", totals_30d["file_anchored"]))
@@ -262,10 +313,9 @@ def _format_html_body(
         f"Source: data/events.jsonl on the Fly machine ({events_scanned} lines scanned)."
         "</p>"
     )
-    if kept_from:
-        html.append("<p style=\"color:#b45309;font-size:12px;\">"
-                    + _compacted_note(kept_from).replace("&", "&amp;").replace("<", "&lt;")
-                    + "</p>")
+    note = _retention_note(marker, kept_from)
+    if note:
+        html.append("<p style=\"color:#b45309;font-size:12px;\">" + _html.escape(note) + "</p>")
     html.append("</div>")
     return "".join(html)
 
@@ -308,15 +358,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 0
 
-    totals_7d, per_day_7d, scanned_7d = _rollup(EVENTS_PATH, now_utc, window_days=7)
-    totals_30d, _per_day_30d, scanned_30d = _rollup(EVENTS_PATH, now_utc, window_days=30)
-    # `scanned` is reported from the 30-day rollup since it scans every
-    # line in events.jsonl regardless of window (the 7-day pass scans the
-    # same file but the 30-day window is the broader, more accurate count
-    # for the "lines scanned" footer).
+    snapshot = read_snapshot(EVENTS_PATH)
+    totals_7d, per_day_7d, scanned_7d, _ = rollup_snapshot(snapshot, now_utc, 7)
+    totals_30d, _per_day_30d, scanned_30d, marker = rollup_snapshot(snapshot, now_utc, 30)
     events_scanned = (None if scanned_7d is None or scanned_30d is None
-                      else max(scanned_7d, scanned_30d))
-    kept_from = _kept_from(EVENTS_PATH)
+                      else scanned_30d)
+    kept_from = marker.get("oldest_kept_ts") if marker else None
 
     subject = f"Orphograph weekly funnel digest — week ending {week_ending.isoformat()}"
     text_body = _format_text_body(
@@ -326,6 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         totals_30d=totals_30d,
         events_scanned=events_scanned,
         kept_from=kept_from,
+        marker_present=marker is not None,
     )
     html_body = _format_html_body(
         now_utc=now_utc,
@@ -334,6 +382,7 @@ def main(argv: list[str] | None = None) -> int:
         totals_30d=totals_30d,
         events_scanned=events_scanned,
         kept_from=kept_from,
+        marker_present=marker is not None,
     )
 
     if args.dry_run:

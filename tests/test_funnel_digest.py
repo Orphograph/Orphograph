@@ -187,6 +187,68 @@ class TestWindowAndRateParity(unittest.TestCase):
             self.assertEqual(totals, self.zeros)
             self.assertEqual(days, {})
 
+    def test_retained_windows_and_daily_observation_state(self):
+        # A retention marker inside 7d invalidates the 7d ratios even when
+        # the retained subset has nonzero denominators. A marker between
+        # 7d and 30d invalidates only the broader window.
+        counts = dict(self.zeros, drop_zone_visible=2, file_anchored=1)
+        data = {"2026-12-25": counts}
+        for stamp, present, full7, full30 in (
+            (None, False, True, True),
+            ("2026-12-18T21:00:00Z", True, True, False),
+            ("2026-12-15T00:00:00Z", True, True, False),
+            ("2026-12-23T21:00:00Z", True, False, False),
+            (None, True, False, False),
+            ("not-a-date", True, False, False),
+            ("2026-12-15T00:00:00", True, False, False),
+            ("0001-01-01T00:00:00+01:00", True, False, False),
+        ):
+            with self.subTest(stamp=stamp,present=present):
+                kw = dict(now_utc=self.now, totals_7d=counts, per_day_7d=data,
+                          totals_30d=counts, events_scanned=3, kept_from=stamp, marker_present=present)
+                for fmt in (self.mod._format_text_body, self.mod._format_html_body):
+                    body = fmt(**kw)
+                    self.assertEqual("50.0%" in body, full7)
+                    self.assertEqual("7-day retained counts (lower bound)" in body, not full7)
+                    self.assertEqual("30-day retained counts (lower bound)" in body, not full30)
+                    self.assertIn("Paid conversion is not measured", body)
+                    if not full7:
+                        self.assertNotIn("2026-12-19  visible=0", body)
+                        self.assertIn("not measured", body)
+                        self.assertIn("lower bound", body)
+                    if present and stamp == "2026-12-23T21:00:00Z":
+                        self.assertIn("partial retained day", body)
+                        retained = fmt(**{**kw, "per_day_7d": {"2026-12-23": counts}})
+                        self.assertIn("retained lower bound", retained)
+
+    def test_dry_run_uses_one_snapshot_across_atomic_replace(self):
+        import contextlib
+        import io
+        from unittest.mock import patch
+        observed = []
+        class FrozenDateTime(_dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return self.now.astimezone(tz) if tz else self.now.replace(tzinfo=None)
+        with tempfile.TemporaryDirectory() as td:
+            path = pathlib.Path(td) / "events.jsonl"
+            path.write_text(json.dumps({"event": "file_anchored", "ts": "2026-12-24T21:00:00Z"}) + "\n")
+            replacement = pathlib.Path(td) / "next.jsonl"
+            replacement.write_text(json.dumps({"event":"_compacted", "oldest_kept_ts":"2026-12-25T20:00:00Z"}) + "\n")
+            real_open = pathlib.Path.open
+            def opened(obj, *args, **kw):
+                f = real_open(obj, *args, **kw)
+                if obj == path:
+                    observed.append(1)
+                    if len(observed) == 1:
+                        replacement.replace(path)
+                return f
+            with patch.object(self.mod, "EVENTS_PATH", path), patch.object(self.mod, "FOUNDER_EMAIL", "fixture@example.test"), patch.object(self.mod._dt, "datetime", FrozenDateTime), patch.object(pathlib.Path, "open", opened), contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(self.mod.main(["--dry-run"]), 0)
+            self.assertEqual(observed, [1])
+            self.assertEqual(out.getvalue().count("File anchored:     1"), 2)
+            self.assertNotIn("ledger was compacted", out.getvalue())
+
     def test_midnight_has_seven_full_dates(self):
         midnight = self.now.replace(hour=0)
         rows = list(self.mod._daily_dates(midnight))
