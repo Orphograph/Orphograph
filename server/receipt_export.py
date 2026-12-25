@@ -14,7 +14,13 @@ import os
 import re
 import sys
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
+
+try:
+    from engine import _open_contained_dir, _read_regular_at
+except ImportError:  # package-style caller
+    from server.engine import _open_contained_dir, _read_regular_at
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("ORPHO_DATA_DIR", str(ROOT / "data") if (ROOT / "data").is_dir() else str(ROOT)))
@@ -78,9 +84,77 @@ def public_receipt_view(data: dict, *, owner_view: bool, keep_source: bool = Fal
     return out
 
 
-def _has_renewal_records(receipt_dir: Path) -> bool:
-    rd = receipt_dir / "renewal"
-    return rd.is_dir() and any(rd.glob("*.json"))
+@contextmanager
+def _export_dir(receipt_id: str):
+    """Borrow the configured store fd and open the receipt without following links.
+
+    The root may be a configured mount/symlink, just as the verifier permits.
+    All children are opened relative to descriptors, never re-resolved by path.
+    """
+    if not isinstance(receipt_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", receipt_id):
+        yield None
+        return
+    try:
+        root_fd = os.open(RECEIPTS_DIR, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    except OSError:
+        yield None
+        return
+    try:
+        try:
+            receipt_fd = _open_contained_dir(root_fd, receipt_id)
+        except OSError:
+            yield None
+            return
+        try:
+            yield receipt_fd
+        finally:
+            os.close(receipt_fd)
+    finally:
+        os.close(root_fd)
+
+
+def _json_record(raw: bytes) -> dict:
+    record = json.loads(raw)
+    if type(record) is not dict:
+        raise ValueError("receipt or manifest must be a JSON object")
+    return record
+
+
+def _identity_matches(data: dict, expected: dict | None, receipt_id: str, owner_view: bool) -> bool:
+    """Revalidate the already-authorized identity on the actual export record.
+
+    The route's prior verifier read does not authorize a different record if
+    the directory or receipt.json was replaced between the gate and export.
+    Do not compare evolving proof status or renewal fields.
+    """
+    if expected is None:
+        return True  # trusted local callers; HTTP always supplies the gate record
+    return (expected.get("receipt_id") == receipt_id
+            and data.get("receipt_id", receipt_id) == receipt_id
+            and data.get("hash_hex") == expected.get("hash_hex")
+            and data.get("created_at") == expected.get("created_at")
+            and data.get("private", False) is owner_view
+            and expected.get("private", False) is owner_view
+            and (not owner_view or data.get("owner_id") == expected.get("owner_id")))
+
+
+def _names_at(fd: int, suffix: str) -> list[str]:
+    # Like engine's verifier, scandir borrows the descriptor. Opening each
+    # name via the existing regular-file helper rejects symlinks and FIFOs.
+    with os.scandir(fd) as entries:
+        return sorted(e.name for e in entries if e.name.endswith(suffix))
+
+
+def _renewal_members(fd: int) -> list[tuple[str, bytes]]:
+    try:
+        renewal_fd = _open_contained_dir(fd, "renewal")
+    except FileNotFoundError:
+        return []
+    try:
+        return [(name, _read_regular_at(renewal_fd, name))
+                for name in _names_at(renewal_fd, ".json")]
+    finally:
+        os.close(renewal_fd)
 
 
 # A folder manifest's own schema (merkle.MerkleTree.manifest() plus the two
@@ -145,104 +219,68 @@ def redact_manifest_paths(manifest: dict) -> dict:
     return manifest_view(manifest, redact_paths=True)
 
 
-def export_zip(receipt_id: str, *, owner_view: bool = False) -> tuple[bytes | None, str | None]:
-    """Export a receipt as a ZIP file containing receipt.json + 5 .ots proofs.
+def export_zip(receipt_id: str, *, owner_view: bool = False,
+               expected_identity: dict | None = None) -> tuple[bytes | None, str | None]:
+    """Export a receipt and its available local proof files, without following links.
 
-    Returns (zip_bytes, None) on success.
-    Returns (None, "not_found") if the receipt directory or receipt.json
-    is absent.
-    Returns (None, "broken") if the receipt exists but we couldn't build
-    the zip (disk error, malformed file, etc.) — caller should surface 500.
+    Return (zip_bytes, None), (None, NOT_FOUND), or (None, BROKEN). No partial
+    bundle is returned if an existing member is unreadable or non-regular.
     """
-    if not isinstance(receipt_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", receipt_id):
-        return None, NOT_FOUND
-    # Check the resolved path as well as the identifier: a valid-looking
-    # receipt directory must not be a symlink escaping the receipt store.
-    base_path = os.path.realpath(RECEIPTS_DIR)
-    fullpath = os.path.realpath(os.path.join(base_path, receipt_id))
-    if not fullpath.startswith(base_path + os.sep):
-        return None, NOT_FOUND
-    receipt_dir = Path(fullpath)
-
-    if not receipt_dir.is_dir():
-        return None, NOT_FOUND
-    receipt_json = receipt_dir / "receipt.json"
-    if not receipt_json.exists():
-        return None, NOT_FOUND
-
-    try:
-        data = json.loads(receipt_json.read_text())
-    except (OSError, json.JSONDecodeError) as e:
-        sys.stderr.write(f"[receipt_export] corrupt receipt {receipt_id}: {e}\n")
-        return None, BROKEN
-    buf = io.BytesIO()
-    try:
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-            view = public_receipt_view(data, owner_view=owner_view,
-                                       keep_source=_has_renewal_records(receipt_dir))
-            zf.writestr("receipt.json", json.dumps(view, indent=2))
-            # Folder/lineage anchors: the manifest is part of the verifiable
-            # bundle (offline lineage walking needs it — design §3). Absent
-            # for single-file receipts; included only when present. Paths are
-            # owner-only unless the owner published them (`paths_public`),
-            # the same rule the folder verify route applies.
-            manifest_json = receipt_dir / "manifest.json"
-            if manifest_json.exists():
-                manifest = json.loads(manifest_json.read_text())
-                redact = not (owner_view or data.get("paths_public"))
-                projected = manifest_view(manifest, redact_paths=redact)
-                # Preserve the original bytes when projection changes nothing:
-                # renewal records may commit the raw manifest digest.
-                payload = (manifest_json.read_bytes() if projected == manifest else
-                           json.dumps(projected, indent=2).encode("utf-8"))
-                zf.writestr("manifest.json", payload)
-            for ots_file in sorted(receipt_dir.glob("*.ots")):
-                zf.write(ots_file, arcname=ots_file.name)
-            # Renewal records. Without these the bundle is NOT self-sufficient:
-            # verify_renewal.py ships in the same download and treats a
-            # missing batch block as a hard failure, so a customer who had
-            # renewed would export a bundle that our own verifier could not
-            # check the renewals from. The records are small JSON and each
-            # carries its own inclusion proof.
-            renewal_dir = receipt_dir / "renewal"
-            if renewal_dir.is_dir():
-                for rec in sorted(renewal_dir.glob("*.json")):
-                    zf.write(rec, arcname=f"renewal/{rec.name}")
-    except (OSError, zipfile.BadZipFile, json.JSONDecodeError) as e:
-        sys.stderr.write(f"[receipt_export] could not build zip for {receipt_id}: {e}\n")
-        return None, BROKEN
-
-    return buf.getvalue(), None
+    with _export_dir(receipt_id) as receipt_fd:
+        if receipt_fd is None:
+            return None, NOT_FOUND
+        try:
+            try:
+                raw = _read_regular_at(receipt_fd, "receipt.json")
+            except FileNotFoundError:
+                return None, NOT_FOUND
+            data = _json_record(raw)
+            if not _identity_matches(data, expected_identity, receipt_id, owner_view):
+                return None, NOT_FOUND
+            renewals = _renewal_members(receipt_fd)
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+                view = public_receipt_view(data, owner_view=owner_view, keep_source=bool(renewals))
+                zf.writestr("receipt.json", json.dumps(view, indent=2))
+                # Parse and preserve the SAME manifest bytes. A second read
+                # could otherwise export a revision different from the projection.
+                try:
+                    manifest_raw = _read_regular_at(receipt_fd, "manifest.json")
+                except FileNotFoundError:
+                    manifest_raw = None
+                if manifest_raw is not None:
+                    manifest = _json_record(manifest_raw)
+                    redact = not (owner_view or data.get("paths_public"))
+                    projected = manifest_view(manifest, redact_paths=redact)
+                    payload = (manifest_raw if projected == manifest else
+                               json.dumps(projected, indent=2).encode("utf-8"))
+                    zf.writestr("manifest.json", payload)
+                for name in _names_at(receipt_fd, ".ots"):
+                    zf.writestr(name, _read_regular_at(receipt_fd, name))
+                for name, raw_renewal in renewals:
+                    zf.writestr(f"renewal/{name}", raw_renewal)
+            return buf.getvalue(), None
+        except (OSError, zipfile.BadZipFile, ValueError, UnicodeError, RecursionError, TypeError) as e:
+            sys.stderr.write(f"[receipt_export] could not build zip for {receipt_id}: {type(e).__name__}\n")
+            return None, BROKEN
 
 
-def export_readable_json(receipt_id: str, *, owner_view: bool = False) -> tuple[dict | None, str | None]:
-    """Export receipt as a human-readable summary dict.
-
-    Returns (summary_dict, None) on success.
-    Returns (None, "not_found") if receipt absent.
-    Returns (None, "broken") if receipt exists but is corrupt — caller
-    should surface 500 + log so the founder sees the data-integrity event.
-    """
-    if not isinstance(receipt_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", receipt_id):
-        return None, NOT_FOUND
-    # Check the resolved path as well as the identifier: a valid-looking
-    # receipt directory must not be a symlink escaping the receipt store.
-    base_path = os.path.realpath(RECEIPTS_DIR)
-    fullpath = os.path.realpath(os.path.join(base_path, receipt_id))
-    if not fullpath.startswith(base_path + os.sep):
-        return None, NOT_FOUND
-    receipt_dir = Path(fullpath)
-    receipt_json = receipt_dir / "receipt.json"
-
-    if not receipt_json.exists():
-        return None, NOT_FOUND
-
-    try:
-        with receipt_json.open() as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError) as e:
-        sys.stderr.write(f"[receipt_export] corrupt receipt {receipt_id}: {e}\n")
-        return None, BROKEN
+def export_readable_json(receipt_id: str, *, owner_view: bool = False,
+                         expected_identity: dict | None = None) -> tuple[dict | None, str | None]:
+    """Export a human-readable summary from one contained regular receipt record."""
+    with _export_dir(receipt_id) as receipt_fd:
+        if receipt_fd is None:
+            return None, NOT_FOUND
+        try:
+            raw = _read_regular_at(receipt_fd, "receipt.json")
+            data = _json_record(raw)
+            if not _identity_matches(data, expected_identity, receipt_id, owner_view):
+                return None, NOT_FOUND
+        except FileNotFoundError:
+            return None, NOT_FOUND
+        except (OSError, ValueError, UnicodeError, RecursionError, TypeError) as e:
+            sys.stderr.write(f"[receipt_export] corrupt receipt {receipt_id}: {type(e).__name__}\n")
+            return None, BROKEN
 
     return {
         **public_receipt_view(data, owner_view=owner_view),  # no `source`: not a verifier input

@@ -106,6 +106,73 @@ class TestReceiptExport(unittest.TestCase):
         zipped, err = self.rx.export_zip("does_not_exist_0000")
         self.assertEqual(err, self.rx.NOT_FOUND)
 
+    def test_export_uses_already_authorized_identity(self):
+        path = Path(self.rx.RECEIPTS_DIR) / self.rid_ok / "receipt.json"
+        public = json.loads(path.read_text())
+        public["private"] = False
+        for export in (self.rx.export_zip, self.rx.export_readable_json):
+            with self.subTest(export=export.__name__):
+                path.write_text(json.dumps(public))
+                self.assertIsNone(export(self.rid_ok, expected_identity=public)[1])
+                # Simulate the record changing after the route gated it.
+                private = dict(public, private=True, owner_id="synthetic-owner")
+                path.write_text(json.dumps(private))
+                self.assertEqual(export(self.rid_ok, expected_identity=public), (None, self.rx.NOT_FOUND))
+                self.assertIsNone(export(self.rid_ok, owner_view=True, expected_identity=private)[1])
+                path.write_text(json.dumps(dict(private, owner_id="different-fixture-owner")))
+                self.assertEqual(export(self.rid_ok, owner_view=True, expected_identity=private), (None, self.rx.NOT_FOUND))
+                path.write_text(json.dumps(dict(public, hash_hex="b" * 64)))
+                self.assertEqual(export(self.rid_ok, expected_identity=public), (None, self.rx.NOT_FOUND))
+
+    def test_present_nonregular_receipt_record_is_broken(self):
+        directory = Path(self.rx.RECEIPTS_DIR) / self.rid_ok
+        target = Path(self._tmp.name) / "neighbor.json"
+        target.write_text('{"receipt_id":"neighbor-fixture"}')
+        path = directory / "receipt.json"
+        for invalid in ("symlink", "dangling", "directory", "fifo"):
+            with self.subTest(invalid=invalid):
+                path.unlink(missing_ok=True)
+                if invalid == "symlink": path.symlink_to(target)
+                elif invalid == "dangling": path.symlink_to(target.with_name("absent"))
+                elif invalid == "directory": path.mkdir()
+                else: os.mkfifo(path)
+                try:
+                    if invalid == "fifo":
+                        # A regression must fail quickly, never block the whole suite.
+                        import subprocess
+                        proc = subprocess.run([sys.executable, "-B", "-c",
+                            "import receipt_export as r; "
+                            "assert r.export_zip('r_ok123') == (None,r.BROKEN); "
+                            "assert r.export_readable_json('r_ok123') == (None,r.BROKEN)"],
+                            cwd=ROOT / "server", capture_output=True, text=True, timeout=10)
+                        self.assertEqual(proc.returncode, 0, proc.stderr)
+                    else:
+                        for export in (self.rx.export_zip, self.rx.export_readable_json):
+                            self.assertEqual(export(self.rid_ok), (None, self.rx.BROKEN))
+                finally:
+                    if invalid == "directory": path.rmdir()
+                    else: path.unlink()
+        for export in (self.rx.export_zip, self.rx.export_readable_json):
+            self.assertEqual(export(self.rid_ok), (None, self.rx.NOT_FOUND))
+
+    def test_zip_never_follows_optional_member_or_renewal_directory(self):
+        directory = Path(self.rx.RECEIPTS_DIR) / self.rid_ok
+        target = Path(self._tmp.name) / "neighbor.json"
+        target.write_text('{"fixture":"OUTSIDE"}')
+        for name in ("manifest.json", "outside.ots", "renewal/001.json", "renewal"):
+            path = directory / name
+            if name.startswith("renewal/"):
+                path.parent.mkdir()
+            try:
+                path.symlink_to(target)
+                self.assertEqual(self.rx.export_zip(self.rid_ok), (None, self.rx.BROKEN))
+                self.assertIsNone(self.rx.export_readable_json(self.rid_ok)[1])
+            finally:
+                path.unlink()
+                if name.startswith("renewal/"):
+                    path.parent.rmdir()
+        self.assertIsNone(self.rx.export_zip(self.rid_ok)[1])
+
     # ── export_readable_json ────────────────────────────────────────────
 
     def test_summary_success(self):
