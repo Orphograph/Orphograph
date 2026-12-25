@@ -266,6 +266,190 @@ class TestFunnelEndpointTokenSet(unittest.TestCase):
                 path.write_text(original, encoding="utf-8")
 
 
+    def test_missing_corrupt_and_empty_source_are_distinct(self):
+        path = _events_path_in(Path(self._tmp.name))
+        original = path.read_bytes()
+        valid = json.dumps({"event": "drop_zone_visible", "ts": datetime.now(timezone.utc).isoformat()}).encode()
+        cases = [
+            None, b"\xff", b"{invalid", b"[]", b"{}",
+            valid + b"\n" + b"{invalid",
+            b'{"event":"file_anchored","ts":"not-a-date"}',
+            b'{"event":"file_anchored","ts":"2026-12-25T17:00:00"}',
+            b'{"event":"file_anchored","ts":"0001-01-01T00:00:00+01:00"}',
+        ]
+        try:
+            for payload in cases:
+                with self.subTest(payload=payload):
+                    if payload is None:
+                        path.unlink(missing_ok=True)
+                    else:
+                        path.write_bytes(payload)
+                    status, body, _ = _get(self._base, "/api/founder/funnel",
+                                           headers={"X-Orpho-Founder": self.TOKEN})
+                    self.assertEqual(status, 503)
+                    data = json.loads(body)
+                    self.assertFalse(data["source_available"])
+                    self.assertFalse(data["window_complete"])
+                    self.assertIsNone(data["events_scanned"])
+                    self.assertTrue(all(v is None for v in data["totals_30d"].values()))
+                    self.assertTrue(all(v is None for v in data["rates_30d_pct"].values()))
+                    self.assertEqual(data["series_by_day"], [])
+                    self.assertIn("browser return events are not payments",
+                                  data["unmeasured_reason"]["checkout_to_paid"])
+            path.write_bytes(b"")
+            status, body, _ = _get(self._base, "/api/founder/funnel",
+                                   headers={"X-Orpho-Founder": self.TOKEN})
+            self.assertEqual(status, 200)
+            data = json.loads(body)
+            self.assertTrue(data["source_available"])
+            self.assertTrue(data["window_complete"])
+            self.assertEqual(data["events_scanned"], 0)
+            self.assertTrue(all(v == 0 for v in data["totals_30d"].values()))
+            self.assertTrue(all(v is None for v in data["rates_30d_pct"].values()))
+        finally:
+            path.write_bytes(original)
+
+    def test_founder_rollup_uses_same_utc_window_as_digest(self):
+        path = _events_path_in(Path(self._tmp.name))
+        original = path.read_bytes()
+        now = datetime.now(timezone.utc)
+        past = now - timedelta(days=1)
+        samples = [
+            {"event": "drop_zone_visible", "ts": past.isoformat()},
+            {"event": "file_anchored", "ts": past.astimezone(timezone(timedelta(hours=13))).isoformat()},
+            {"event": "checkout_clicked", "ts": (now + timedelta(days=1)).isoformat()},
+            {"event": "checkout_returned_success", "ts": (now - timedelta(days=31)).isoformat()},
+        ]
+        try:
+            path.write_text("".join(json.dumps(row) + "\n" for row in samples))
+            status, body, _ = _get(self._base, "/api/founder/funnel", headers={"X-Orpho-Founder": self.TOKEN})
+            self.assertEqual(status, 200)
+            data = json.loads(body)
+            self.assertTrue(data["source_available"])
+            self.assertEqual(data["totals_30d"], {"drop_zone_visible": 1, "file_anchored": 1,
+                                                       "checkout_clicked": 0, "checkout_returned_success": 0})
+            self.assertEqual(data["series_by_day"], [{"date": past.date().isoformat(),
+                "drop_zone_visible": 1, "file_anchored": 1, "checkout_clicked": 0, "checkout_returned_success": 0}])
+            self.assertEqual(data["rates_30d_pct"]["visible_to_anchored"], 100.0)
+            self.assertEqual(data["rates_30d_pct"]["anchored_to_checkout"], 0.0)
+            self.assertIsNone(data["rates_30d_pct"]["checkout_to_paid"])
+        finally:
+            path.write_bytes(original)
+
+    def test_compacted_source_retained_counts_are_lower_bounds_not_full_window_ratios(self):
+        path = _events_path_in(Path(self._tmp.name))
+        original = path.read_bytes()
+        now = datetime.now(timezone.utc)
+        stamp = (now - timedelta(days=2)).isoformat()
+        marker = {"event":"_compacted", "ts":stamp, "oldest_kept_ts":stamp, "dropped_bytes":10, "fixture_unused":"not-exported"}
+        try:
+            path.write_text(json.dumps(marker) + "\n" +
+                            json.dumps({"event":"drop_zone_visible","ts":stamp}) + "\n")
+            status, body, _ = _get(self._base, "/api/founder/funnel", headers={"X-Orpho-Founder": self.TOKEN})
+            self.assertEqual(status, 200)
+            data = json.loads(body)
+            self.assertTrue(data["source_available"])
+            self.assertFalse(data["window_complete"])
+            self.assertEqual(data["events_scanned"], 1)
+            self.assertEqual(data["totals_30d"]["drop_zone_visible"], 1)
+            self.assertEqual(data["ledger_compacted"]["oldest_kept_ts"], stamp)
+            self.assertNotIn("fixture_unused", data["ledger_compacted"])
+            self.assertTrue(all(v is None for v in data["rates_30d_pct"].values()))
+            self.assertIn("incomplete", data["unmeasured_reason"]["visible_to_anchored"])
+        finally:
+            path.write_bytes(original)
+
+
+def test_founder_dashboard_distinguishes_unavailable_empty_and_retained_counts(tmp_path):
+    import subprocess
+
+    driver = tmp_path / "driver.cjs"
+    driver.write_text(r"""
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const ids = ["auth-card", "content", "totals", "rates", "series-wrap", "meta",
+             "ts", "token", "err", "load-btn"];
+const fields = ["drop_zone_visible", "file_anchored", "checkout_clicked",
+                "checkout_returned_success"];
+function nodes() {
+  class Node {
+    constructor() { this.children = []; this.text = ""; }
+    get firstChild() { return this.children[0]; }
+    removeChild(child) { this.children.splice(this.children.indexOf(child), 1); }
+    appendChild(child) { this.children.push(child); }
+    get textContent() { return this.text + this.children.map(c => c.textContent).join(" "); }
+    set textContent(value) { this.text = String(value); }
+    setAttribute() {}
+    addEventListener(event, fn) { this[event] = fn; }
+  }
+  const els = Object.fromEntries(ids.map(id => [id, new Node()]));
+  els.token.value = "fixture-token";
+  els.content.hidden = true;
+  return {els, document: {getElementById: id => els[id], createElement: () => new Node()}};
+}
+const code = fs.readFileSync(process.argv[2], "utf8");
+async function run(status, data) {
+  const {els, document} = nodes();
+  let calls = 0;
+  vm.runInNewContext(code, {document, fetch: async (url, options) => {
+    assert.equal(url, "/api/founder/funnel");
+    assert.equal(options.headers["X-Orpho-Founder"], "fixture-token");
+    assert.equal(options.method || "GET", "GET");
+    calls++;
+    return {status, ok: status === 200, json: async () => data};
+  }});
+  els["load-btn"].click();
+  await new Promise(setImmediate);
+  assert.equal(calls, 1);
+  return els;
+}
+(async () => {
+  const nulls = Object.fromEntries(fields.map(field => [field, null]));
+  const zeros = Object.fromEntries(fields.map(field => [field, 0]));
+  const rates = {visible_to_anchored:null, anchored_to_checkout:null,
+                 visible_to_paid:null, checkout_to_paid:null};
+  const unavailable = await run(503,{source_available:false, window_complete:false,
+      totals_30d:nulls, events_scanned:null, rates_30d_pct:rates, series_by_day:[]});
+  assert.equal(unavailable.content.hidden,false);
+  assert.match(unavailable.totals.textContent,/not measured/);
+  assert.doesNotMatch(unavailable.totals.textContent,/\b0\b/);
+  assert.match(unavailable.meta.textContent,/events_scanned=not measured/);
+  assert.match(unavailable["series-wrap"].textContent,/Source unavailable/);
+  const empty = await run(200,{source_available:true, window_complete:true,
+      totals_30d:zeros, events_scanned:0, rates_30d_pct:rates, series_by_day:[]});
+  assert.match(empty.totals.textContent,/\b0\b/);
+  assert.doesNotMatch(empty.totals.textContent,/not measured/);
+  assert.match(empty["series-wrap"].textContent,/no funnel events recorded/);
+  const retained = await run(200,{source_available:true, window_complete:false,
+      totals_30d:{...zeros,drop_zone_visible:1}, events_scanned:1,
+      rates_30d_pct:rates, series_by_day:[]});
+  assert.match(retained.totals.textContent,/lower bound/);
+  assert.match(retained.rates.textContent,/not measured/);
+  assert.match(retained["series-wrap"].textContent,/incomplete window/);
+  const legacy = await run(200,{window_complete:true, totals_30d:zeros,
+      events_scanned:0, rates_30d_pct:{visible_to_anchored:0}, series_by_day:[{date:"fixture"}]});
+  assert.match(legacy.totals.textContent,/not measured/);
+  assert.match(legacy.meta.textContent,/events_scanned=not measured/);
+  assert.match(legacy.rates.textContent,/not measured/);
+  assert.match(legacy["series-wrap"].textContent,/Source unavailable/);
+  const mixed = await run(200,{source_available:true,window_complete:false,
+      totals_30d:zeros,events_scanned:0,rates_30d_pct:{visible_to_anchored:0}});
+  assert.match(mixed.rates.textContent,/not measured/);
+  const noCompleteness = await run(200,{source_available:true,
+      totals_30d:zeros,events_scanned:0,rates_30d_pct:{visible_to_anchored:0}});
+  assert.match(noCompleteness.totals.textContent,/lower bound/);
+  assert.match(noCompleteness.rates.textContent,/not measured/);
+  const denied = await run(404,{});
+  assert.equal(denied.content.hidden,true);
+  assert.match(denied.err.textContent,/404/);
+})().catch(error => { console.error(error); process.exitCode = 1; });
+""")
+    result = subprocess.run(["node", str(driver), str(ROOT / "web/founder/funnel.js")],
+                            capture_output=True, text=True, timeout=20)
+    assert result.returncode == 0, result.stderr
+
+
 if __name__ == "__main__":
     unittest.main()
 

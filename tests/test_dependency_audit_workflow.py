@@ -81,3 +81,59 @@ def test_drift_checks_can_fire() -> None:
     finally:
         fake.unlink()
     assert "leftpad" not in _audited_python(_audit())
+
+
+def _operator_lock_pins(text: str) -> set[str]:
+    """No implicit install, include, range, URL or duplicate-name requirements."""
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+    from packaging.version import InvalidVersion, Version
+
+    pins: set[str] = set()
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        # Keep the operator lock a literal complete list of plain exact pins.
+        match = re.fullmatch(r"([A-Za-z0-9_.-]+)==([^\s*]+)", line)
+        if match is None:
+            raise ValueError(f"not an exact operator pin: {line!r}")
+        try:
+            Requirement(line)
+            Version(match[2])
+        except (ValueError, InvalidVersion) as exc:
+            raise ValueError(f"invalid operator pin: {line!r}") from exc
+        name = canonicalize_name(match[1])
+        if name in pins:
+            raise ValueError(f"duplicate operator dependency: {name!r}")
+        pins.add(name)
+    return pins
+
+
+def test_pinned_operator_requirements_have_strict_scan() -> None:
+    import shlex
+    lock_path = "tools/xrpl_anchor/requirements.txt"
+    pins = _operator_lock_pins((ROOT / lock_path).read_text(encoding="utf-8"))
+    assert "xrpl-py" in pins and len(pins) > 1, "missing operator lock inputs"
+    job = _audit()["jobs"]["pip-audit"]
+    assert not job.get("continue-on-error") and "if" not in job
+    steps = [s for s in job["steps"] if lock_path in s.get("run", "")]
+    assert len(steps) == 1, "operator lock must have exactly one audit step"
+    step = steps[0]
+    assert not step.get("continue-on-error") and "if" not in step
+    assert shlex.split(step["run"]) == [
+        "pip-audit", "--no-deps", "--disable-pip", "-r", lock_path,
+        "--strict", "--progress-spinner", "off",
+    ], "operator scan must examine all listed pins without installation or silent errors"
+
+
+def test_operator_lock_rejects_unpinned_or_ambiguous_inputs() -> None:
+    import pytest
+    assert _operator_lock_pins("Example_Pkg==1.0\nother==2.0") == {"example-pkg", "other"}
+    for fixture in (
+        "example>=1", "example==1.*", "example==bogus", "bad==1;python_version<'3.12'",
+        "example_pkg==1.0\nEXAMPLE-pkg==2.0", "-r other.txt",
+        "git+https://example.invalid/repo",
+    ):
+        with pytest.raises(ValueError):
+            _operator_lock_pins(fixture)
