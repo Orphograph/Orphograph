@@ -6127,47 +6127,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404, "not found")
             return
 
-        # The ledger the collector writes (DATA_DIR; /app/data in production,
-        # where ROOT/data is the same directory).
-        events_path = FUNNEL_EVENTS_PATH
-        funnel_events = ["drop_zone_visible", "file_anchored", "checkout_clicked", "checkout_returned_success"]
+        # Same pure parser as the weekly digest, with exact UTC half-open
+        # bounds and compaction metadata from this read (not a second read).
+        import funnel_rollup
         now_utc = datetime.now(timezone.utc)
         cutoff = now_utc - timedelta(days=30)
-
-        per_day: dict[str, dict[str, int]] = {}  # date_iso -> event -> count
-        totals: dict[str, int] = {e: 0 for e in funnel_events}
-        total_lines = 0
-        if events_path.exists():
+        totals, per_day, scanned, marker = funnel_rollup.rollup(
+            FUNNEL_EVENTS_PATH, now_utc, 30)
+        source_available = scanned is not None
+        window_complete = source_available
+        if source_available and marker:
             try:
-                with events_path.open("rb") as f:
-                    raw = f.read().decode("utf-8", errors="ignore")
-                for line in raw.splitlines():
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        rec = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    total_lines += 1
-                    ev = rec.get("event")
-                    ts = rec.get("ts") or rec.get("timestamp")
-                    if not ev or not ts:
-                        continue
-                    if ev not in funnel_events:
-                        continue
-                    try:
-                        when = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
-                    except ValueError:
-                        continue
-                    if when < cutoff:
-                        continue
-                    day = when.date().isoformat()
-                    per_day.setdefault(day, {e: 0 for e in funnel_events})
-                    per_day[day][ev] = per_day[day].get(ev, 0) + 1
-                    totals[ev] += 1
-            except OSError:
-                pass
+                kept_from = datetime.fromisoformat(
+                    str(marker.get("oldest_kept_ts", "")).replace("Z", "+00:00"))
+                window_complete = (kept_from.utcoffset() is not None and
+                                   kept_from.astimezone(timezone.utc) <= cutoff)
+            except (ValueError, OverflowError):
+                window_complete = False
 
         # NOTHING OBSERVED IS NOT ZERO PERCENT. A rate whose denominator is 0
         # used to render as 0.0, which a founder reads as "nobody converted" —
@@ -6184,6 +6160,11 @@ class Handler(BaseHTTPRequestHandler):
         }
 
         def _rate(name: str, num: int, den: int, den_event: str):
+            if not window_complete:
+                reason = ("source unavailable" if not source_available
+                          else "window incomplete after ledger compaction")
+                unmeasured[name] = reason + ", so this is not 0%"
+                return None
             if den:
                 return round(100.0 * num / den, 1)
             unmeasured[name] = (
@@ -6206,29 +6187,20 @@ class Handler(BaseHTTPRequestHandler):
         days_sorted = sorted(per_day.keys(), reverse=True)
         series = [{"date": d, **per_day[d]} for d in days_sorted]
 
-        # The ledger is capped: a compaction drops its oldest rows and leaves
-        # a marker. If the marker's oldest kept row is inside the window, the
-        # totals are a lower bound for a shorter window, not 30-day counts.
-        marker = analytics.compaction_marker(events_path)
-        window_complete = True
-        if marker:
-            try:
-                kept_from = datetime.fromisoformat(
-                    str(marker.get("oldest_kept_ts", "")).replace("Z", "+00:00"))
-                window_complete = kept_from <= cutoff
-            except ValueError:
-                window_complete = False
-
-        _json_response(self, 200, {
-            "timestamp": now_utc.isoformat() + "Z",
-            "totals_30d": totals,
+        # Keep a non-2xx status on unavailable data so a cached old dashboard
+        # (which coerced missing counts to zeros) cannot display fake totals.
+        _json_response(self, 200 if source_available else 503, {
+            "timestamp": now_utc.isoformat().replace("+00:00", "Z"),
+            "totals_30d": (totals if source_available else
+                           dict.fromkeys(funnel_rollup.FUNNEL_EVENTS)),
             "rates_30d_pct": rates_30d,
-            # Which rates are null, and why. Empty when everything computed.
             "unmeasured_reason": unmeasured,
-            "events_scanned": total_lines - (1 if marker else 0),
+            "events_scanned": (scanned - (1 if marker else 0)
+                               if source_available else None),
+            "source_available": source_available,
             "window_complete": window_complete,
             "ledger_compacted": marker,
-            "series_by_day": series,
+            "series_by_day": series if source_available else [],
         })
 
     def _handle_unsubscribe_post(self) -> None:

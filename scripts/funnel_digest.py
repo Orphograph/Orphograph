@@ -38,6 +38,8 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "server"))
 
+from funnel_rollup import FUNNEL_EVENTS, rollup as rollup_funnel
+
 DATA_DIR = REPO / "data"
 EVENTS_PATH = DATA_DIR / "events.jsonl"
 STATE_PATH = DATA_DIR / ".funnel_digest_last_run"
@@ -46,13 +48,6 @@ STATE_PATH = DATA_DIR / ".funnel_digest_last_run"
 # repo never carries a personal address in a deploy-eligible path. Fly
 # secrets set this; local dev defaults to the brand mailbox.
 FOUNDER_EMAIL = os.environ.get("ORPHO_FOUNDER_EMAIL", "hello@orphograph.com")
-
-FUNNEL_EVENTS = (
-    "drop_zone_visible",
-    "file_anchored",
-    "checkout_clicked",
-    "checkout_returned_success",
-)
 
 # Browser returns are activity, not confirmed sales.
 EVENT_LABELS = {
@@ -110,49 +105,8 @@ def _rollup(
     now_utc: _dt.datetime,
     window_days: int,
 ) -> tuple[dict[str, int], dict[str, dict[str, int]], int | None]:
-    """Return (totals, per_day, scanned) for events in the trailing window."""
-    totals: dict[str, int] = {e: 0 for e in FUNNEL_EVENTS}
-    per_day: dict[str, dict[str, int]] = {}
-    scanned = 0
-    cutoff = now_utc - _dt.timedelta(days=window_days)
-    try:
-        raw = events_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
-        return totals, per_day, None
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            rec = json.loads(line)
-        except (ValueError, RecursionError):
-            return totals, per_day, None
-        scanned += 1
-        if not isinstance(rec, dict):
-            return totals, per_day, None
-        ev = rec.get("event")
-        if not isinstance(ev, str) or not ev:
-            return totals, per_day, None
-        if ev not in FUNNEL_EVENTS:
-            continue
-        ts = rec.get("ts") or rec.get("timestamp")
-        if not isinstance(ts, str):
-            return totals, per_day, None
-        try:
-            when = _dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
-            if when.tzinfo is None or when.utcoffset() is None:
-                return totals, per_day, None
-            when = when.astimezone(_dt.timezone.utc)
-        except (ValueError, OverflowError):
-            # The row might belong in this window. Do not publish incomplete
-            # totals or mistake a malformed ledger for measured inactivity.
-            return totals, per_day, None
-        if not cutoff <= when < now_utc:
-            continue
-        day = when.date().isoformat()
-        per_day.setdefault(day, {e: 0 for e in FUNNEL_EVENTS})
-        per_day[day][ev] = per_day[day].get(ev, 0) + 1
-        totals[ev] += 1
+    """Preserve the digest's existing triple; use the shared parser."""
+    totals, per_day, scanned, _marker = rollup_funnel(events_path, now_utc, window_days)
     return totals, per_day, scanned
 
 
