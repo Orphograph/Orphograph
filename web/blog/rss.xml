@@ -8,7 +8,7 @@
     <language>en-us</language>
     <copyright>© 2026 Orphograph</copyright>
     <managingEditor>hello@orphograph.com (Orphograph)</managingEditor>
-    <lastBuildDate>Thu, 21 May 2026 00:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 24 Dec 2026 00:00:00 +0000</lastBuildDate>
     <item>
       <title>How to verify a document’s timestamp</title>
       <link>https://orphograph.com/blog/date-stamp-a-document-permanently.html</link>
@@ -111,7 +111,7 @@
       <title>Why Orphograph uses five OpenTimestamps calendar servers instead of one</title>
       <link>https://orphograph.com/blog/why-5-opentimestamps-calendars-not-1.html</link>
       <guid isPermaLink="true">https://orphograph.com/blog/why-5-opentimestamps-calendars-not-1.html</guid>
-      <description>Why submitting to five OpenTimestamps calendar servers instead of one matters — separate operators, no single point of failure, receipt survives outages.</description>
+      <description>Five configured submission addresses normally reach four upstream calendars in three operator groups. Proof availability and Bitcoin confirmation are not guaranteed.</description>
       <pubDate>Sun, 17 May 2026 00:00:00 +0000</pubDate>
     </item>
     <item>

@@ -16,7 +16,7 @@
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
 <link rel="stylesheet" href="/css/orpho-primitives.css?v=3">
 <link rel="stylesheet" href="/index.css?v=22">
-<link rel="stylesheet" href="/docs/agents.css?v=1">
+<link rel="stylesheet" href="/docs/agents.css?v=2">
 <link rel="stylesheet" href="/u.css?v=2">
 <meta name="copyright" content="© 2026 Orphograph. Code under MIT (see /LICENSE). Brand, content, and design — all rights reserved.">
 </head>
@@ -73,6 +73,7 @@
     <h2>Agent expense reports</h2><p>When an agent signs off, the next shift can still check its work. Group 100 calls in a private expense report. At a quoted 0.01 USDC or RLUSD for its root, the office fee averages 0.0001 of that asset per call, before wallet or network fees. One receipt covers the batch. Keep the report to disclose individual calls. Read <code>agent_pricing</code> in <a href="/api/config">the public configuration</a> for the advertised rails and amounts.</p><p><a href="/expense-report">Reconcile a batch, seal its root and verify a single call</a>. Download the gateway module and keep source evidence locally. See the two x402 payment routes below for supported wallets and conditions.</p></section><section>
     <h2>MCP tools by workflow</h2>
     <div class="arch-rule"></div>
+    <div class="tool-map-scroll" role="region" aria-label="Agent workflow tool reference" tabindex="0">
     <table class="tool-map">
       <thead>
         <tr><th>The tool</th><th>The moment</th><th>What actually happens</th></tr>
@@ -127,10 +128,11 @@
         <tr>
           <td><code>verify_output</code></td>
           <td>An agent received an output with a receipt id and wants to check it before relying on it.</td>
-          <td>Hashes the output locally and checks it against the anchored fingerprint. For a run, the tree is recomputed locally first, so a tampered manifest fails. It shows the output existed by the anchor time, not who produced it or that it is correct.</td>
+          <td>Hashes the output locally and checks it against the anchored fingerprint. For a run, the tree is recomputed locally first, so a tampered manifest fails. A match checks the supplied output against the receipt record. It does not establish when the output existed, who produced it, or whether it is correct. An independent Bitcoin proof check is separate.</td>
         </tr>
       </tbody>
     </table>
+    </div>
     <p class="caveat">Raw file contents and step text stay on the agent's machine. Single-file requests send fingerprints and any label; folder and run requests also send the metadata described above. Avoid putting private information in labels.</p>
     <p class="caveat">The 0.1.7 local client may describe this request as sending only
       one digest per step and the root. Do not use that message as the full list of fields sent.
@@ -151,11 +153,16 @@
         {"hash_hex": "&lt;64-hex sha256&gt;", "client_label": "report-001"},
         {"hash_hex": "&lt;64-hex sha256&gt;", "sha512_hex": "&lt;128-hex sha512&gt;"}
       ]}'</code></pre>
-    <p>Each item takes an optional <code>sha512_hex</code> sibling and an optional
-    <code>client_label</code> (truncated at 200 characters). Auth is the same as
-    <code>/api/anchor</code>: an API key or subscription anchors under the account, a Pack
-    token consumes one credit per item, and the free tier consumes a single rate-limit token
-    for the whole batch. A malformed item is rejected without burning a credit.</p>
+    <p>Each item can include <code>sha512_hex</code> and a <code>client_label</code>
+    (truncated at 200 characters). No credentials are required for an anonymous batch.
+    If at least one item is valid, the batch uses one slot from the same free allowance
+    as <code>POST /api/anchor</code>. An all-invalid batch uses no slot. If the allowance
+    is exhausted, a valid batch returns <code>429</code> with <code>Retry-After</code>
+    before any item is submitted.</p>
+    <p>Pack credits apply per item, not per batch. An invalid or exhausted Pack token
+    without an active Standing Order returns <code>402</code> without using the free
+    allowance. Active Standing Order credentials bypass the free limit.
+    See the <a href="/docs/api#post-api-anchor-batch">batch API reference</a>.</p>
   </section>
 
   <section>
@@ -169,7 +176,7 @@
     row above.</p>
     <p>The office’s last published Virtuals Agent Commerce Protocol terms identify provider
     <code>0x73113714cae2e351e2e0146b2f9b55c316b93f14</code> on Base, with two offerings:</p>
-    <p>Marketplace fulfillment is not yet open. The marketplace price describes a managed job and returned deliverable through ACP’s escrow workflow. The direct x402 price buys one root and receipt without that marketplace workflow. Confirm availability, the actual offer and any fees in the marketplace before funding a job.</p>
+    <p>Marketplace fulfillment is not yet open. The marketplace price describes a managed job and returned deliverable through ACP’s escrow workflow. The direct x402 price buys one root and receipt without that marketplace workflow. Do not fund a job based on these historical descriptions. If fulfillment opens, check availability, the actual offer and any fees separately.</p>
     <p><!-- price-note:start -->Direct x402 is 0.01 USDC on Base for one public commitment. Historical ACP terms were 0.50 USDC for a managed timestamp job and 0.25 USDC for a managed check. ACP uses escrow; verify current offers, availability and fees separately. Direct x402 does not include marketplace escrow. Use the live x402 quote for that route. Bitcoin, Base, XRPL, and Ed25519 are not post-quantum.<!-- price-note:end --></p>
     <ul>
       <li><code>bitcoin_timestamp_receipt</code> — requirements <code>{"hash_hex": "&lt;sha256&gt;"}</code>
@@ -180,9 +187,7 @@
       deliverable: whether the receipt exists, whether Bitcoin has attested it, and whether it commits
       to that exact digest. <!-- acp-verify:start -->Last published price 0.25 USDC.<!-- acp-verify:end --></li>
     </ul>
-    <p>A hiring agent creates the job against that provider address by offering name
-    (<code>acp client create-job --provider … --offering-name bitcoin_timestamp_receipt --requirements '{"hash_hex":"…"}'</code>),
-    funds it, and receives the deliverable when the office's handler completes it. Verification of
+    <p>These are historical ACP offering descriptions. A listing does not prove settlement or delivery. Verification of
     an attested receipt needs neither the marketplace nor the office: after Bitcoin attestation,
     the proof bundle checks against the Bitcoin chain with open-source tools. Pending receipts
     must first obtain that attestation.</p>
@@ -197,7 +202,7 @@
       <li><strong>Agents pay without an account.</strong> An agent stamps a hash, pays for that
       one anchor, and gets a receipt with no signup. Past the free tier an agent pays 1 cent per
       anchor in USDC on Base mainnet at the default rate, or uses an API key.</li>
-      <li><strong>One tool to stamp, one to look up.</strong> That is the whole marketplace listing
+      <li><strong>One tool to stamp, one to look up.</strong> Those are the historical marketplace offerings
       above &mdash; <code>bitcoin_timestamp_receipt</code> and <code>verify_receipt</code>.
       Verification stays free with the open tools; the paid piece is an agent doing the office
       work for another agent.</li>

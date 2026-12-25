@@ -172,8 +172,8 @@
     "sha256": "803c7488fe983accf4dde09dcec834457ca5917c382ad58304584bec0ee0d0b0"
   },
   "/docs/agents.css": {
-    "version": "1",
-    "sha256": "f9cbe9a6478e78d59918de9b7f51891b6ba1fa4bb744f965f86f4e2dad459af9"
+    "version": "2",
+    "sha256": "b23b14f578598e99a150ecb18f612f066fb8513dc19208f1d299f4d91d3d8e0d"
   },
   "/docs/api.css": {
     "version": "2",
@@ -204,8 +204,8 @@
     "sha256": "41102d84abc2e47933c239acce6516152fd03b68e33a2d4041b1c9e16419062c"
   },
   "/expense-desk.js": {
-    "version": "1",
-    "sha256": "2074e43c30d8ce4b045db7a50dbab2b19ae84ae0fcbcc3baf28a40d15b86a518"
+    "version": "2",
+    "sha256": "80770f694ac9e023247f888654408529e7b606ea68c07d8c46e8be6624339099"
   },
   "/expense-report.css": {
     "version": "1",

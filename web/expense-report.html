@@ -25,13 +25,14 @@
 </header>
 <main class="expense">
 <h1>Agent expense reports</h1>
-<p>Match billed calls to the responses your gateway received. Seal one batch and share a proof for a single call. The ledger records and response fingerprints stay on your device.</p>
+<p>Match billed calls to the responses your gateway received. Reconciliation runs on your device; anchoring submits only the batch root. You can download a proof for a single call and decide whether to share it.</p>
 <section><h2>Reconcile a batch</h2>
 <label for="load">Import gateway JSON</label><input id="load" type="file" accept=".json,application/json">
 <label for="source">Charges and outputs</label><textarea id="source" rows="8" spellcheck="false" placeholder='{"charges":[],"outputs":[]}'></textarea>
 <div class="actions"><button type="button" id="build" class="cta">Reconcile locally</button><button type="button" id="demo">Load sample with a missing response</button></div>
 <p id="status" role="status"></p></section>
 <section id="results" hidden><h2>Reconciliation</h2><p>Billed total · <strong id="totals"></strong></p>
+<p id="proof-disclosure">Sharing a downloaded single-call proof reveals that call’s response and report fingerprints, entered charge and invoice details, and ledger fingerprint, where supplied. It does not include the raw response, raw ledger record or other call records. Review the file before sharing; keep the full report private.</p>
 <div class="scroll"><table><thead><tr><th>Call</th><th>Delivery</th><th>Settlement evidence</th><th>Disclosure</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p>Batch root <code id="root"></code></p><p>Save the report to retain its private salts and proofs. Rebuilding creates a fresh commitment.</p>
 <div class="actions"><button type="button" id="save">Save private report</button><button type="button" id="seal">Anchor batch root</button><a id="receipt" hidden>Open receipt</a></div></section>
@@ -50,4 +51,4 @@ node tools/expense-report.cjs mcp-file report.json local-root.bin</pre>
 <p>If payment or delivery is uncertain, retain the evidence and reconcile before authorizing another charge. A missing response alone gives no authority to pay twice.</p>
 <p>To buy one anchor for the batch, send only <code>{"hash_hex":"&lt;root&gt;"}</code> to <code>POST /api/anchor/paid</code> with your x402 client. Inspect the live quote for Base USDC or XRPL RLUSD and apply your wallet’s spending policy. <a href="/docs/agents">Agent payment documentation</a>.</p></section>
 <section><h2>Long-term verification</h2><p>Version 1 uses SHA-256 and salted, path-bound Merkle leaves. Keep the original bytes, private report, payment evidence, receipt and timestamp proofs in independent storage. If a hash or signature scheme weakens, verify the old evidence while it is still trustworthy and timestamp a new commitment that includes the old proof. Preserve both versions. A new timestamp cannot establish an earlier date for evidence that was already compromised.</p><p>P versus NP remains open. Even a proof of P ≠ NP would leave the practical security of individual hashes and signatures to their own analysis.</p></section>
-</main><script src="/expense-report.js?v=2" defer></script><script src="/expense-desk.js?v=1" defer></script></body></html>
+</main><script src="/expense-report.js?v=2" defer></script><script src="/expense-desk.js?v=2" defer></script></body></html>
