@@ -2493,7 +2493,7 @@ class Handler(BaseHTTPRequestHandler):
             record["acceptance"] = acceptance_hook.resolve(rid, record)
             if response_shape == "zip":
                 import receipt_export
-                zipped, err = receipt_export.export_zip(rid, owner_view=owner_view)
+                zipped, err = receipt_export.export_zip(rid, owner_view=owner_view, expected_identity=record)
                 if err == receipt_export.NOT_FOUND or zipped is None and err is None:
                     _json_response(self, 404, {"error": "receipt not found"})
                     return
@@ -2511,7 +2511,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if response_shape == "summary":
                 import receipt_export
-                summary, err = receipt_export.export_readable_json(rid, owner_view=owner_view)
+                summary, err = receipt_export.export_readable_json(rid, owner_view=owner_view, expected_identity=record)
                 if err == receipt_export.NOT_FOUND or summary is None and err is None:
                     _json_response(self, 404, {"error": "receipt not found"})
                     return
