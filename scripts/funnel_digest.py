@@ -63,8 +63,28 @@ EVENT_LABELS = {
 }
 
 
-def _rate(num: int, den: int) -> float:
-    return round(100.0 * num / den, 1) if den else 0.0
+def _rate(num: int, den: int) -> float | None:
+    return round(100.0 * num / den, 1) if den else None
+
+
+def _rate_text(value: float | None) -> str:
+    return "not measured" if value is None else f"{value}%"
+
+
+def _window_label(now_utc: _dt.datetime, days: int) -> str:
+    start = now_utc - _dt.timedelta(days=days)
+    return f"[{start.isoformat()}, {now_utc.isoformat()}) UTC"
+
+
+def _daily_dates(now_utc: _dt.datetime):
+    start = now_utc - _dt.timedelta(days=7)
+    first = start.date()
+    last = (now_utc - _dt.timedelta(microseconds=1)).date()
+    for i in range((last - first).days + 1):
+        day = first + _dt.timedelta(days=i)
+        midnight = _dt.datetime.combine(day, _dt.time(), tzinfo=_dt.timezone.utc)
+        partial = midnight < start or midnight + _dt.timedelta(days=1) > now_utc
+        yield day.isoformat(), partial
 
 
 def _compacted_note(kept_from: str) -> str:
@@ -89,36 +109,45 @@ def _rollup(
     events_path: pathlib.Path,
     now_utc: _dt.datetime,
     window_days: int,
-) -> tuple[dict[str, int], dict[str, dict[str, int]], int]:
+) -> tuple[dict[str, int], dict[str, dict[str, int]], int | None]:
     """Return (totals, per_day, scanned) for events in the trailing window."""
     totals: dict[str, int] = {e: 0 for e in FUNNEL_EVENTS}
     per_day: dict[str, dict[str, int]] = {}
     scanned = 0
     cutoff = now_utc - _dt.timedelta(days=window_days)
-    if not events_path.exists():
-        return totals, per_day, scanned
     try:
-        raw = events_path.read_text(encoding="utf-8", errors="ignore")
-    except OSError:
-        return totals, per_day, scanned
+        raw = events_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return totals, per_day, None
     for line in raw.splitlines():
         line = line.strip()
         if not line:
             continue
         try:
             rec = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except (ValueError, RecursionError):
+            return totals, per_day, None
         scanned += 1
+        if not isinstance(rec, dict):
+            return totals, per_day, None
         ev = rec.get("event")
+        if not isinstance(ev, str) or not ev:
+            return totals, per_day, None
+        if ev not in FUNNEL_EVENTS:
+            continue
         ts = rec.get("ts") or rec.get("timestamp")
-        if not ev or not ts or ev not in FUNNEL_EVENTS:
-            continue
+        if not isinstance(ts, str):
+            return totals, per_day, None
         try:
-            when = _dt.datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        if when < cutoff:
+            when = _dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+            if when.tzinfo is None or when.utcoffset() is None:
+                return totals, per_day, None
+            when = when.astimezone(_dt.timezone.utc)
+        except (ValueError, OverflowError):
+            # The row might belong in this window. Do not publish incomplete
+            # totals or mistake a malformed ledger for measured inactivity.
+            return totals, per_day, None
+        if not cutoff <= when < now_utc:
             continue
         day = when.date().isoformat()
         per_day.setdefault(day, {e: 0 for e in FUNNEL_EVENTS})
@@ -128,11 +157,11 @@ def _rollup(
 
 
 def _format_text_body(
-    week_ending: _dt.date,
+    now_utc: _dt.datetime,
     totals_7d: dict[str, int],
     per_day_7d: dict[str, dict[str, int]],
     totals_30d: dict[str, int],
-    events_scanned: int,
+    events_scanned: int | None,
     kept_from: str | None = None,
 ) -> str:
     rates_7d = {
@@ -142,35 +171,41 @@ def _format_text_body(
 
     lines: list[str] = []
     lines.append("Orphograph weekly funnel digest")
-    lines.append(f"Week ending {week_ending.isoformat()}")
+    lines.append(f"Week ending {now_utc.date().isoformat()}")
     lines.append("─" * 32)
     lines.append("")
     lines.append("Totals (last 7 days):")
+    lines.append(_window_label(now_utc, 7))
+    lines.append("Unit: recorded browser events, not unique people or payments.")
+    if events_scanned is None:
+        lines.append("Source unavailable: counts and ratios not measured.")
+        lines.append("Paid conversion is not measured; checkout return events do not confirm payment.")
+        return "\n".join(lines) + "\n"
     lines.append(f"  Drop zone visible: {totals_7d['drop_zone_visible']}")
     lines.append(
         f"  File anchored:     {totals_7d['file_anchored']}  "
-        f"(visible → anchored: {rates_7d['visible_to_anchored']}%)"
+        f"(visible → anchored: {_rate_text(rates_7d['visible_to_anchored'])})"
     )
     lines.append(
         f"  Checkout clicked:  {totals_7d['checkout_clicked']}  "
-        f"(anchored → checkout: {rates_7d['anchored_to_checkout']}%)"
+        f"(anchored → checkout: {_rate_text(rates_7d['anchored_to_checkout'])})"
     )
     lines.append(f"  Checkout return events: {totals_7d['checkout_returned_success']}")
     lines.append("Paid conversion is not measured; checkout return events do not confirm payment.")
     lines.append("")
     lines.append("Daily series:")
-    # Walk the 7 days ending on week_ending in chronological order.
-    for i in range(6, -1, -1):
-        day = (week_ending - _dt.timedelta(days=i)).isoformat()
+    for day, partial in _daily_dates(now_utc):
         row = per_day_7d.get(day, {e: 0 for e in FUNNEL_EVENTS})
         lines.append(
             f"  {day}  visible={row['drop_zone_visible']}  "
             f"anchored={row['file_anchored']}  "
             f"checkout={row['checkout_clicked']}  "
             f"returns={row['checkout_returned_success']}"
+            + (" (partial UTC day)" if partial else "")
         )
     lines.append("")
     lines.append("30-day totals for context:")
+    lines.append(_window_label(now_utc, 30))
     lines.append(f"  Drop zone visible: {totals_30d['drop_zone_visible']}")
     lines.append(f"  File anchored:     {totals_30d['file_anchored']}")
     lines.append(f"  Checkout clicked:  {totals_30d['checkout_clicked']}")
@@ -184,11 +219,11 @@ def _format_text_body(
 
 
 def _format_html_body(
-    week_ending: _dt.date,
+    now_utc: _dt.datetime,
     totals_7d: dict[str, int],
     per_day_7d: dict[str, dict[str, int]],
     totals_30d: dict[str, int],
-    events_scanned: int,
+    events_scanned: int | None,
     kept_from: str | None = None,
 ) -> str:
     rates_7d = {
@@ -198,7 +233,7 @@ def _format_html_body(
 
     def _row(label: str, count: int, rate_label: str = "", rate_val: float | None = None) -> str:
         rate_cell = (
-            f"<td style=\"padding:4px 10px;text-align:right;color:#555;\">{rate_label}: {rate_val}%</td>"
+            f"<td style=\"padding:4px 10px;text-align:right;color:#555;\">{rate_label}: {_rate_text(rate_val)}</td>"
             if rate_label
             else "<td></td>"
         )
@@ -211,12 +246,11 @@ def _format_html_body(
         )
 
     daily_rows: list[str] = []
-    for i in range(6, -1, -1):
-        day = (week_ending - _dt.timedelta(days=i)).isoformat()
+    for day, partial in _daily_dates(now_utc):
         row = per_day_7d.get(day, {e: 0 for e in FUNNEL_EVENTS})
         daily_rows.append(
             "<tr>"
-            f"<td style=\"padding:3px 10px;font-family:monospace;\">{day}</td>"
+            f"<td style=\"padding:3px 10px;font-family:monospace;\">{day}{' (partial UTC day)' if partial else ''}</td>"
             f"<td style=\"padding:3px 10px;text-align:right;\">{row['drop_zone_visible']}</td>"
             f"<td style=\"padding:3px 10px;text-align:right;\">{row['file_anchored']}</td>"
             f"<td style=\"padding:3px 10px;text-align:right;\">{row['checkout_clicked']}</td>"
@@ -229,9 +263,15 @@ def _format_html_body(
         "<div style=\"font-family:Georgia,serif;color:#222;max-width:640px;\">"
     )
     html.append("<h2 style=\"margin:0 0 4px 0;\">Orphograph weekly funnel digest</h2>")
-    html.append(f"<p style=\"margin:0 0 16px 0;color:#666;\">Week ending {week_ending.isoformat()}</p>")
+    html.append(f"<p style=\"margin:0 0 16px 0;color:#666;\">Week ending {now_utc.date().isoformat()}</p>")
 
     html.append("<h3 style=\"margin:16px 0 6px 0;\">Totals (last 7 days)</h3>")
+    html.append(f"<p>{_window_label(now_utc, 7)}</p>")
+    html.append("<p>Unit: recorded browser events, not unique people or payments.</p>")
+    if events_scanned is None:
+        html.append("<p>Source unavailable: counts and ratios not measured.</p>")
+        html.append("<p>Paid conversion is not measured; checkout return events do not confirm payment.</p></div>")
+        return "".join(html)
     html.append("<table style=\"border-collapse:collapse;width:100%;\">")
     html.append(_row("Drop zone visible", totals_7d["drop_zone_visible"]))
     html.append(_row("File anchored", totals_7d["file_anchored"], "visible &rarr; anchored", rates_7d["visible_to_anchored"]))
@@ -255,6 +295,7 @@ def _format_html_body(
     html.append("</table>")
 
     html.append("<h3 style=\"margin:20px 0 6px 0;\">30-day totals for context</h3>")
+    html.append(f"<p>{_window_label(now_utc, 30)}</p>")
     html.append("<table style=\"border-collapse:collapse;width:100%;\">")
     html.append(_row("Drop zone visible", totals_30d["drop_zone_visible"]))
     html.append(_row("File anchored", totals_30d["file_anchored"]))
@@ -319,12 +360,13 @@ def main(argv: list[str] | None = None) -> int:
     # line in events.jsonl regardless of window (the 7-day pass scans the
     # same file but the 30-day window is the broader, more accurate count
     # for the "lines scanned" footer).
-    events_scanned = max(scanned_7d, scanned_30d)
+    events_scanned = (None if scanned_7d is None or scanned_30d is None
+                      else max(scanned_7d, scanned_30d))
     kept_from = _kept_from(EVENTS_PATH)
 
     subject = f"Orphograph weekly funnel digest — week ending {week_ending.isoformat()}"
     text_body = _format_text_body(
-        week_ending=week_ending,
+        now_utc=now_utc,
         totals_7d=totals_7d,
         per_day_7d=per_day_7d,
         totals_30d=totals_30d,
@@ -332,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         kept_from=kept_from,
     )
     html_body = _format_html_body(
-        week_ending=week_ending,
+        now_utc=now_utc,
         totals_7d=totals_7d,
         per_day_7d=per_day_7d,
         totals_30d=totals_30d,

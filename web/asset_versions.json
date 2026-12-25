@@ -156,8 +156,8 @@
     "sha256": "38c37f295ff4b35ef18921322de5291b7ec2002fda09b341ac4048653b1bc20d"
   },
   "/checkout-cta.js": {
-    "version": "8",
-    "sha256": "a091bac901d1f31dac42fc721bd8800ba1bac0cea03ffc86b60f26b0cb80dd72"
+    "version": "9",
+    "sha256": "30b394d1d80ea5743202db0d0c6929c497d1b9e0767922329467b0270712cd92"
   },
   "/compact-nav.css": {
     "version": "1",
@@ -516,8 +516,8 @@
     "sha256": "2f5a3180661b30327415522bf9d41df12a699d95f1d498c2980f3c364412d97f"
   },
   "/v2/style.css": {
-    "version": "8",
-    "sha256": "13c3822e80cac7b333b545771c3c2382437fcb578154b8b482dc9895f5f3c7c8"
+    "version": "9",
+    "sha256": "33017f909657b36aa0a565cc9fdbdc03b06e2d1eeae89daff8601b6dcf49aa39"
   },
   "/verify-js.css": {
     "version": "2",

@@ -68,7 +68,7 @@ class TestFormatTextBody(unittest.TestCase):
             "checkout_returned_success": 8,
         }
         body = mod._format_text_body(
-            week_ending=week_ending,
+            now_utc=_dt.datetime.combine(week_ending, _dt.time(12), tzinfo=_dt.timezone.utc),
             totals_7d=totals_7d,
             per_day_7d=per_day_7d,
             totals_30d=totals_30d,
@@ -86,9 +86,9 @@ class TestFormatTextBody(unittest.TestCase):
         # Returns are never represented as paid conversion.
         self.assertNotIn("Checkout paid", body)
         self.assertIn("Paid conversion is not measured", body)
-        # Daily series — must list exactly 7 days ending on week_ending
+        # Daily series — must include every UTC date touched by the trailing interval
         self.assertIn("Daily series:", body)
-        for i in range(7):
+        for i in range(8):
             day = (week_ending - _dt.timedelta(days=i)).isoformat()
             self.assertIn(day, body)
         # The day we planted data for shows the right counts
@@ -106,9 +106,113 @@ class TestFormatTextBody(unittest.TestCase):
 
     def test_rate_helper_handles_zero_denominator(self) -> None:
         mod = _load_module()
-        self.assertEqual(mod._rate(0, 0), 0.0)
+        self.assertIsNone(mod._rate(0, 0))
         self.assertEqual(mod._rate(1, 2), 50.0)
         self.assertEqual(mod._rate(0, 100), 0.0)
+
+
+class TestWindowAndRateParity(unittest.TestCase):
+    def setUp(self):
+        self.mod = _load_module()
+        self.now = _dt.datetime(2026, 12, 25, 21, tzinfo=_dt.timezone.utc)
+        self.zeros = dict.fromkeys(self.mod.FUNNEL_EVENTS, 0)
+
+    def render(self, counts, by_day=None, scanned=5):
+        kwargs = dict(now_utc=self.now, totals_7d=counts,
+                      per_day_7d=by_day or {}, totals_30d=counts,
+                      events_scanned=scanned)
+        return (self.mod._format_text_body(**kwargs),
+                self.mod._format_html_body(**kwargs))
+
+    def test_unmeasured_vs_measured_zero(self):
+        for body in self.render(self.zeros):
+            self.assertIn("not measured", body)
+            self.assertNotIn("0.0%", body)
+            self.assertNotIn("None%", body)
+        for body in self.render(dict(self.zeros, drop_zone_visible=5)):
+            self.assertIn("0.0%", body)
+            self.assertIn("checkout: not measured", body)
+            self.assertIn("not unique people or payments", body)
+
+    def test_half_open_utc_windows_and_daily_table(self):
+        stamps = ["2026-12-18T20:59:59Z", "2026-12-18T21:00:00Z",
+                  "2026-12-25T20:59:59Z", "2026-12-25T21:00:00Z",
+                  "2026-12-25T21:00:01Z", "2026-12-19T01:30:00+04:00"]
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "events.jsonl"
+            path.write_text("\n".join(json.dumps({"event":"file_anchored", "ts":t})
+                                      for t in stamps))
+            totals, by_day, scanned = self.mod._rollup(path, self.now, 7)
+        self.assertEqual(scanned, 6)
+        self.assertEqual(totals["file_anchored"], 3)
+        self.assertEqual(set(by_day), {"2026-12-18", "2026-12-25"})
+        self.assertEqual(sum(v["file_anchored"] for v in by_day.values()), 3)
+        for body in self.render(totals, by_day, scanned):
+            self.assertIn("[2026-12-18T21:00:00+00:00, 2026-12-25T21:00:00+00:00) UTC",body)
+            self.assertIn("[2026-11-25T21:00:00+00:00, 2026-12-25T21:00:00+00:00) UTC",body)
+            self.assertEqual(body.count("partial UTC day"), 2)
+            for i in range(8):
+                self.assertIn(f"2026-12-{18+i:02d}",body)
+        text, html = self.render(totals, by_day, scanned)
+        self.assertIn("2026-12-18  visible=0  anchored=2",text)
+        self.assertIn("2026-12-18 (partial UTC day)</td>",html)
+        self.assertIn("2026-12-25 (partial UTC day)</td>",html)
+
+    def test_corrupt_rows_and_unusable_funnel_timestamps_suppress_totals(self):
+        valid = json.dumps({"event": "file_anchored", "ts": "2026-12-25T20:00:00Z"})
+        cases = [
+            "{invalid", "[]", "{}", '{"event": 17}',
+            '{"event":"file_anchored"}',
+            '{"event":"file_anchored","ts":"not-a-date"}',
+            '{"event":"file_anchored","ts":"2026-12-25T20:59:59"}',
+            '{"event":"file_anchored","ts":"0001-01-01T00:00:00+01:00"}',
+        ]
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "events.jsonl"
+            for bad in cases:
+                for payload in (bad, valid + "\n" + bad):
+                    with self.subTest(payload=payload):
+                        path.write_text(payload)
+                        totals, days, scanned = self.mod._rollup(path, self.now, 7)
+                        self.assertIsNone(scanned)
+                        for body in self.render(totals, days, scanned):
+                            self.assertIn("Source unavailable", body)
+                            self.assertNotIn("Drop zone visible", body)
+                            self.assertNotIn("0.0%", body)
+            # The file also holds unrelated analytics. Those do not count as
+            # funnel events, but a recognizable unrelated event is not corruption.
+            path.write_text(json.dumps({"event":"page_view","ts":"2026-12-25T20:00:00Z"}))
+            totals, days, scanned = self.mod._rollup(path, self.now, 7)
+            self.assertEqual(scanned, 1)
+            self.assertEqual(totals, self.zeros)
+            self.assertEqual(days, {})
+
+    def test_midnight_has_seven_full_dates(self):
+        midnight = self.now.replace(hour=0)
+        rows = list(self.mod._daily_dates(midnight))
+        self.assertEqual(len(rows), 7)
+        self.assertEqual(rows[0], ("2026-12-18", False))
+        self.assertEqual(rows[-1], ("2026-12-24", False))
+
+    def test_missing_or_invalid_source_never_reports_zero(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "events.jsonl"
+            for payload in (None, b"\xff"):
+                if payload is not None:
+                    p.write_bytes(payload)
+                _, _, scanned = self.mod._rollup(p, self.now, 7)
+                self.assertIsNone(scanned)
+                for body in self.render(self.zeros, scanned=scanned):
+                    self.assertIn("Source unavailable",body)
+                    self.assertNotIn("0.0%",body)
+                    self.assertNotIn("Drop zone visible",body)
+                    self.assertIn("Paid conversion is not measured",body)
+            p.write_text("")
+            _, _, scanned = self.mod._rollup(p, self.now, 7)
+            self.assertEqual(scanned, 0)
+            for body in self.render(self.zeros, scanned=scanned):
+                self.assertNotIn("Source unavailable",body)
+                self.assertIn("recorded browser events",body)
 
 
 class TestDryRunDoesNotSend(unittest.TestCase):

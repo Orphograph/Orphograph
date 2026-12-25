@@ -141,5 +141,32 @@ class TestPublicConfig(unittest.TestCase):
         self.assertTrue(self._snapshot()["experiments"]["demand_pack_v1"]["enabled"])
 
 
+def test_config_route_omits_unknown_stripe_availability_without_changing_known_flags(monkeypatch):
+    import app
+
+    class Receiver:
+        path = "/api/config"
+        def _handle_hosted_mcp(self):
+            return False
+        def _handle_a2a_public(self):
+            return False
+
+    responses = []
+    monkeypatch.setattr(app.public_config, "snapshot",
+                        lambda: {"stripe": {"pack_url": "https://buy.stripe.test/pack"}})
+    monkeypatch.setattr(app, "_json_response",
+                        lambda receiver, status, body: responses.append((status, body)))
+    for flag in (True, False, None):
+        monkeypatch.setattr(app.stripe_api, "charges_enabled", lambda: flag)
+        app.Handler.do_GET(Receiver())
+        status, cfg = responses.pop()
+        assert status == 200
+        assert cfg["stripe"]["pack_url"] == "https://buy.stripe.test/pack"
+        if flag is None:
+            assert "card_charges_enabled" not in cfg["stripe"]
+        else:
+            assert cfg["stripe"]["card_charges_enabled"] is flag
+
+
 if __name__ == "__main__":
     unittest.main()

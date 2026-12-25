@@ -2405,7 +2405,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 stripe_cfg = cfg.get("stripe")
                 if isinstance(stripe_cfg, dict):
-                    stripe_cfg["card_charges_enabled"] = stripe_api.charges_enabled() is True
+                    enabled = stripe_api.charges_enabled()
+                    # None means the provider state is unknown, not confirmed
+                    # disabled. Omit the optional flag until we have an answer.
+                    if isinstance(enabled, bool):
+                        stripe_cfg["card_charges_enabled"] = enabled
             except Exception:
                 pass
             _json_response(self, 200, cfg)
