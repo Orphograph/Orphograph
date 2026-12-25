@@ -91,20 +91,38 @@
     });
   }
 
+  function cardStatus(id, message) {
+    var a = document.getElementById("buy-" + id);
+    if (!a) return;
+    var statusId = "card-status-" + id;
+    var el = document.getElementById(statusId);
+    if (!el && message) {
+      el = document.createElement("p");
+      el.id = statusId;
+      el.className = "card-notify-note";
+      el.setAttribute("role", "status");
+      a.insertAdjacentElement("afterend", el);
+    }
+    if (el) {
+      el.textContent = message;
+      el.hidden = !message;
+    }
+  }
+
   function apply(cfg) {
     var s = (cfg && cfg.stripe) || {};
-    // A configured URL is not enough: the Stripe ACCOUNT must be able to
-    // charge (card_charges_enabled). A restricted account with live links
-    // would otherwise collect card details and fail at pay time.
-    var ok = s.card_charges_enabled === true;
-    wire("buy-pack", ok ? (s.pack_url || "") : "");
-    wire("buy-pack50", ok ? (s.pack50_url || "") : "");
-    wire("buy-personal", ok ? (s.personal_monthly_url || "") : "");
-    // Notify fallback: shown ONLY while card charges are off; auto-hidden by
-    // the exact same flag that reveals the card buttons.
-    wireNotify("notify-pack", "card_pack", !ok);
-    wireNotify("notify-pack50", "card_pack50", !ok);
-    wireNotify("notify-personal", "card_personal", !ok);
+    function tier(id, interest, url) {
+      var enabled = s.card_charges_enabled === true;
+      var disabled = s.card_charges_enabled === false;
+      var link = enabled && typeof url === "string" ? url : "";
+      wire("buy-" + id, link);
+      wireNotify("notify-" + id, interest, disabled);
+      cardStatus(id, enabled && !link ? "Card checkout link unavailable for this option." :
+        !enabled && !disabled ? "Could not check card checkout availability." : "");
+    }
+    tier("pack", "card_pack", s.pack_url);
+    tier("pack50", "card_pack50", s.pack50_url);
+    tier("personal", "card_personal", s.personal_monthly_url);
   }
 
   // A signed-in account that already holds a Standing Order of its own
@@ -124,6 +142,7 @@
     a.hidden = false;
     var n = document.getElementById("notify-personal");
     if (n) n.hidden = true;
+    cardStatus("personal", "");
   }
 
   fetch("/api/config", { credentials: "same-origin" })

@@ -110,12 +110,14 @@ class TestStaticMarkup(unittest.TestCase):
         buttons: card_charges_enabled. Flipping it true must hide the forms."""
         js = (ROOT / "web" / "checkout-cta.js").read_text()
         self.assertIn("card_charges_enabled === true", js)
-        # Notify forms follow the negation of that flag.
-        for fid, tier in (("notify-pack", "card_pack"),
-                          ("notify-pack50", "card_pack50"),
-                          ("notify-personal", "card_personal")):
-            self.assertIn(f'wireNotify("{fid}", "{tier}", !ok)', js)
-        # Hidden state is driven by the flag: shown only when !ok.
+        # A missing or failed flag check is not evidence that cards are off.
+        self.assertIn("card_charges_enabled === false", js)
+        for fid, tier, url in (("pack", "card_pack", "pack_url"),
+                               ("pack50", "card_pack50", "pack50_url"),
+                               ("personal", "card_personal", "personal_monthly_url")):
+            self.assertIn(f'tier("{fid}", "{tier}", s.{url})', js)
+        self.assertIn('wireNotify("notify-" + id, interest, disabled)', js)
+        # Hidden state is driven by the explicit disabled condition.
         self.assertIn("form.hidden = !show", js)
         # Capture posts to the existing waitlist endpoint — no new API surface.
         self.assertIn('"/api/waitlist"', js)
@@ -144,7 +146,8 @@ class TestStaticMarkup(unittest.TestCase):
                               f"{page.name} loads a stale index.css version")
         v2 = (ROOT / "web" / "v2" / "index.html").read_text()
         self.assertIn(f"/checkout-cta.js?v={cta_version}", v2)
-        self.assertIn("/v2/style.css?v=8", v2)
+        v2_css_version = json.loads((ROOT / "web" / "asset_versions.json").read_text())["/v2/style.css"]["version"]
+        self.assertIn(f"/v2/style.css?v={v2_css_version}", v2)
         # The 404/error template lives INSIDE server/app.py, so the rglob over
         # web/*.html above cannot see it. It sat on /index.css?v=16 for three
         # version bumps (found 2026-08-08) — every 404 rendered with stale CSS
