@@ -141,31 +141,36 @@ class TestPublicConfig(unittest.TestCase):
         self.assertTrue(self._snapshot()["experiments"]["demand_pack_v1"]["enabled"])
 
 
-def test_config_route_omits_unknown_stripe_availability_without_changing_known_flags(monkeypatch):
-    import app
+def test_config_route_omits_unknown_stripe_availability_without_changing_known_flags(tmp_path):
+    import contextlib
+    import json
+    import _srv
 
-    class Receiver:
-        path = "/api/config"
-        def _handle_hosted_mcp(self):
-            return False
-        def _handle_a2a_public(self):
-            return False
-
-    responses = []
-    monkeypatch.setattr(app.public_config, "snapshot",
-                        lambda: {"stripe": {"pack_url": "https://buy.stripe.test/pack"}})
-    monkeypatch.setattr(app, "_json_response",
-                        lambda receiver, status, body: responses.append((status, body)))
-    for flag in (True, False, None):
-        monkeypatch.setattr(app.stripe_api, "charges_enabled", lambda: flag)
-        app.Handler.do_GET(Receiver())
-        status, cfg = responses.pop()
-        assert status == 200
-        assert cfg["stripe"]["pack_url"] == "https://buy.stripe.test/pack"
-        if flag is None:
-            assert "card_charges_enabled" not in cfg["stripe"]
-        else:
-            assert cfg["stripe"]["card_charges_enabled"] is flag
+    pack_url = "https://buy.stripe.test/pack"
+    # Each state gets a fresh process/cache and a scripted response from the
+    # loopback Stripe fixture, not a mock of the endpoint under test.
+    for case, flag, answer in (
+        ("enabled", True, {"status": 200, "data": {"charges_enabled": True}}),
+        ("disabled", False, {"status": 200, "data": {"charges_enabled": False}}),
+        ("outage", None, {"status": 503, "error": {"type": "api_error", "message": "fixture outage"}}),
+    ):
+        data = tmp_path / case
+        data.mkdir()
+        (data / "stub_stripe_answers.json").write_text(json.dumps({"/account": answer}))
+        with contextlib.contextmanager(_srv.server_processes)(
+            data, stub_calendars=True, stub_stripe=True, egress_guard=True,
+            STRIPE_SECRET_KEY="stub-placeholder", STRIPE_PACK_URL=pack_url,
+        ) as base:
+            status, cfg = _srv.get_json(base, "/api/config")
+            assert status == 200
+            assert cfg["stripe"]["pack_url"] == pack_url
+            if flag is None:
+                assert "card_charges_enabled" not in cfg["stripe"]
+            else:
+                assert cfg["stripe"]["card_charges_enabled"] is flag
+        calls = [json.loads(line) for line in (data / "stub_stripe_calls.jsonl").read_text().splitlines()]
+        assert any(c["method"] == "GET" and c["path"] == "/account" for c in calls)
+        assert all(c["method"] == "GET" for c in calls)
 
 
 if __name__ == "__main__":
