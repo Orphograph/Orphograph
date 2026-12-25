@@ -2,7 +2,7 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
   <id>https://orphograph.com/blog/</id>
   <title>Orphograph — Blog</title>
-  <updated>2026-05-21T00:00:00Z</updated>
+  <updated>2026-12-24T00:00:00Z</updated>
   <author><name>Orphograph</name><email>hello@orphograph.com</email></author>
   <link href="https://orphograph.com/blog/atom.xml" rel="self"/>
   <link href="https://orphograph.com/blog/"/>
@@ -1361,57 +1361,30 @@
     <title>Why Orphograph uses five OpenTimestamps calendar servers instead of one</title>
     <link href="https://orphograph.com/blog/why-5-opentimestamps-calendars-not-1.html"/>
     <published>2026-05-17T00:00:00Z</published>
-    <updated>2026-05-17T00:00:00Z</updated>
-    <summary>Why submitting to five OpenTimestamps calendar servers instead of one matters — separate operators, no single point of failure, receipt survives outages.</summary>
+    <updated>2026-12-24T00:00:00Z</updated>
+    <summary>Five configured submission addresses normally reach four upstream calendars in three operator groups. Proof availability and Bitcoin confirmation are not guaranteed.</summary>
     <content type="html"><![CDATA[<p class="post-meta">Blog · Document timestamping</p>
   <h1>Why Orphograph uses five OpenTimestamps calendar servers instead of one</h1>
 
-  <p>When Orphograph anchors a file, the office submits the file&#x27;s hash to five different OpenTimestamps calendar servers, not one. The receipt you download contains five <code>.ots</code> proof files, one per server. This is more bytes, more network calls, and more moving parts than the minimum required to produce a working anchor.</p>
-  <p>The reason is straightforward: one calendar is a single point of failure, and a timestamping service whose receipts can stop verifying because one server went away is not actually a timestamping service. This post explains what a calendar does, why running five of them matters, and what redundancy actually buys you in practice.</p>
+  <p>Orphograph attempts to submit a file&#x27;s locally calculated SHA-256 digest to five configured submission addresses. Those addresses normally reach four upstream calendars in three operator groups. A particular receipt can contain fewer proof files, including none if no submission is accepted. This is redundancy in submission routes, not a guarantee of five proofs or a Bitcoin confirmation.</p>
   <h2>What a calendar server does</h2>
-  <p>A calendar server is the piece of OpenTimestamps infrastructure that sits between a file&#x27;s hash and the Bitcoin chain. The job is narrow:</p>
-  <p><strong>1.</strong> Receive submitted hashes from many users.</p>
-  <p><strong>2.</strong> Batch them into a Merkle tree.</p>
-  <p><strong>3.</strong> Write the tree&#x27;s root into a Bitcoin transaction approximately once per hour.</p>
-  <p><strong>4.</strong> Hold on to the per-user Merkle paths so that any user can later retrieve the proof linking their hash to the on-chain root.</p>
-  <p>A calendar does not custody any user&#x27;s file. It does not require identity. It does not authenticate users. It is a stateless batching service in front of a Bitcoin write.</p>
-  <p>The calendar&#x27;s value is operational. It runs the equipment that submits to Bitcoin so that individual users do not have to. It keeps the historical Merkle paths so that anyone can come back years later, supply a hash, and receive the chain of proofs back to the on-chain root.</p>
-  <p>Run by more than one operator. The public calendars are <code>alice.btc.calendar</code> and <code>bob.btc.calendar</code>, both on the OpenTimestamps project&#x27;s own domain, plus <code>finney.calendar.eternitywall.com</code> and <code>btc.calendar.catallaxy.com</code>. The <code>a.pool</code> and <code>b.pool</code> addresses are aggregators: front doors that batch requests into alice and bob. That is four calendars under three separately run domains.</p>
-  <h2>What goes wrong with one calendar</h2>
-  <p>Now imagine a service that submits each user&#x27;s hash to exactly one calendar. That receipt has a small list of failure modes that collectively form a single point of failure.</p>
-  <p>The calendar goes offline temporarily. Submission fails. The user gets no receipt. This happens regularly. Calendars are run by volunteers and small organizations. Maintenance windows, hardware failures, and brief outages are normal.</p>
-  <p>The calendar goes offline permanently. The historical Merkle paths are lost. Even though the on-chain Merkle root is still on Bitcoin, the path connecting the user&#x27;s hash to that root lives on the calendar&#x27;s server. Without the path, the proof does not verify. The on-chain anchor is still there but it is unreachable.</p>
-  <p>The calendar is compromised. An attacker takes control of the server and starts issuing fake <code>.ots</code> files. Without comparing against an independent calendar, a downstream verifier has no external check on the issued proof.</p>
-  <p>The calendar operator stops maintaining the service. The most common ending. Volunteer-run infrastructure gets neglected. The domain expires. The host migrates. Whatever the reason, three years from now the URL stops resolving.</p>
-  <p>Each of these is a survivable event for the Bitcoin chain — the chain does not care that a calendar went away. But it is not survivable for the user whose receipt only points to that calendar&#x27;s Merkle path.</p>
-  <h2>How five submissions fix this</h2>
-  <p>Orphograph submits each hash to five servers: the two aggregators, plus alice, finney and catallaxy directly. The receipt carries five proof files that lead to four distinct calendars, each with its own on-chain anchor. The <code>a.pool</code> proof and the alice proof both go through alice, so they normally end in the same transaction. The receipt verifies if any one of the five still verifies.</p>
-  <p>The math is simple. If each calendar has a 95% probability of being available three years from now — a reasonable working estimate based on the last decade of OpenTimestamps operation — then the probability that all four calendars fail simultaneously is roughly 0.05 to the fourth power, or about one in 160,000. That assumes they fail independently. Alice and bob share an operator, so a cautious reader should count three: about one in 8,000. Either way, the probability that at least one survives is far higher than with a single calendar, where it is 95%.</p>
-  <p>This is the entire redundancy argument. Separate operators mean separate failure modes. Failures must coincide for the receipt to break. Coincident failures of unrelated infrastructure are rare enough to ignore.</p>
-  <p>The cost is small. Each calendar accepts the hash for free. Submission is five HTTP POSTs instead of one. The receipt is a few kilobytes larger. There is no per-anchor pricing difference.</p>
-  <h2>What &quot;independent&quot; actually means here</h2>
-  <p>Redundancy only works where the calendars are genuinely independent. Five servers run by one operator in one data center is not redundancy — a single power outage takes all of them down.</p>
-  <p>So here is the plain count. Of the five servers Orphograph submits to, two are aggregators for alice and bob, which sit on the OpenTimestamps project&#x27;s own domain. Finney runs under eternitywall.com and the fifth calendar under catallaxy.com. That is four calendars and three separately run domains, not five of each. For every proof to be lost, all three would have to fail together, before the proofs were upgraded. Once a proof is upgraded it carries its full path to a Bitcoin block and no longer needs its calendar at all.</p>
-  <p>Separate operators also mean separate trust assumptions. If one calendar issues a fake proof, the others will not match. A verifier can compare across calendars and notice the inconsistency immediately. With one calendar, there is no cross-check.</p>
-  <h2>The point you can check yourself</h2>
-  <p>If you want to confirm that the redundancy is real, the receipt shows it. The receipt zip from any Orphograph anchor contains five separate <code>.ots</code> files: <code>a.ots</code>, <code>b.ots</code>, <code>alice.ots</code>, <code>finney.ots</code> and <code>btc.ots</code>. Run <code>ots info</code> on each. A pending proof names the calendar behind it; an upgraded proof shows the Bitcoin transaction it ends in. <code>a.ots</code> and <code>alice.ots</code> name the same calendar and normally end in the same Bitcoin transaction (they do in the public sample receipt); the other three each end in their own. You can verify each one with the OpenTimestamps command-line tool:</p>
-  <pre><code>ots verify -f my_photo.jpg alice.ots
-  ots verify -f my_photo.jpg b.ots
-  ots verify -f my_photo.jpg finney.ots
-  ots verify -f my_photo.jpg a.ots
-  ots verify -f my_photo.jpg btc.ots</code></pre>
-  <p>Each verification is a confirmation against Bitcoin, and the five proofs end in at least four different transactions. If two of those succeed, the proof is already redundantly anchored.</p>
-  <p>For a receipt to fail verification entirely, all five would have to fail simultaneously. That is the threshold Orphograph is designed against.</p>
-  <h2>Why this matters for long-lived receipts</h2>
-  <p>A timestamping receipt is supposed to be good for the working life of Bitcoin — decades, by current estimates. The companies running calendars are not all going to outlive that period. The companies running timestamping services certainly are not. Orphograph, like every software company, may not exist in twenty years.</p>
-  <p>The receipt&#x27;s job is to survive all of them. The way it does that is by being self-contained: the original file, plus the receipt zip, plus a Bitcoin node, plus the open-source verifier, is everything required to confirm the anchor. Nothing in that chain depends on Orphograph still being online. Nothing depends on any specific calendar still being online — as long as at least one is.</p>
-  <p>Five submissions to four calendars is the practical engineering answer to &quot;what would need to be true for this receipt to still work in 2046?&quot; One calendar surviving is enough. Four calendars give you three redundant ways for that to happen.</p>
+  <p>A calendar receives submitted digests, batches them into a Merkle tree, and arranges for a commitment to reach Bitcoin. A pending OpenTimestamps proof can later be upgraded with the information linking its digest to a Bitcoin block. The calendar does not receive the original file in this workflow. A pending proof may never upgrade.</p>
+  <h2>Why use more than one route?</h2>
+  <p>A temporary outage can prevent a calendar from accepting a submission. If an operator becomes unavailable before a proof is upgraded, the information needed to complete that proof may no longer be obtainable. Another successful route can help, but an outage or interruption can affect more than one route.</p>
+  <p>The five configured addresses are <code>a.pool</code>, <code>b.pool</code>, <code>alice.btc.calendar</code>, <code>finney.calendar.eternitywall.com</code> and <code>btc.calendar.catallaxy.com</code>. The pools normally forward to alice and bob respectively. The <code>a.pool</code> and alice addresses normally reach the same upstream, and alice and bob share an operator group. The pending attestation in each proof is the evidence of which upstream it names; configuration is not proof of the route actually reached.</p>
+  <h2>Redundancy does not establish reliability odds</h2>
+  <p>Different operators can reduce reliance on a single submission path. They can still have shared failure modes, including infrastructure dependencies or disruption before upgrade. Losing all remaining upgrade routes over time need not involve a single simultaneous outage. The number of addresses or operators does not establish their future availability, failure probabilities, statistical independence, or the number of distinct Bitcoin transactions. We do not have a measured joint failure rate to quote here.</p>
+  <h2>Check the proof files you actually received</h2>
+  <p>A receipt archive may include <code>a.ots</code>, <code>b.ots</code>, <code>alice.ots</code>, <code>finney.ots</code> and <code>btc.ots</code>; inspect the files actually present. Use <code>ots info</code> to inspect a proof and a compatible OpenTimestamps verifier to check it against independently validated Bitcoin chain data. For example, if you have <code>alice.ots</code> and the exact original file:</p>
+  <pre><code class="lang-bash">ots verify -f my_photo.jpg alice.ots</code></pre>
+  <p>A matching file digest or a pending calendar attestation is not Bitcoin confirmation. An invalid proof must not be accepted merely because another operator supplied it. One valid, independently verified upgraded proof can establish that the matching bytes existed by the referenced Bitcoin block. Additional verified proofs may provide additional paths, but repeated filenames or upstreams do not establish distinct transactions.</p>
+  <h2>Keep a completed proof</h2>
+  <p>Save the exact original file and an upgraded proof. With those bytes, a compatible verifier and independently validated Bitcoin chain data, verification does not require the original calendar or Orphograph to remain online. An unupgraded proof is different: it can still depend on obtaining missing upgrade information. No provider can guarantee that all future verification dependencies will remain available.</p>
   <h2>The trade-off</h2>
-  <p>The cost of five-server fan-out is not zero. The office makes five submissions instead of one, the receipt is roughly five times larger, and there is more code to test. The Orphograph receipt format adds about 4 KB per anchor for the additional <code>.ots</code> files.</p>
-  <p>In exchange, the receipt has no single point of failure on the calendar side. The redundancy is the entire reason for the overhead. For a service whose receipts are supposed to verify indefinitely, that trade-off is the right one.</p>
-  <p>There is no version of the product where the holder only gets one calendar&#x27;s proof. The five-proof receipt is the only receipt Orphograph issues.</p>
+  <p>Attempting five submissions entails more calls and can add proof bytes when submissions succeed. The engineering aim is to offer redundant opportunities for a proof to upgrade instead of relying solely on one route. Verify the outcome for the particular receipt rather than inferring confirmation or durability from the configured count.</p>
+  <p><em>Corrected 2026-09-18: the earlier post conflated addresses, calendars and transactions. Revised 2026-12-24: distinguish attempted submissions from received proofs, remove unsupported reliability estimates, and clarify the independent verification boundary. The post address is unchanged.</em></p>
   <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Five calendar servers, four distinct calendars, no single point of failure. Receipts verify against any Bitcoin node, independent of Orphograph.</em> Related: <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp.html" style="color:var(--confirm);">why the receipt survives if the issuer disappears</a>. Method overview: <a href="/method/evidence-law.html" style="color:var(--confirm);">how evidence law treats these receipts</a>.</p>
+  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Inspect the proof files actually present. Independently verify an upgraded proof against validated Bitcoin chain data.</em> Related: <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp.html" style="color:var(--confirm);">why the receipt survives if the issuer disappears</a>. Method overview: <a href="/method/evidence-law.html" style="color:var(--confirm);">how evidence law treats these receipts</a>.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" style="color:var(--muted);">More from the blog</a>.

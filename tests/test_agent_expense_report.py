@@ -121,3 +121,43 @@ def test_mcp_file_hashes_to_the_saved_root_and_preserves_existing_files(tmp_path
     run_cli(tmp_path, "mcp-file", {}, str(fresh), ok=False)
     run_cli(tmp_path, "mcp-file", report, ok=False)
     assert not fresh.exists()
+
+
+def test_expense_page_discloses_export_contents_before_controls():
+    page = (ROOT / "web/expense-report.html").read_text()
+    assert "response fingerprints stay on your device" not in page
+    assert "anchoring submits only the batch root" in page
+    disclosure = re.search(r'<p id="proof-disclosure">([^<]+)</p>', page)
+    assert disclosure
+    for phrase in ("response and report fingerprints", "charge and invoice details",
+                   "ledger fingerprint", "raw response", "raw ledger record",
+                   "other call records", "Review the file before sharing"):
+        assert phrase in disclosure[1]
+    assert page.index('id="results"') < disclosure.start() < page.index('id="rows"')
+    assert 'id="save">Save private report' in page
+
+
+def test_shared_proof_contains_selected_charge_output_and_ledger_fingerprint(tmp_path):
+    c = dict(charge(1), invoiceId="fixture-invoice", transaction="d"*64)
+    output = dict(id=c["id"], sha256="a"*64, reportHash="b"*64)
+    ledger = dict(validated=False, fixture_raw_ledger_marker="excluded")
+    batch = json.loads(run_cli(tmp_path, "build", dict(
+        charges=[c, charge(2)], outputs=[output], ledger=[dict(id=c["id"], result=ledger)])))
+    proof = batch["proofs"][0]
+    assert set(proof) == {"record", "siblings"}
+    record = proof["record"]
+    assert record["charge"] == c and record["output"] == output
+    assert record["ledgerHash"] == hashlib.sha256(
+        json.dumps(ledger, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    assert set(record) == {"version", "id", "salt", "charge", "output", "ledgerHash", "delivery", "settlement"}
+    assert len(batch["proofs"]) == 2 and batch["proofs"][1]["record"]["id"] == charge(2)["id"]
+    assert run_cli(tmp_path, "verify", proof, batch["root"])
+
+
+def test_each_export_names_its_call_and_describes_disclosure():
+    js = (ROOT / "web/expense-desk.js").read_text()
+    page = (ROOT / "web/expense-report.html").read_text()
+    assert 'button.textContent = "Export proof"' in js
+    assert 'button.setAttribute("aria-label", "Export proof for "+proof.record.id)' in js
+    assert 'button.setAttribute("aria-describedby", "proof-disclosure")' in js
+    assert page.count('id="proof-disclosure"') == 1

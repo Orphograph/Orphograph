@@ -16,3 +16,7 @@
   .tool-map td { border-bottom: 1px solid #e5dec9; padding: 10px 10px 10px 0; vertical-align: top; }
   .tool-map td:first-child { white-space: nowrap; }
   .caveat { font-size: 14px; color: var(--muted); }
+
+  .tool-map-scroll { max-width: 100%; overflow-x: auto; }
+  .tool-map-scroll:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .arch-wrap p code, .arch-wrap li code { overflow-wrap: anywhere; }

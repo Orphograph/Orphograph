@@ -22,7 +22,7 @@ def _entry(feed: str, slug: str) -> str:
 
 
 def test_a_corrected_post_reports_its_correction_date() -> None:
-    assert "<updated>2026-09-18T00:00:00Z</updated>" in _entry(blog.atom_feed_xml(), SLUG)
+    assert "<updated>2026-12-24T00:00:00Z</updated>" in _entry(blog.atom_feed_xml(), SLUG)
 
 
 def test_an_uncorrected_post_keeps_its_publication_date() -> None:

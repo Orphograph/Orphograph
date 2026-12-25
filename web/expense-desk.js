@@ -54,6 +54,8 @@
         }
         const td = document.createElement("td"), button = document.createElement("button");
         button.textContent = "Export proof"; button.type = "button";
+        button.setAttribute("aria-label", "Export proof for "+proof.record.id);
+        button.setAttribute("aria-describedby", "proof-disclosure");
         button.onclick = () => download(proof.record.id+"-proof.json",proof);
         td.append(button); tr.append(td); el("rows").append(tr);
       }
