@@ -27,14 +27,48 @@ def rollup(
     A missing/corrupt source has scanned=None. Counts returned with that
     state are not observations and must not be published.
     """
+    return rollup_snapshot(read_snapshot(events_path), now_utc, window_days)
+
+
+def read_snapshot(events_path: Path) -> str | None:
+    """Capture one ledger read, so all windows and markers use the same bytes."""
+    try:
+        return events_path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        return None
+
+
+def retained_from(marker: dict | None) -> datetime | None:
+    """A declared retention boundary, not proof of event-capture completeness."""
+    if not marker:
+        return None
+    try:
+        stamp = datetime.fromisoformat(str(marker.get("oldest_kept_ts", "")).replace("Z", "+00:00"))
+        if stamp.tzinfo is None or stamp.utcoffset() is None:
+            return None
+        return stamp.astimezone(timezone.utc)
+    except (ValueError, OverflowError):
+        return None
+
+
+def window_complete(marker: dict | None, cutoff: datetime) -> bool:
+    """Whether the declared retention boundary covers this window."""
+    boundary = retained_from(marker)
+    return marker is None or (boundary is not None and boundary <= cutoff)
+
+
+def rollup_snapshot(
+    raw: str | None,
+    now_utc: datetime,
+    window_days: int,
+) -> tuple[dict[str, int], dict[str, dict[str, int]], int | None, dict | None]:
+    """Compute a window from captured source bytes without reopening the ledger."""
     totals: dict[str, int] = {e: 0 for e in FUNNEL_EVENTS}
     per_day: dict[str, dict[str, int]] = {}
     scanned = 0
     marker = None
     cutoff = now_utc - timedelta(days=window_days)
-    try:
-        raw = events_path.read_text(encoding="utf-8")
-    except (OSError, UnicodeError):
+    if raw is None:
         return totals, per_day, None, None
     for line in raw.splitlines():
         line = line.strip()

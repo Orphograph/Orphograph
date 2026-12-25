@@ -6135,15 +6135,7 @@ class Handler(BaseHTTPRequestHandler):
         totals, per_day, scanned, marker = funnel_rollup.rollup(
             FUNNEL_EVENTS_PATH, now_utc, 30)
         source_available = scanned is not None
-        window_complete = source_available
-        if source_available and marker:
-            try:
-                kept_from = datetime.fromisoformat(
-                    str(marker.get("oldest_kept_ts", "")).replace("Z", "+00:00"))
-                window_complete = (kept_from.utcoffset() is not None and
-                                   kept_from.astimezone(timezone.utc) <= cutoff)
-            except (ValueError, OverflowError):
-                window_complete = False
+        window_complete = source_available and funnel_rollup.window_complete(marker, cutoff)
 
         # NOTHING OBSERVED IS NOT ZERO PERCENT. A rate whose denominator is 0
         # used to render as 0.0, which a founder reads as "nobody converted" —
