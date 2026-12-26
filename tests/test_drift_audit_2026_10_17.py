@@ -535,7 +535,10 @@ def test_f21_the_support_script_states_the_live_limits():
     assert "1 anchor per calendar month" not in faq
     assert "10 anchors per hour" not in faq
     assert not re.search(r"Standing Order:\*\*[^\n]*planned", faq)
-    assert "3 anchors per 24 hours" in faq
+    assert "3 slots per IP prefix" in faq
+    assert "one slot about every 8 hours" in faq
+    assert "3 anchors per 24 hours" not in faq
+    assert "Retry-After" in faq
 
 
 # --- 23 24 ---------------------------------------------------------------------------

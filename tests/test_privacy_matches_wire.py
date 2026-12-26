@@ -89,6 +89,25 @@ class TestPrivacyMatchesWire(unittest.TestCase):
                 self.assertIn("3 slots per IP prefix", page)
                 self.assertIn("every 8 hours, not at a daily reset", page)
 
+    def test_free_badges_show_capacity_not_daily_reset_or_remaining_balance(self):
+        for name in ("index.html", "writers.html", "v2.js", "app.js"):
+            with self.subTest(path=name):
+                source = (ROOT / "web" / name).read_text()
+                self.assertIn("Default: 3 slots", source)
+                self.assertIn("refills over time", source)
+                self.assertNotIn("3 anchors per 24 hours", source)
+        for name in ("pricing.html", "writers.html", "index.html"):
+            page = (ROOT / "web" / name).read_text()
+            self.assertNotRegex(page, r"3 (?:anchors|anchored sessions) (?:every 24 hours|per day)")
+        alternate = (ROOT / "web/v2/index.html").read_text()
+        self.assertIn("three slots per IP prefix", alternate)
+        self.assertIn("every eight hours", alternate)
+        self.assertNotIn("Three anchors are free every 24 hours", alternate)
+        self.assertNotIn("free tier covers three anchors a day", alternate)
+        readme = (ROOT / "README.md").read_text()
+        self.assertIn("3 slots per IP prefix by default", readme)
+        self.assertNotIn("3 anchors every 24 hours", readme)
+
     def test_agent_guide_preserves_batch_scope(self):
         guide = (ROOT / "web/llms.txt").read_text()
         section = guide.split("- POST https://orphograph.com/api/anchor/batch", 1)[1].split("\n- ", 1)[0]
