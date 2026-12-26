@@ -24,7 +24,7 @@
         "operationId": "anchorFingerprint",
         "security": [],
         "summary": "Anchor one SHA-256 fingerprint.",
-        "description": "Free tier by default: three slots per IP prefix, with one slot refilling about every eight hours; no account required. This allowance is shared with anonymous batches. Past it, send a Pack claim code (X-Pack-Token), a Standing Order API key (X-Orpho-Api-Key), or pay for this one anchor with x402. x402 runs on Base mainnet (eip155:8453) in USDC: one anchor costs 1 cent (amount 10000, USDC has 6 decimals), and GET /api/health shows the live x402.network and x402.price_atomic before you pay. One x402 authorization buys one anchor. Retrying is safe: resending the identical request (same signed authorization, same body) after it bought its anchor answers 200 with that same receipt, x402_replay: true and the original PAYMENT-RESPONSE header; nothing is anchored or charged again. The same authorization with any other body is refused with 401 and names no receipt.",
+        "description": "Free tier by default: three slots per IP prefix, with one slot refilling about every eight hours; no account required. This allowance is shared with anonymous batches. Past it, send a Pack claim code (X-Pack-Token), a Standing Order API key (X-Orpho-Api-Key), or pay for this one anchor with x402. x402 runs on Base mainnet (eip155:8453) in USDC: one anchor costs 1 cent (amount 10000, USDC has 6 decimals), and GET /api/health shows the live x402.network and x402.price_atomic before you pay. One x402 authorization buys one anchor. Retrying is safe: resending the identical request (same signed authorization, same body) after it bought its anchor answers 200 with that same receipt, x402_replay: true and a rebuilt PAYMENT-RESPONSE header; nothing is anchored or charged again. The retry is not the original issuance response; retain it separately as a dated recovery response. The same authorization with any other body is refused with 401 and names no receipt.",
         "parameters": [
           {"name": "X-Pack-Token", "in": "header", "required": false, "schema": {"type": "string"}, "description": "Claim code of a credit Pack; consumes one credit."},
           {"name": "X-Orpho-Api-Key", "in": "header", "required": false, "schema": {"type": "string"}, "description": "API key of an active Standing Order subscription."},
@@ -140,7 +140,7 @@
         "operationId": "verifyReceipt",
         "security": [],
         "summary": "Receipt status from the office's record (no account for public receipts).",
-        "description": "Public receipts require no sign-in. Private receipts require the authenticated owner's browser session. Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
+        "description": "Returns the office's current receipt and verification status, not a copy of the original issuance response. Save the original response separately if evidence of exactly what your client received is required. Public receipts require no sign-in. Private receipts require the authenticated owner's browser session. Returns calendar attestation counts and, once pinned, btc_pinned_at: the time the office OBSERVED the Bitcoin pin, not the block's own timestamp. This endpoint does not check the chain itself; to do that without Orphograph, run an OpenTimestamps client over the receipt's .ots files (offline verifier: https://orphograph.com/verify/).",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
           "200": {"description": "Receipt found.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerifyResponse"}}}},
@@ -213,7 +213,7 @@
         "operationId": "getReceipt",
         "security": [],
         "summary": "The receipt record (same body as /api/verify/{receipt_id}).",
-        "description": "Public receipts require no sign-in. Private receipts require the authenticated owner's browser session.",
+        "description": "Returns the office's current receipt and verification status, not a copy of the original issuance response. Save the original response separately if evidence of exactly what your client received is required. Public receipts require no sign-in. Private receipts require the authenticated owner's browser session.",
         "parameters": [{"$ref": "#/components/parameters/ReceiptId"}],
         "responses": {
           "200": {"description": "Receipt found.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/VerifyResponse"}}}},

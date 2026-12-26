@@ -581,6 +581,16 @@ def test_a_delivered_identical_replay_is_a_safe_retry_answered_with_its_receipt(
     assert b2["x402_replay"] is True and b2["x402_settled"] is True
     assert b2["x402_payment_held"] is False
     assert "x402_replay" not in b, "a first anchor is not a replay"
+    # A current office lookup is not the first issuance response: same
+    # receipt identity and fingerprint cannot substitute for its payload.
+    for path in ("/api/receipt/", "/api/verify/"):
+        status, raw, _ = _srv.request(server, path + b["receipt_id"])
+        record = json.loads(raw)
+        assert status == 200 and record["found"] is True
+        assert record["receipt_id"] == b["receipt_id"]
+        assert record["hash_hex"] == b["hash_hex"]
+        assert record != b and "pack_remaining" not in record
+        assert record != b2
     # The first answer's shape: every field it carried, the same values
     # wherever the value is the receipt's own.
     assert set(b) | {"x402_replay"} == set(b2), set(b) ^ set(b2)
