@@ -28,8 +28,8 @@
     "sha256": "20b741a9c98ea14402ad72e5543c920ab73d598caa7eac71e39a247067babdda"
   },
   "/app.js": {
-    "version": "5",
-    "sha256": "79ff13f81fb6707160d6ba105b551d93f3c507da2131b900ac26dd6ab0a17b8e"
+    "version": "6",
+    "sha256": "eafbf01409c3369a1a01ceccf1698622a3c57d4d91e4fbe758eabdd3c1af2855"
   },
   "/assets/drop-observer.js": {
     "version": "1",
@@ -508,8 +508,8 @@
     "sha256": "42591a6aeb2c7a86c5f01380b4f7fc935fae67b461ce39edb6faf1579df03321"
   },
   "/v2.js": {
-    "version": "14",
-    "sha256": "6c655ce93137556541128bd8234faf110e5656cde5e3c87fd0b5d6996dca5690"
+    "version": "15",
+    "sha256": "1b7325b4a3e473eddd2f1d40a3948e1f218340523e953be76043a935d3b85da5"
   },
   "/v2/app.js": {
     "version": "5",

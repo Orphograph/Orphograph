@@ -515,7 +515,7 @@ function renderTierBadge() {
   }
   badge.dataset.tier = "free";
   label.textContent = "Free tier";
-  detail.textContent = "3 anchors per 24 hours · no payment required";
+  detail.textContent = "Default: 3 slots · refills over time";
   // Async upgrade: if the visitor is signed-in to an active subscription
   // we promote the badge to "Subscription active" so they can see at a
   // glance that their paid plan is recognised. Errors are non-fatal; the

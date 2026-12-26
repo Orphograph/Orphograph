@@ -11,7 +11,7 @@ photographers, journalists, indie creators, and developers who need to prove a
 file existed before a given moment, especially before an AI model saw it, and
 anchoring a file takes about ten seconds. Files never leave the browser: only
 their fingerprints are sent, and only the 32-byte SHA-256 is committed to
-Bitcoin. Free tier (3 anchors every 24 hours), $5 Writer Pack (25 anchors),
+Bitcoin. Free tier (3 slots, replenished over time), $5 Writer Pack (25 anchors),
 $20 Pack of Two Hundred (200 anchors), $9/mo Standing Order (unrestricted anchoring,
 private receipts, vault, API).
 
@@ -278,7 +278,7 @@ email, CSP `default-src 'self'`. Step-by-step in
 
 | Tier | Price | What's included |
 |---|---|---|
-| Free | $0 | 3 anchors per 24 hours per IP-prefix |
+| Free | $0 | 3 slots per IP prefix by default, refilling one about every 8 hours |
 | Writer Pack | $5 one-time | 25 anchors, claim code by email, never expires, skips rate limit |
 | Pack of Two Hundred | $20 one-time | 200 anchors, claim code by email, never expires, skips rate limit |
 | Standing Order | $9/mo | Unlimited anchors, email delivery, account dashboard, anchor history, API key |

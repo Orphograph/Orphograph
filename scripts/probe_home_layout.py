@@ -183,6 +183,10 @@ def main():
             page.evaluate('document.fonts.ready')
             page.wait_for_timeout(200)
             assert not check_layout(page,width),(width,check_layout(page,width))
+            if not args.url:
+                badge = page.locator('#tier-badge-detail')
+                assert badge.inner_text() == 'Default: 3 slots · refills over time', (width, badge.inner_text())
+                assert 'not your current balance' in page.locator('#tier-explainer').inner_text()
             menu = page.locator('header .home-mobile-nav')
             toggle = menu.locator('summary')
             anchor = page.locator('header a.cta[href="#drop"]')
