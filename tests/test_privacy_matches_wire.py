@@ -52,14 +52,50 @@ class TestPrivacyMatchesWire(unittest.TestCase):
         self.assertIn("Private receipt", PRIVACY)
         self.assertIn("fails\n      closed", PRIVACY.replace("fails closed", "fails\n      closed"),)
 
-    def test_api_docs_free_tier_is_daily_everywhere(self):
-        """The server enforces RATE_LIMIT_PER_DAY; docs said '10 anchors/hour'
-        in one row and '3 per 24 hours' in two others."""
-        self.assertNotRegex(
-            API_DOC, r"\d+\s+anchors/hour",
-            "api.html states an hourly free-tier limit; enforcement is per-day.")
-        self.assertGreaterEqual(
-            len(re.findall(r"3 anchors per 24 hours", API_DOC)), 2)
+    def test_api_docs_free_allowance_is_a_replenishing_bucket(self):
+        """The default capacity is three, not a fixed 24-hour cutoff."""
+        self.assertNotRegex(API_DOC, r"\d+\s+anchors/hour")
+        self.assertNotRegex(API_DOC, r"3 anchors per 24 hours|3 / 24h / truncated IP")
+        self.assertIn("3 slots per IP prefix", API_DOC)
+        self.assertIn("every 8 hours by default", API_DOC)
+        self.assertIn("An anonymous batch returns <code>429</code>", API_DOC)
+        self.assertIn("<code>402</code> x402 payment challenge", API_DOC)
+        self.assertIn("while Pack credits remain", API_DOC)
+        self.assertIn("not free anchors", API_DOC)
+        self.assertIn("does not carry an x402 challenge", API_DOC)
+
+    def test_machine_and_mcp_guides_describe_the_same_default(self):
+        import json
+        contract = json.loads((ROOT / "web/openapi.json").read_text())
+        for route in ("/api/anchor", "/api/anchor/batch"):
+            with self.subTest(route=route):
+                desc = contract["paths"][route]["post"]["description"]
+                self.assertIn("three slots per IP prefix", desc)
+                self.assertIn("every eight hours", desc)
+                self.assertNotIn("three anchors per 24 hours", desc)
+        guide = (ROOT / "web/llms.txt").read_text()
+        mcp = (ROOT / "web/mcp.html").read_text()
+        self.assertIn("3 slots per IP prefix", guide)
+        self.assertIn("every 8 hours", guide)
+        self.assertIn("three slots per IP prefix", mcp)
+        self.assertIn("every eight hours", mcp)
+        self.assertNotIn("three anchors per twenty-four hours", guide + mcp)
+
+    def test_pricing_and_writer_pages_do_not_promise_daily_reset(self):
+        for name in ("pricing", "writers"):
+            with self.subTest(page=name):
+                page = (ROOT / f"web/{name}.html").read_text()
+                self.assertNotIn("Free tier resets every twenty-four hours", page)
+                self.assertIn("3 slots per IP prefix", page)
+                self.assertIn("every 8 hours, not at a daily reset", page)
+
+    def test_agent_guide_preserves_batch_scope(self):
+        guide = (ROOT / "web/llms.txt").read_text()
+        section = guide.split("- POST https://orphograph.com/api/anchor/batch", 1)[1].split("\n- ", 1)[0]
+        for phrase in ("1 to 50", "one shared free slot", "all-invalid batch uses none",
+                       "separate receipts", "does not offer x402", "reconcile before retrying",
+                       "may create new receipts"):
+            self.assertIn(phrase, section)
 
 
 if __name__ == "__main__":

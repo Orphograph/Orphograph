@@ -20,10 +20,10 @@ the output. Metadata depends on the request:
   Merkle root, and an optional label, not raw step text.
 
 Do not put sensitive information in paths or labels. A free tier requires no
-account: three anchors per twenty-four hours per IP, no sign-up. A Standing Order
-subscription raises the limit via an API key issued from the account page (keys go
-to active subscribers only); a credit pack raises it via its claim code, sent as the
-X-Pack-Token header.
+account. By default it holds 3 slots per IP prefix and refills one slot about
+every 8 hours, not at a daily reset. Single anchors and anonymous batches share
+that allowance. Active Standing Order keys bypass the free allowance; Pack
+claim codes use available credits via the X-Pack-Token header.
 
 ## Key pages
 
@@ -40,6 +40,13 @@ X-Pack-Token header.
 
 - POST https://orphograph.com/api/anchor — anchor a single SHA-256 fingerprint
   (JSON body; the free tier needs no API key)
+- POST https://orphograph.com/api/anchor/batch — submit 1 to 50 fingerprints as
+  {"hashes":[{"hash_hex":"<64 lowercase hex characters>"}]}. No account is required.
+  An anonymous batch with a valid item uses one shared free slot; an all-invalid batch uses none.
+  Items can receive separate receipts, not one batch proof. This route does not offer x402.
+  On an exhausted free allowance, the anonymous batch returns HTTP 429 with Retry-After.
+  An invalid or already exhausted Pack token without an active Standing Order returns HTTP 402, not x402.
+  If a response is lost, reconcile before retrying; a new submission may create new receipts.
 - POST https://orphograph.com/api/ln/quote: retired, answers 410 Gone. Lightning
   (L402) payments are retired, and an anchor request carrying an L402 header
   answers 410 too. Pay by card: https://orphograph.com/pricing

@@ -221,7 +221,7 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
     <h2>Tiers and limits</h2>
     <div class="mcp-rule"></div>
     <p>
-      For ordinary local anchor calls, the free tier allows three anchors per twenty-four hours per network address. An active Standing Order key from <a href="/account" class="mcp-link-confirm">your account</a> uses the subscription allowance through <code class="inline">X-Orpho-Api-Key</code>. Pack credits require <code class="inline">X-Pack-Token</code>, which the stock 0.1.7 local MCP anchor tools do not send. Optional x402 payment is configured separately; see the <a href="/docs/agents" class="mcp-link-confirm">agent payment guide</a>.
+      For ordinary local anchor calls, the default free allowance holds three slots per IP prefix and refills one slot about every eight hours, not at a daily reset. An active Standing Order key from <a href="/account" class="mcp-link-confirm">your account</a> uses the subscription allowance through <code class="inline">X-Orpho-Api-Key</code>. Pack credits require <code class="inline">X-Pack-Token</code>, which the stock 0.1.7 local MCP anchor tools do not send. Optional x402 payment is configured separately; see the <a href="/docs/agents" class="mcp-link-confirm">agent payment guide</a>.
     </p>
     <p>
       A subscription key alone does not make an anchor private. The stock 0.1.7 local tools do not send <code class="inline">private: true</code>; do not use them to create private receipts. Instead, send the JSON Boolean field <code class="inline">"private": true</code> to <a href="/docs/api#post-api-anchor" class="mcp-link-confirm">POST /api/anchor</a> with an active Standing Order key. If the request is refused, do not retry without the private flag.

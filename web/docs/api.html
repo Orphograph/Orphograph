@@ -122,7 +122,7 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
       <td><strong>None (free tier)</strong></td>
       <td>—</td>
       <td>Anonymous browser drops; quick experimentation from the terminal.</td>
-      <td>3 anchors per 24 hours per /24-truncated IP. Returns <code>429</code> with a <code>Retry-After</code> header on exhaustion.</td>
+      <td>The default free allowance holds 3 slots per IP prefix and refills one slot about every 8 hours. See the route-specific exhaustion responses below.</td>
     </tr>
   </tbody>
 </table>
@@ -148,9 +148,9 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
   <tbody>
     <tr>
       <td>Free</td>
-      <td>3 / 24h / truncated IP</td>
+      <td>3 slots per IP prefix</td>
       <td>Up to 50 hashes per <code>/api/anchor/batch</code> call</td>
-      <td>Single anchors and batches share the allowance. A batch with at least one valid item uses one slot, not one per hash. The allowance refills continuously; an exhausted allowance returns <code>429</code>.</td>
+      <td>Single anchors and batches share the allowance. A batch with at least one valid item uses one slot, not one per hash. The allowance refills one slot about every 8 hours by default, not at a daily reset. An anonymous batch returns <code>429</code> when out of slots. Ordinary single-anchor calls can instead receive a <code>402</code> x402 payment challenge when enabled.</td>
     </tr>
     <tr>
       <td>Writer Pack ($5) or Pack of Two Hundred ($20), one-shot</td>
@@ -168,7 +168,7 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
 </table>
 
 <p>
-  When the free-tier limit triggers, the response body includes
+  When the free allowance is exhausted, the response body includes
   <code>retry_after_seconds</code> and <code>limit_per_day</code> so a polite
   client can back off without parsing headers.
 </p>
@@ -187,12 +187,12 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
     <tr>
       <td><code>401</code></td>
       <td>Not authenticated</td>
-      <td>Used by the <code>/api/me/*</code> surface (not public). API key + Pack token failures fall back to free-tier rate limiting and return <code>429</code>, not <code>401</code>.</td>
+      <td>Used by the <code>/api/me/*</code> surface (not public). Refused credentials or an x402 authorization can return <code>401</code>; see the route-specific rules. Invalid or exhausted Pack tokens on batches return <code>402</code> if no active Standing Order applies.</td>
     </tr>
     <tr>
       <td><code>402</code></td>
-      <td>Subscription required</td>
-      <td>You tried to mint an API key without an active subscription.</td>
+      <td>Payment or subscription required</td>
+      <td>For ordinary single-anchor calls, a payment challenge when the free allowance is exhausted and x402 is offered to that caller. A new private request without an eligible active subscription is refused separately, not an x402 challenge. For batches, an invalid or already exhausted Pack token without an active Standing Order is a separate refusal. API key minting requires an active subscription.</td>
     </tr>
     <tr>
       <td><code>404</code></td>
@@ -202,7 +202,7 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
     <tr>
       <td><code>429</code></td>
       <td>Rate limit exceeded</td>
-      <td>Free tier exceeded (3 anchors per 24 hours). Response body includes <code>retry_after_seconds</code>. Buying a Pack or subscribing removes the limit entirely.</td>
+      <td>Free allowance exhausted. Response body includes <code>retry_after_seconds</code>. An active Standing Order or a valid Pack token while Pack credits remain bypasses the free allowance, not every service limit.</td>
     </tr>
     <tr>
       <td><code>500</code></td>
@@ -233,7 +233,7 @@ and resource in the quote. A receipt can precede Bitcoin confirmation.</p>
   </p>
 
   <h3>Auth</h3>
-  <p>Optional <code>X-Orpho-Api-Key</code> or <code>X-Pack-Token</code>. Anonymous calls fall back to the free-tier limit of 3 anchors per 24 hours.</p>
+  <p>Optional <code>X-Orpho-Api-Key</code> or <code>X-Pack-Token</code>. Anonymous calls use the shared free allowance described above.</p>
 
   <h3>Request</h3>
 <pre>POST /api/anchor HTTP/1.1
@@ -310,7 +310,8 @@ X-Orpho-Api-Key: orpho_xxxxxxxxxxxxxxxxxxxxxxxx
   <h3>Errors</h3>
   <ul>
     <li><code>400</code> — hash is not 64 lowercase hex chars, or body is malformed JSON.</li>
-    <li><code>429</code> — free-tier limit exhausted. Includes <code>Retry-After</code> header.</li>
+    <li><code>402</code> — free allowance exhausted and x402 offered, with <code>PAYMENT-REQUIRED</code> and <code>Retry-After</code>; a separate refusal of a new private request without an eligible subscription does not carry an x402 challenge.</li>
+    <li><code>429</code> — free allowance exhausted when x402 is not offered to this caller. Includes <code>Retry-After</code> header.</li>
   </ul>
 
   <h3>curl</h3>
@@ -366,7 +367,7 @@ def anchor(path):
 
   <h3>Auth</h3>
   <p>No credentials are required for an anonymous batch. A batch of 1 to 50 items with at least one valid item uses one slot from the same free allowance as <code>POST /api/anchor</code>. A batch containing only invalid items uses no slot. If the allowance is exhausted, a batch with a valid item returns <code>429</code> with <code>Retry-After</code> before submitting any item.</p>
-  <p>Pack tokens consume one credit per item. If a pack token is invalid or exhausted and there is no active Standing Order entitlement, the server returns <code>402</code> without using the free allowance. Active Standing Order credentials bypass the free limit.</p>
+  <p>Pack tokens consume one credit per valid submitted item. If the token is invalid or already exhausted and there is no active Standing Order entitlement, the server returns <code>402</code> without using the free allowance. If credits run out partway through, later valid items receive per-item errors, not free anchors. Credit is refunded for a rejected item or one with no calendar acceptance. Active Standing Order credentials bypass the free allowance.</p>
 
   <h3>Request</h3>
 <pre>POST /api/anchor/batch
@@ -401,7 +402,8 @@ Content-Type: application/json
   <h3>Errors</h3>
   <ul>
     <li><code>400</code> — body missing <code>hashes</code> array, or array empty, or more than 50 items.</li>
-    <li><code>429</code> — free-tier limit exhausted.</li>
+    <li><code>402</code> — the supplied Pack token is invalid or already exhausted and no active Standing Order applies. Not an x402 challenge.</li>
+    <li><code>429</code> — the anonymous free allowance is exhausted before a valid item was submitted; see <code>Retry-After</code>.</li>
   </ul>
 </section>
 
