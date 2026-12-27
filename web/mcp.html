@@ -5,10 +5,10 @@
 <title>Orphograph — Model Context Protocol server</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="A local-only Model Context Protocol server that grants a coding assistant the ability to anchor, verify, and list Orphograph receipts. Files do not leave the device: a single file sends only its fingerprint (and a label, if given), and a folder anchor also sends its manifest of relative paths and sizes.">
+<meta name="description" content="Local Model Context Protocol tools for anchoring, verifying and listing Orphograph receipts, plus a separate hosted read-only service. Local file anchors send digests and any supplied label or C2PA manifest hash; folder requests send a Merkle manifest, not file bodies.">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Orphograph — Model Context Protocol server">
-<meta property="og:description" content="A local-only MCP server that lets a coding assistant anchor files to Bitcoin without transmitting their contents.">
+<meta property="og:description" content="Local MCP anchoring tools and a hosted read-only MCP service. Local anchoring requests send digests and tool-specific metadata, not file bodies.">
 <meta property="og:url" content="https://orphograph.com/mcp">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -58,7 +58,7 @@
   <p class="mcp-eyebrow">Model Context Protocol</p>
   <h1 class="mcp-h1">An office at the coding assistant's elbow.</h1>
   <p class="mcp-lede">
-    Orphograph offers a local MCP program and separate hosted, read-only MCP endpoints. The local program runs inside your MCP client’s environment. When it anchors a file, it computes SHA-256 and SHA-512 locally and sends only the digests and any label you supply. It does not send the file itself. Folder and run anchors also send metadata manifests. The tools available locally depend on the release you install.
+    Orphograph offers a local MCP program and separate hosted, read-only MCP endpoints. The local program runs inside your MCP client’s environment. When it anchors a file, it computes SHA-256 and SHA-512 locally and sends the digests and any label or C2PA manifest hash you supply. The file body is not included in the anchor request. Folder and run anchors also send metadata manifests. The tools available locally depend on the release you install.
   </p>
 
   <section class="mcp-section" id="hosted-read-only">
@@ -172,15 +172,15 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
       <tbody>
         <tr>
           <td>orphograph_anchor_file(path)</td>
-          <td>Reads the file at the given absolute path locally. Computes its SHA-256 and SHA-512 fingerprints in the local Python process. Submits only those fingerprints, and the label if one is given, to <code class="inline">https://orphograph.com/api/anchor</code>. Returns the receipt identifier and the receipt URL. The file body is not transmitted.</td>
+          <td>Reads the file at the given absolute path locally. Computes its SHA-256 and SHA-512 fingerprints in the local Python process. Submits those fingerprints and any supplied label or C2PA manifest hash to <code class="inline">https://orphograph.com/api/anchor</code>. Returns the receipt identifier and the receipt URL. The file body is not transmitted.</td>
         </tr>
         <tr>
           <td>orphograph_anchor_folder(path)</td>
-          <td>Builds an RFC-6962 Merkle manifest over the folder's files locally and anchors the single root fingerprint. The manifest it sends carries each file's relative path, size and digest. File bodies are not transmitted.</td>
+          <td>Builds an RFC-6962 Merkle manifest over the folder's files locally and anchors the single root fingerprint. The request sends a manifest containing relative paths, byte lengths, file SHA-256 digests, leaf digests, tree algorithm and version, and the Merkle root, plus any supplied label. File bodies are not transmitted.</td>
         </tr>
         <tr>
           <td>orphograph_anchor_output(text)</td>
-          <td>Hashes the supplied output locally and submits its fingerprint. The receipt records the submission; it does not establish who produced the output or when. An independently verified Bitcoin proof can show matching bytes existed by a time. A pending receipt is not Bitcoin confirmation. An optional zero-knowledge execution proof may accompany the anchor; it proves a fixed hash-chain procedure ran — not that a specific AI model ran — and the proving key ceremony is development-grade; we do not yet make this claim in any certified sense.</td>
+          <td>Hashes the supplied output locally and submits SHA-256 and SHA-512 fingerprints, plus any supplied label or C2PA manifest hash. The output text is not included in the anchor request. If salting is enabled, the digests cover salt plus text; the salt is retained locally for verification. The receipt records the submission; it does not establish who produced the output or when. An independently verified Bitcoin proof can show matching bytes existed by a time. A pending receipt is not Bitcoin confirmation. An optional zero-knowledge execution proof may accompany the anchor; it proves a fixed hash-chain procedure ran — not that a specific AI model ran — and the proving key ceremony is development-grade; we do not yet make this claim in any certified sense.</td>
         </tr>
         <tr>
           <td>orphograph_verify_lineage(receipt_id)</td>
@@ -210,10 +210,10 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
     <h2>Privacy contract</h2>
     <div class="mcp-rule"></div>
     <p>
-      The file remains on the device. For a single file only the SHA-256 and SHA-512 fingerprints are transmitted, with a label if one is given (a folder anchor also sends its manifest of relative paths, sizes and digests), and only the SHA-256 (for a folder, its Merkle root) is committed to Bitcoin via the OpenTimestamps calendars. This is the same structural privacy contract observed by the web interface: the office does not see the bytes, the network does not see the bytes, the chain does not see the bytes. The MIT verifier that checks a receipt produced from the website also checks a receipt produced through the MCP server; the receipt is the instrument, regardless of the path that produced it.
+      The local MCP anchor requests do not include file bodies or raw output text. A single-file request sends SHA-256 and SHA-512 fingerprints and any supplied label or C2PA manifest hash. A folder request sends relative paths, byte lengths, file SHA-256 digests, leaf digests, tree algorithm and version, Merkle root and any supplied label. Output anchoring can also send an optional execution proof. Only the SHA-256 (for a folder, its Merkle root) is submitted to the OpenTimestamps calendars; a pending proof is not Bitcoin confirmation. The MIT verifier that checks a receipt produced from the website also checks a receipt produced through the MCP server; the receipt is the instrument, regardless of the path that produced it.
     </p>
     <div class="mcp-callout">
-      <p>Nothing in the assistant's transcript causes the file to be exfiltrated by the office. A single-file request sends fingerprints and any label; folder and agent-run requests also send their metadata manifests. Avoid putting private information in labels.</p>
+      <p>The local anchoring client omits file bodies and raw run-step text from the anchor request, but transmits the metadata described above. Avoid putting private information in labels, paths or optional metadata. Other tools and your MCP client have their own data-handling behavior.</p>
     </div>
   </section>
 
@@ -232,10 +232,10 @@ claude mcp add orphograph -- orphograph-mcp</code></pre>
     <h2>For autonomous agents</h2>
     <div class="mcp-rule"></div>
     <p>
-      An agent producing work at volume has three further surfaces, all built on the same contract: file bytes stay on the agent's machine. A single file sends only its fingerprint (and a label, if given); a folder also sends its manifest of relative paths, digests and sizes.
+      An agent producing work at volume has three further surfaces. A local MCP file anchor sends fingerprints and any supplied label or C2PA manifest hash; a folder sends relative paths, byte lengths, file SHA-256 digests, leaf digests, tree algorithm and version, Merkle root and any supplied label. File bodies are not included in those anchor requests.
       Up to fifty hashes anchor in one call through <a href="/docs/api#post-api-anchor-batch" class="mcp-link-confirm">POST /api/anchor/batch</a>.
       A whole output tree anchors as one Merkle root through <code class="inline">orphograph.anchor_folder</code>, and any single file inside it is later provable with the SDK's offline <code class="inline">verify-inclusion</code> — no server, no account.
-      For an agent-to-agent delivery, anchor the deliverable's digest before handoff and send the receipt URL with its downloadable proof bundle; only the digest, and any label you give it, goes to Orphograph.
+      For an agent-to-agent delivery, anchor the deliverable's digest before handoff and send the receipt URL with its downloadable proof bundle; the information submitted depends on the anchor tool used, as described above.
     </p>
   </section>
 
