@@ -4,9 +4,12 @@
 Stdlib only. Thread-safe across threads; persistence makes it
 restart-safe (attacker cannot reset their quota by triggering a deploy).
 
-Time base: wall-clock `time.time()`, so we can persist the
-last-refill timestamp and resume across restarts. We clamp negative
-elapsed time (NTP rollback) to zero to avoid token overflow.
+Time base: a wall-clock epoch sampled at construction, advanced by
+monotonic elapsed time within this process. Persist compatible epoch
+timestamps for restart recovery. When a saved cursor is ahead of this
+process's start, retain its recorded balance and credit no unknown
+downtime; rebase at startup so subsequent measured elapsed time counts.
+A wall-clock error at restart cannot independently establish downtime.
 
 Public API:
     limiter = TokenBucket(capacity, refill_per_sec, snapshot_path=...)
@@ -18,6 +21,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import threading
 import time
@@ -44,6 +48,8 @@ class TokenBucket:
         self.max_keys = max_keys
         self.snapshot_path = Path(snapshot_path) if snapshot_path else None
         self.snapshot_interval_sec = snapshot_interval_sec
+        self._epoch_start = time.time()
+        self._mono_start = time.monotonic()
         # A HEAD spends from a key of its own (request_mode): a probe must not
         # use up the budget of the GET it mirrors. A FAILURE limiter (wrong
         # founder token) passes method_neutral=True: a guess is a guess,
@@ -55,6 +61,9 @@ class TokenBucket:
         self._dirty = False
         if self.snapshot_path:
             self._load()
+
+    def _now(self) -> float:
+        return self._epoch_start + (time.monotonic() - self._mono_start)
 
     def _load(self) -> None:
         if not self.snapshot_path or not self.snapshot_path.exists():
@@ -70,14 +79,27 @@ class TokenBucket:
             if not isinstance(entry, list) or len(entry) != 2:
                 continue
             try:
-                tokens = float(entry[0])
-                last = float(entry[1])
+                try:
+                    tokens = float(entry[0])
+                except OverflowError:
+                    tokens = math.inf
+                try:
+                    last = float(entry[1])
+                except OverflowError:
+                    last = math.inf
             except (TypeError, ValueError):
                 continue
+            # Nonfinite state must not mint quota or create an endless wait.
+            # A future cursor gives no reliable downtime; begin elapsed
+            # accounting from this startup, preserving a valid saved balance.
+            if not math.isfinite(tokens):
+                tokens, last = 0.0, self._epoch_start
             tokens = max(0.0, min(self.capacity, tokens))
+            if not math.isfinite(last) or last > self._epoch_start:
+                last = self._epoch_start
             self._buckets[key] = (tokens, last)
         # On restart, last_snapshot is fresh; first write will only fire after interval.
-        self._last_snapshot = time.time()
+        self._last_snapshot = self._now()
 
     def save(self) -> None:
         """Persist snapshot immediately. Caller should hold no locks."""
@@ -85,7 +107,7 @@ class TokenBucket:
             return
         with self._lock:
             data = {
-                "saved_at": time.time(),
+                "saved_at": self._now(),
                 "capacity": self.capacity,
                 "refill_per_sec": self.refill_per_sec,
                 "buckets": {k: [t, l] for k, (t, l) in self._buckets.items()},
@@ -101,7 +123,7 @@ class TokenBucket:
     def _maybe_snapshot(self) -> None:
         if not self.snapshot_path or not self._dirty:
             return
-        if (time.time() - self._last_snapshot) >= self.snapshot_interval_sec:
+        if (self._now() - self._last_snapshot) >= self.snapshot_interval_sec:
             # Release the lock before disk I/O via save() — save reacquires.
             pass  # caller invokes after returning
 
@@ -113,11 +135,11 @@ class TokenBucket:
     def check(self, key: str) -> tuple[bool, float]:
         """Consume 1 token for key. Returns (allowed, retry_after_seconds)."""
         key = self._key(key)
-        now = time.time()
         should_snapshot = False
         with self._lock:
+            now = self._now()
             tokens, last = self._buckets.get(key, (self.capacity, now))
-            # Clamp negative elapsed (NTP rollback) so refill is monotonic-ish.
+            # Clamp negative elapsed defensively; live time advances monotonically.
             elapsed = max(0.0, now - last)
             tokens = min(self.capacity, tokens + elapsed * self.refill_per_sec)
             if tokens >= 1.0:
@@ -156,8 +178,8 @@ class TokenBucket:
         if amount <= 0:
             return
         key = self._key(key)
-        now = time.time()
         with self._lock:
+            now = self._now()
             entry = self._buckets.get(key)
             if entry is None:
                 return
@@ -177,8 +199,8 @@ class TokenBucket:
         brute force without ever throttling the legitimate holder.
         """
         key = self._key(key)
-        now = time.time()
         with self._lock:
+            now = self._now()
             tokens, last = self._buckets.get(key, (self.capacity, now))
             elapsed = max(0.0, now - last)
             return min(self.capacity, tokens + elapsed * self.refill_per_sec)
