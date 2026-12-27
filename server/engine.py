@@ -258,7 +258,7 @@ def _proof_bytes_for(receipt_id: str, calendar_url: str) -> bytes | None:
         return None
 
 
-def receipt_distinct_counts(record: dict) -> dict:
+def receipt_distinct_counts(record: dict, *, receipt_fd: int | None = None) -> dict:
     """The two distinct-calendar fields for an anchor response.
 
     ONE helper for every anchor surface (single, batch, folder) so the pair
@@ -275,7 +275,18 @@ def receipt_distinct_counts(record: dict) -> dict:
     pairs = []
     for item in successes if isinstance(successes, list) else []:
         cal = item.get("calendar") if isinstance(item, dict) else item
-        blob = _proof_bytes_for(rid, cal) if isinstance(rid, str) and isinstance(cal, str) else None
+        blob = None
+        if isinstance(rid, str) and isinstance(cal, str):
+            if receipt_fd is None:
+                blob = _proof_bytes_for(rid, cal)
+            else:
+                # A replay already opened the authorized receipt directory.
+                # Do not resolve its pathname again or follow a linked proof.
+                # An unreadable proof keeps the existing static-map fallback.
+                try:
+                    blob = _read_regular_at(receipt_fd, f"{_calendar_short(cal)}.ots")
+                except (OSError, IndexError):
+                    pass
         pairs.append((cal, blob))
     return {
         "calendars_distinct_ok": distinct_calendars_of(pairs),

@@ -4899,32 +4899,41 @@ class Handler(BaseHTTPRequestHandler):
 
         Read-only: it reads receipt.json and the .ots proofs, nothing else.
         """
-        if not rid or not RECEIPT_ID_RE.match(rid):
+        if not rid or not RECEIPT_ID_RE.fullmatch(rid):
             return False
+        opened = engine._contained_receipt_dir(rid)
+        if opened is None:
+            return False
+        root_fd, receipt_fd = opened
         try:
-            stored = json.loads((engine.RECEIPTS_DIR / rid / "receipt.json").read_text())
-        except (OSError, json.JSONDecodeError):
-            return False
-        if not isinstance(stored, dict) or stored.get("receipt_id") != rid:
-            return False
-        if stored.get("private"):
-            viewer = subscriber_email or self._session_email()
-            viewer_id = auth.email_id(viewer) if viewer else None
-            if not viewer_id or viewer_id != stored.get("owner_id"):
+            try:
+                stored = json.loads(engine._read_regular_at(
+                    receipt_fd, "receipt.json").decode("utf-8"))
+            except (OSError, ValueError, RecursionError):
                 return False
-        try:
-            distinct = engine.receipt_distinct_counts(stored)
-            body = _anchor_response_body(
-                stored, distinct=distinct,
-                low_redundancy=distinct["calendars_distinct_ok"] < MIN_CALENDARS_OK,
-                pack_consumed=pack_consumed, pack_remaining=pack_remaining,
-                credit_refunded=False, notify_ignored=False,
-                subscription_active=subscription_active,
-                x402_fields={"x402_settled": True, "x402_payment_held": False,
-                             "x402_replay": True})
-        except (KeyError, TypeError) as e:
-            sys.stderr.write(f"[x402] replay receipt unreadable: {type(e).__name__}\n")
-            return False
+            if not isinstance(stored, dict) or stored.get("receipt_id") != rid:
+                return False
+            if stored.get("private"):
+                viewer = subscriber_email or self._session_email()
+                viewer_id = auth.email_id(viewer) if viewer else None
+                if not viewer_id or viewer_id != stored.get("owner_id"):
+                    return False
+            try:
+                distinct = engine.receipt_distinct_counts(stored, receipt_fd=receipt_fd)
+                body = _anchor_response_body(
+                    stored, distinct=distinct,
+                    low_redundancy=distinct["calendars_distinct_ok"] < MIN_CALENDARS_OK,
+                    pack_consumed=pack_consumed, pack_remaining=pack_remaining,
+                    credit_refunded=False, notify_ignored=False,
+                    subscription_active=subscription_active,
+                    x402_fields={"x402_settled": True, "x402_payment_held": False,
+                                 "x402_replay": True})
+            except (KeyError, TypeError) as e:
+                sys.stderr.write(f"[x402] replay receipt unreadable: {type(e).__name__}\n")
+                return False
+        finally:
+            os.close(receipt_fd)
+            os.close(root_fd)
         # The header a first delivery carried: the SettleResponse, rebuilt
         # from the charge row. The receipt id is the body's, not the header's.
         header = {k: v for k, v in settlement.items() if k != "receipt_id"}
