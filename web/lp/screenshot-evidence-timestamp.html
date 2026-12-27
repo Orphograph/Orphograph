@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>Timestamp screenshots as forensic evidence — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Anchor a screenshot to Bitcoin within seconds of capture. Defeats the \"you doctored it\" rebuttal in disputes, harassment cases, and online evidence preservation.">
+<meta name="description" content="Timestamp a screenshot without uploading its image bytes. Request a timestamp; a receipt can be pending or have no usable proof. Verify a completed proof independently against Bitcoin.">
 <link rel="canonical" href="https://orphograph.com/lp/screenshot-evidence-timestamp">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <meta property="og:title" content="Timestamp screenshots as forensic evidence">
-<meta property="og:description" content="A screenshot's evidentiary value collapses without a timestamp. Anchor to Bitcoin in seconds — without uploading the image.">
+<meta property="og:description" content="Preserve a fingerprint of a screenshot. Request a timestamp; a receipt can be pending or have no usable proof. An independently verified proof can support an existence-by-block-time claim, not source authenticity.">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://orphograph.com/lp/screenshot-evidence-timestamp">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
@@ -29,7 +29,7 @@
       "name": "Why does a screenshot need a timestamp?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Screenshots are trivial to fabricate. The browser's developer tools can edit any page's text in seconds. Without an independent timestamp, the response to any incriminating screenshot is \"you faked it.\" An anchor from immediately after capture closes off that defense."
+        "text": "An independently verified Bitcoin timestamp can establish that the exact screenshot bytes existed by the attesting block time. It does not authenticate the original page, identify the author, or prove that the image was not fabricated before that bound."
       }
     },
     {
@@ -37,7 +37,7 @@
       "name": "Does the screenshot upload?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. SHA-256 runs in your browser via WebCrypto. Only the 32-byte hash is sent. The screenshot itself stays on your machine."
+        "text": "The image bytes stay on your machine. The browser computes SHA-256 and SHA-512 locally and submits digests and applicable metadata, such as a client label; other workflows may include optional metadata. Only SHA-256 is submitted to the timestamp calendars."
       }
     },
     {
@@ -45,7 +45,7 @@
       "name": "How quickly should I anchor after capture?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Within minutes if you can. The shorter the gap between capture and anchor, the stronger the claim that the screenshot wasn't fabricated in the interim. Most users anchor immediately after taking the screenshot."
+        "text": "Submit promptly to reduce the delay before timestamp processing starts. A pending receipt is not a Bitcoin time bound. Even a completed proof does not establish the capture time."
       }
     },
     {
@@ -53,7 +53,7 @@
       "name": "Can I anchor a batch of screenshots together?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Zip the screenshots and anchor the zip. The receipt then proves the entire batch existed at the anchored time. Each screenshot inside retains its file identity for later individual reference."
+        "text": "Yes. Keep the original ZIP and timestamp its fingerprint. A proof verified independently against Bitcoin can establish that the exact ZIP bytes existed by the attesting block time; it does not independently timestamp each member."
       }
     },
     {
@@ -61,7 +61,7 @@
       "name": "Is a screenshot timestamp enough by itself in a serious case?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No. For serious cases — harassment, defamation, formal complaints — pair the screenshot with the live URL, archive.org capture, and any platform-side evidence (transparency reports, subpoena-able records). The Orphograph timestamp is a strong corroborating layer, not a one-shot proof."
+        "text": "No. Pair the screenshot with independently obtained source records where appropriate and lawful. An independently verified proof can support a time bound for exact bytes, not prove the underlying event or legal sufficiency."
       }
     }
   ]
@@ -97,70 +97,64 @@
 <section class="post-body">
 
 <p>
-  A bare screenshot is among the weakest forms of digital evidence. The
-  browser's developer tools can edit any visible text in fifteen
-  seconds. Image editors can do the rest. Any opponent in a dispute will,
-  correctly, respond to your screenshot with "you fabricated this." A
-  cryptographic timestamp on the screenshot, captured within minutes
-  of the screenshot itself, cuts off most of that response. It doesn't
-  prove the original page actually said what your screenshot shows —
-  but it does prove that you weren't <em>just now</em> editing it after
-  the dispute began.
+  Screenshots can be edited or fabricated. A verified timestamp can
+  help establish an upper time bound for the exact image bytes, but
+  it cannot establish whether those bytes faithfully depict the
+  original page or whether the image was edited before that bound.
 </p>
 
-<h2>The 30-second workflow</h2>
+<h2>The timestamp workflow</h2>
 <ol>
   <li>
     Take the screenshot the normal way.
   </li>
   <li>
-    Drop the screenshot file into Orphograph. SHA-256 runs locally;
-    the image bytes don't leave.
+    Drop the screenshot file into Orphograph. SHA-256 and SHA-512 run
+    locally; the image bytes do not leave. Digests and applicable
+    metadata, such as a client label, are submitted.
   </li>
   <li>
-    Save the receipt JSON in the same folder as the screenshot.
+    If a receipt is issued, save its JSON and the exact screenshot. A receipt may be pending or have no usable proof. Retain the upgraded proof if available.
   </li>
 </ol>
 <p>
-  The gap between "I took the screenshot" and "I anchored it" is the
-  window in which an opponent can claim you doctored the image. Keep
-  that window minutes long, not days, and the claim becomes
-  implausible.
+  Submit promptly to begin timestamp processing. A pending receipt does
+  not establish a Bitcoin time bound, and a completed proof does not establish when the screenshot was captured.
 </p>
 
 <h2>What the anchor actually proves</h2>
 <p>
-  The receipt proves: <em>this exact screenshot file existed by this
-  Bitcoin block time</em>. It does not prove the page you screenshotted
-  ever said what's in the screenshot — that's a separate evidentiary
-  question, addressed by tools like archive.org, the Wayback Machine,
-  and platform-side records. The Orphograph timestamp closes off the
-  "you doctored it after the fact" defense. It does not close off
-  the "you doctored it before the screenshot was taken" defense,
-  which is a different conversation about the source authenticity.
+  Check the exact screenshot against the upgraded proof and independently verify against validated Bitcoin chain data.
+  A successful verification supports the claim that these exact bytes existed
+  by the attesting block time. It does not prove the page you screenshotted
+  ever said what the screenshot shows. Source authenticity and capture time
+  require separate evidence. It does not establish the inbox message, its
+  sender, or the accuracy of the image. Only SHA-256 is submitted to the
+  calendars; the SHA-512 sibling is recorded, not independently anchored.
+  See the <a href="/docs/verify">verification guide</a>.
 </p>
 
 <h2>Common use cases</h2>
 <ul>
   <li>
     <strong>Harassment documentation.</strong> When someone sends
-    threatening DMs and then deletes them, a screenshot anchored
-    immediately after receipt establishes the message existed in your
-    inbox at a specific time.
+    threatening DMs and then deletes them, retain the screenshot and
+    independently sourced message records where available. A timestamp
+    can support the existence-by-block-time claim for the image bytes.
   </li>
   <li>
     <strong>Defamation receipts.</strong> Public posts get edited or
-    deleted. An anchored screenshot captures the original form.
+    deleted. A verified timestamp can help preserve evidence of exact screenshot bytes.
   </li>
   <li>
     <strong>Vendor disputes.</strong> A pricing page or terms-of-service
-    page that changes mid-dispute. The anchored screenshot documents
-    what the page said when you relied on it.
+    page that changes mid-dispute. Preserve the captured image and
+    independently corroborate what the page said at the relevant time.
   </li>
   <li>
     <strong>Bug reports.</strong> A weird UI state that the vendor
-    later denies could have happened. The anchored screenshot is
-    timestamped evidence.
+    later disputes. An independently verified timestamp can establish
+    an existence bound for the exact screenshot bytes, not reproduce the bug.
   </li>
 </ul>
 
@@ -187,8 +181,9 @@
   </li>
 </ul>
 <p>
-  Each is cheap. Together they form a corroborating story that's hard
-  to dismiss as fabricated.
+  Each source has its own limitations. Independently obtained records
+  may corroborate the screenshot; timestamping alone cannot establish
+  their accuracy or independence.
 </p>
 
 <h2>What this is not</h2>
@@ -200,26 +195,26 @@
 
 <div class="post-footer lp-cta">
   <h2>Anchor your first file — free</h2>
-  <p>Drop a screenshot, get a Bitcoin-anchored receipt within seconds. The image never uploads.</p>
+  <p>Drop a screenshot to request a receipt. If a proof completes, verify it independently against Bitcoin. Image bytes stay on your machine.</p>
   <p><a class="btn" href="/#drop">Start now →</a></p>
 </div>
 
 <h2 id="faq">FAQ</h2>
 <div class="faq">
   <h3>Why does a screenshot need a timestamp?</h3>
-  <p>Screenshots are trivial to fake. Without an independent timestamp, "you fabricated it" is the easy response. An anchor seconds after capture closes off that defense.</p>
+  <p>An independently verified Bitcoin timestamp can establish that exact screenshot bytes existed by the attesting block time, not authenticate the original page or capture time.</p>
 
   <h3>Does the screenshot upload?</h3>
-  <p>No. SHA-256 runs in your browser. Only the hash leaves.</p>
+  <p>Image bytes stay on your machine. The browser submits SHA-256 and SHA-512 digests and applicable metadata; only SHA-256 is submitted to the calendars.</p>
 
   <h3>How quickly should I anchor?</h3>
-  <p>Within minutes. The shorter the gap, the stronger the claim.</p>
+  <p>Submit promptly to begin timestamp processing. A pending receipt is not a Bitcoin time bound, and a completed proof does not establish capture time.</p>
 
   <h3>Can I anchor a batch?</h3>
-  <p>Yes. Zip them and anchor the zip; the receipt covers the whole batch.</p>
+  <p>Keep the original ZIP. A verified proof can establish that the exact ZIP bytes existed by the attesting block time; it does not independently timestamp each member.</p>
 
   <h3>Is a screenshot timestamp enough by itself in a serious case?</h3>
-  <p>No. Pair it with the live URL, an archive.org capture, and platform-side records. It's a strong layer, not a one-shot proof.</p>
+  <p>No. Pair it with independently obtained source records where appropriate and lawful. A verified timestamp does not establish the underlying event or legal sufficiency.</p>
 </div>
 
 </section>
@@ -235,7 +230,7 @@
     The office does not transmit your file
   </small>
   <div class="wrap legal-links"><a href="/terms">Terms</a></div>
-  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a receipt is cryptographic proof that a file existed before a point in time, not legal advice.</div>
+  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a completed, independently verified timestamp supports an existence-by-block-time claim for exact bytes, not legal advice.</div>
 </footer>
 
 <script src="/assets/event.js?v=1" defer></script>
