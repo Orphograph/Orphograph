@@ -38,3 +38,25 @@ def test_downloaded_kit_has_working_local_check(tmp_path):
     original.write_bytes(original.read_bytes()+b"\x00")
     changed = subprocess.run(cmd, cwd=tmp_path, capture_output=True, text=True)
     assert changed.returncode == 3 and "file matches:   NO" in changed.stdout
+
+
+def test_quantum_faq_distinguishes_hash_and_chain_risk():
+    page = (WEB / "learn.html").read_text()
+    faq = page.split("Will quantum computers break this proof?</strong>", 1)[1].split("</p>", 1)[0]
+    assert "No guarantee" in faq
+    assert "preimage, second-preimage and collision resistance" in faq
+    assert "not a fixed security level for a full proof" in faq
+    assert "Bitcoin's future consensus and chain security" in faq
+    assert "chain reorganizations" in faq
+    assert "cannot silently falsify" not in faq
+    assert "not post-quantum" in faq
+
+
+def test_quantum_faq_secondary_digest_is_not_a_second_anchor():
+    page = (WEB / "learn.html").read_text()
+    faq = page.split("Will quantum computers break this proof?</strong>", 1)[1].split("</p>", 1)[0]
+    assert "When present" in faq
+    assert "SHA-512" in faq
+    assert "not a second Bitcoin commitment" in faq
+    assert "SHA-256" in faq
+    assert "retain the exact original file and upgraded proof" in faq
