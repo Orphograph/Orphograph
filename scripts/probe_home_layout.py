@@ -264,7 +264,8 @@ def main():
                            route.request.url.startswith(origin + '/') else route.abort())
                 page.route(origin + '/api/**', lambda route: route.fulfill(
                     status=200, content_type='application/json',
-                    body=json.dumps({'signed_in': True, 'plan': None,
+                    body=json.dumps({'email': 'free@example.invalid',
+                                     'signed_in': True, 'plan': None,
                                      'subscription_active': False, 'anchor_count': 2})
                     if route.request.url.endswith('/api/me') else '{}'))
                 page.goto(f'http://127.0.0.1:{server.server_port}/pricing.html', wait_until='load')
