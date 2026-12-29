@@ -426,7 +426,12 @@ class MerkleTree:
                 break
         if idx is None:
             raise ValueError(f"path not in tree: {file_path!r}")
+        return self.inclusion_proof_at(idx)
 
+    def inclusion_proof_at(self, idx: int) -> list[tuple[str, str]]:
+        """Prove the exact leaf index, even when a manifest repeats a path."""
+        if type(idx) is not int or not 0 <= idx < len(self._leaves_meta):
+            raise ValueError("leaf index outside tree")
         proof: list[tuple[str, str]] = []
         for level in self._levels[:-1]:
             # Was this node the lone-last (promoted) node at this level?

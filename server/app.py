@@ -1768,25 +1768,28 @@ def _read_receipt_manifest(rid: str) -> dict:
         return json.load(fh)
 
 
-def _folder_inclusion_proof(manifest: dict, rel_path: str) -> dict:
-    """The inclusion proof for one path of a folder manifest: the ONE
-    implementation /api/inclusion_proof and /api/verify_output share.
+def _folder_inclusion_proof(manifest: dict, rel_path: str, *,
+                            leaf_index: int | None = None,
+                            tree: merkle.MerkleTree | None = None) -> dict:
+    """One proof implementation shared by inclusion_proof and verify_output.
 
-    Rebuilds the tree from the stored manifest (merkle.MerkleTree.from_manifest
-    recomputes every leaf and the root, and refuses a manifest that does not
-    derive its own root) and returns { root_hex, path, file_sha256_hex,
-    merkle_algorithm, proof }. Raises ValueError when the manifest does not
-    rebuild or the path is not in it.
+    Path-only lookup retains the first occurrence of a path. The output
+    lookup instead binds the exact matched leaf index, including repeated
+    path strings, and may pass the tree it has just rebuilt. The manifest
+    must reconstruct its own root before a proof is returned.
     """
-    tree = merkle.MerkleTree.from_manifest(manifest)
-    proof = tree.inclusion_proof(rel_path)
-    # Pull the file's SHA-256 from the manifest entry so the verifier
-    # can reconstruct the leaf locally without contacting the server again.
-    file_hex = None
-    for leaf in manifest.get("leaves", []):
-        if leaf.get("path") == rel_path:
-            file_hex = leaf.get("file_sha256_hex")
-            break
+    if tree is None:
+        tree = merkle.MerkleTree.from_manifest(manifest)
+    if leaf_index is None:
+        proof = tree.inclusion_proof(rel_path)
+        file_hex = next(leaf.get("file_sha256_hex") for leaf in manifest["leaves"]
+                        if leaf.get("path") == rel_path)
+    else:
+        proof = tree.inclusion_proof_at(leaf_index)
+        leaf = manifest["leaves"][leaf_index]
+        if leaf["path"] != rel_path:
+            raise ValueError("leaf index does not match path")
+        file_hex = bytes.fromhex(leaf["file_sha256_hex"]).hex()
     return {
         "root_hex": manifest.get("root_hex"),
         "path": rel_path,
@@ -1794,7 +1797,6 @@ def _folder_inclusion_proof(manifest: dict, rel_path: str) -> dict:
         "merkle_algorithm": manifest.get("algorithm"),
         "proof": proof,
     }
-
 
 def _anchor_response_body(record: dict, *, distinct: dict, low_redundancy: bool,
                           pack_consumed: bool, pack_remaining: int,
@@ -6976,7 +6978,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             stored = _read_receipt_manifest(rid)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             _json_response(self, 500, {"error": "manifest missing"})
             return
         leaves = stored.get("leaves") if isinstance(stored, dict) else None
@@ -6985,9 +6987,16 @@ class Handler(BaseHTTPRequestHandler):
             # its receipt anchored.
             _json_response(self, 500, {"error": "manifest does not match the anchored root"})
             return
-        hits = [i for i, leaf in enumerate(leaves)
-                if isinstance(leaf, dict) and isinstance(leaf.get("file_sha256_hex"), str)
-                and leaf["file_sha256_hex"].lower() == target]
+        # Verify membership and non-membership against the same complete
+        # anchored manifest. Decode digest bytes just as the tree does: an
+        # admitted equivalent hex spelling is not evidence of absence.
+        try:
+            tree = merkle.MerkleTree.from_manifest(stored)
+            hits = [i for i, leaf in enumerate(leaves)
+                    if bytes.fromhex(leaf["file_sha256_hex"]).hex() == target]
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
+            _json_response(self, 500, {"error": "manifest does not match the anchored root"})
+            return
         folder = {**base, "kind": "folder", "leaf_count": len(leaves)}
         if not hits:
             _json_response(self, 200, {**folder, "match": False})
@@ -7000,8 +7009,9 @@ class Handler(BaseHTTPRequestHandler):
         first = hits[0]
         path_visible = "path" in view["leaves"][first]
         try:
-            proof = _folder_inclusion_proof(stored, leaves[first]["path"])
-        except (ValueError, KeyError, TypeError):
+            proof = _folder_inclusion_proof(
+                stored, leaves[first]["path"], leaf_index=first, tree=tree)
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
             _json_response(self, 500, {"error": "manifest does not match the anchored root"})
             return
         proof["leaf_index"] = first
