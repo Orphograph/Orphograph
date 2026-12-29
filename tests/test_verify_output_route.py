@@ -309,20 +309,21 @@ def test_folder_output_proof_is_for_exact_leaf_index(srv, tmp_path):
                 [tuple(x) for x in proof["proof"]], bytes.fromhex(m["root_hex"]))
 
 
-def test_index_proofs_preserve_path_lookup_and_odd_promotion(tmp_path):
+def test_index_proofs_preserve_path_lookup_and_odd_promotion(srv, tmp_path):
     m = _manifest(tmp_path)
     tree = merkle.MerkleTree.from_manifest(m)
     assert len(m["leaves"]) == 3
+    rid = _anchor_folder(srv, m, OWNER, private=True)
     for i, leaf in enumerate(m["leaves"]):
-        proof = tree.inclusion_proof_at(i)
-        assert proof == tree.inclusion_proof(leaf["path"])
+        code, body, _, _ = _vo(srv, rid, leaf["file_sha256_hex"], OWNER)
+        assert code == 200 and body["match"] is True
+        proof = body["inclusion_proof"]
+        assert proof["leaf_index"] == i
+        steps = [tuple(x) for x in proof["proof"]]
+        assert steps == tree.inclusion_proof(leaf["path"])
         assert merkle.MerkleTree.verify_inclusion(
-            bytes.fromhex(leaf["file_sha256_hex"]), leaf["path"], proof,
+            bytes.fromhex(leaf["file_sha256_hex"]), leaf["path"], steps,
             bytes.fromhex(m["root_hex"]))
-    for invalid in (-1, 3, True, 1.5):
-        with pytest.raises(ValueError):
-            tree.inclusion_proof_at(invalid)
-
 
 # ── input validation ───────────────────────────────────────────────────
 

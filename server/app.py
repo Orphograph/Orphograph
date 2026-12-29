@@ -1785,10 +1785,28 @@ def _folder_inclusion_proof(manifest: dict, rel_path: str, *,
         file_hex = next(leaf.get("file_sha256_hex") for leaf in manifest["leaves"]
                         if leaf.get("path") == rel_path)
     else:
-        proof = tree.inclusion_proof_at(leaf_index)
-        leaf = manifest["leaves"][leaf_index]
+        # A path-only proof resolves the first occurrence. Use the index
+        # of this already-validated leaf for the output route. The tree's
+        # levels have already been reconstructed and checked against its
+        # anchored root; fold siblings along that exact index, using the
+        # same promotion rule as MerkleTree.inclusion_proof.
+        leaves = manifest["leaves"]
+        if type(leaf_index) is not int or not 0 <= leaf_index < len(leaves):
+            raise ValueError("leaf index outside tree")
+        leaf = leaves[leaf_index]
         if leaf["path"] != rel_path:
             raise ValueError("leaf index does not match path")
+        idx = leaf_index
+        proof = []
+        for level in tree._levels[:-1]:
+            if idx == len(level) - 1 and len(level) % 2 == 1:
+                idx //= 2
+                continue
+            if idx % 2 == 0:
+                proof.append(("R", level[idx + 1].hex()))
+            else:
+                proof.append(("L", level[idx - 1].hex()))
+            idx //= 2
         file_hex = bytes.fromhex(leaf["file_sha256_hex"]).hex()
     return {
         "root_hex": manifest.get("root_hex"),

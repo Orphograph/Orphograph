@@ -2,7 +2,7 @@
 # ---------------------------------------------------------------------------
 # VENDORED COPY — DO NOT EDIT.
 # Source of truth: server/merkle.py
-# Source sha256:   8c4063019134d2e5893b59a47b969f09d6f871f58aafe4342693667dcaa7a8ce
+# Source sha256:   e68c897382a41e5cb479d00af5fb31e8cb50a45490702ead82d03a25948a87f5
 # Vendored so the dist/orphograph-verify/ tree is fully standalone — a
 # third-party verifier can drop this directory anywhere and run verify.py
 # without the rest of the Orphograph repository. To refresh this copy:
@@ -436,12 +436,7 @@ class MerkleTree:
                 break
         if idx is None:
             raise ValueError(f"path not in tree: {file_path!r}")
-        return self.inclusion_proof_at(idx)
 
-    def inclusion_proof_at(self, idx: int) -> list[tuple[str, str]]:
-        """Prove the exact leaf index, even when a manifest repeats a path."""
-        if type(idx) is not int or not 0 <= idx < len(self._leaves_meta):
-            raise ValueError("leaf index outside tree")
         proof: list[tuple[str, str]] = []
         for level in self._levels[:-1]:
             # Was this node the lone-last (promoted) node at this level?
