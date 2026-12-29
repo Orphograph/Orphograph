@@ -256,3 +256,168 @@ def test_the_report_reads_the_ledger_like_balance_does(tmp_path: Path) -> None:
     assert len(rows) == 2
     result = reconcile.correlate([], rows)
     assert isinstance(result, dict)
+
+
+
+# A complete Stripe scan is required before any clean/no-drift report.
+def _subscription_event(event_id: str) -> dict:
+    event = _make_event("checkout.session.completed", "cs_" + event_id, event_id)
+    event["data"]["object"]["mode"] = "subscription"
+    return event
+
+
+def _no_events() -> dict:
+    return {"data": [], "has_more": False}
+
+
+@pytest.mark.parametrize("pages", [
+    [None],
+    [[]],
+    [{}],
+    [{"has_more": False}],
+    [{"data": None, "has_more": False}],
+    [{"data": {}, "has_more": False}],
+    [{"data": [], "has_more": None}],
+    [{"data": []}],
+    [{"data": [], "has_more": "false"}],
+    [{"data": [], "has_more": 0}],
+    [{"data": [], "has_more": True}],
+    [{"data": [None], "has_more": False}],
+    [{"data": [{"type": "checkout.session.completed"}], "has_more": False}],
+    [{"data": [_subscription_event("")], "has_more": True}],
+    [{"data": [{"id": 7, "type": "checkout.session.completed"}], "has_more": False}],
+    [{"data": [_subscription_event(" ")], "has_more": False}],
+    [{"data": [_make_event("charge.refunded", "cs_wrong", "evt_wrong")], "has_more": False}],
+    [{"data": [{"id": "evt_missing_payload", "type": "checkout.session.completed"}],
+      "has_more": False}],
+    [{"data": [{"id": "evt_missing_object", "type": "checkout.session.completed", "data": {}}],
+      "has_more": False}],
+    [{"data": [{"id": "evt_bad_object", "type": "checkout.session.completed", "data": {"object": []}}],
+      "has_more": False}],
+    [{"data": [_subscription_event("evt_dup"), _subscription_event("evt_dup")],
+      "has_more": False}],
+    [{"data": [_subscription_event("evt_dup")], "has_more": True},
+     {"data": [_subscription_event("evt_dup")], "has_more": False}],
+    [{"data": [_subscription_event("evt_first")], "has_more": True},
+     {"data": [], "has_more": True}],
+    [{"data": [_subscription_event("evt_first")], "has_more": True},
+     {"data": [_subscription_event("evt_first")], "has_more": True}],
+], ids=[
+    "null-envelope", "list-envelope", "missing-envelope-fields", "missing-data",
+    "null-data", "wrong-data-type", "null-has-more", "missing-has-more",
+    "string-has-more", "numeric-has-more", "empty-continuation", "non-object-event",
+    "missing-id", "empty-cursor", "wrong-id-type", "blank-id", "wrong-event-type",
+    "missing-event-data", "missing-event-object", "wrong-event-object-type",
+    "duplicate-in-page", "duplicate-across-pages", "later-empty-continuation",
+    "repeated-cursor",
+])
+def test_incomplete_stripe_scan_fails_closed(tmp_path: Path, pages: list[dict]) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    report_dir = tmp_path / "out"
+    _write_ledger(ledger, [])
+    # Additional terminal empty responses keep the baseline's accidental
+    # fallthrough deterministic without real API calls.
+    responses = [_mock_resp(p) for p in pages + [_no_events()] * 6]
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=responses):
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir)
+    assert code == 2
+    assert not report_dir.exists()
+
+
+def test_stripe_pagination_cap_with_more_events_fails_closed(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    report_dir = tmp_path / "out"
+    _write_ledger(ledger, [])
+    pages = [{"data": [_subscription_event(f"evt_{i}")], "has_more": True}
+             for i in range(100)]
+    responses = [_mock_resp(p) for p in pages + [_no_events()] * 4]
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=responses) as api:
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir)
+    assert code == 2
+    assert api.call_count == 100
+    assert not report_dir.exists()
+
+
+def test_duplicate_event_id_across_type_queries_fails_closed(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    report_dir = tmp_path / "out"
+    _write_ledger(ledger, [])
+    pages = [
+        {"data": [_subscription_event("evt_same")], "has_more": False},
+        _no_events(), _no_events(),
+        {"data": [_make_event("charge.refunded", "cs_ref", "evt_same")],
+         "has_more": False},
+        _no_events(),
+    ]
+    with patch.object(reconcile.urllib.request, "urlopen",
+                      side_effect=[_mock_resp(p) for p in pages]):
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir)
+    assert code == 2
+    assert not report_dir.exists()
+
+
+def test_valid_empty_terminal_pages_are_complete(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    with patch.object(reconcile.urllib.request, "urlopen",
+                      side_effect=_build_responses({})) as api:
+        code, report = reconcile.run("sk_test_dummy", ledger, tmp_path / "out")
+    assert api.call_count == len(reconcile.EVENT_TYPES)
+    assert code == 0
+    assert "OK — no drift" in report.read_text()
+
+
+def test_multipage_stripe_scan_uses_exact_cursor_and_checks_later_event(tmp_path: Path) -> None:
+    from urllib.parse import parse_qs, urlsplit
+
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    pages = [
+        {"data": [_subscription_event("evt_first")], "has_more": True},
+        {"data": [_make_event("checkout.session.completed", "cs_second", "evt_second")],
+         "has_more": True},
+        _no_events(),
+    ] + [_no_events()] * 4
+    with patch.object(reconcile.urllib.request, "urlopen",
+                      side_effect=[_mock_resp(p) for p in pages]) as api:
+        code, report = reconcile.run("sk_test_dummy", ledger, tmp_path / "out")
+    queries = [parse_qs(urlsplit(call.args[0].full_url).query)
+               for call in api.call_args_list]
+    assert "starting_after" not in queries[0]
+    assert queries[1]["starting_after"] == ["evt_first"]
+    assert queries[2]["starting_after"] == ["evt_second"]
+    assert "starting_after" not in queries[3]  # reset for next type
+    assert code == 1
+    assert "cs_second" in report.read_text()
+    assert "LOST credits (paid, no grant): 1" in report.read_text()
+
+
+def test_page_cap_allows_complete_hundredth_page(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    pages = [{"data": [_subscription_event(f"evt_{i}")], "has_more": i < 99}
+             for i in range(100)] + [_no_events()] * 4
+    with patch.object(reconcile.urllib.request, "urlopen",
+                      side_effect=[_mock_resp(p) for p in pages]) as api:
+        code, report = reconcile.run("sk_test_dummy", ledger, tmp_path / "out")
+    assert api.call_count == 104
+    assert code == 0
+    assert "OK — no drift" in report.read_text()
+
+
+def test_main_does_not_claim_report_written_after_stripe_failure(tmp_path: Path, capsys) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    report_dir = tmp_path / "out"
+    _write_ledger(ledger, [])
+    with (
+        patch.dict(reconcile.os.environ, {"STRIPE_SECRET_KEY": "sk_test_dummy"}),
+        patch.object(reconcile, "LEDGER_PATH", ledger),
+        patch.object(reconcile, "REPORT_DIR", report_dir),
+        patch.object(reconcile.urllib.request, "urlopen",
+                     side_effect=reconcile.urllib.error.URLError("synthetic failure")),
+    ):
+        assert reconcile.main([]) == 2
+    error = capsys.readouterr().err
+    assert "network error reaching Stripe" in error
+    assert "report written" not in error
+    assert not report_dir.exists()

@@ -83,10 +83,11 @@ def fetch_events(secret_key: str, since_unix: int) -> list[dict]:
     issue one paginated query per event type and merge.
     """
     out: list[dict] = []
+    seen_ids: set[str] = set()
     for event_type in EVENT_TYPES:
         starting_after = None
-        # Safety cap so a runaway pagination loop can't spin forever.
-        for _ in range(100):
+        # Safety cap: exhaustion is an incomplete scan, not a clean report.
+        for page_no in range(1, 101):
             params: dict = {
                 "type": event_type,
                 "limit": 100,
@@ -95,15 +96,36 @@ def fetch_events(secret_key: str, since_unix: int) -> list[dict]:
             if starting_after:
                 params["starting_after"] = starting_after
             payload = _stripe_get("/events", params, secret_key)
-            data = payload.get("data", []) or []
+            context = f"{event_type} page {page_no}"
+            if (not isinstance(payload, dict)
+                    or not isinstance(payload.get("data"), list)
+                    or not isinstance(payload.get("has_more"), bool)):
+                raise ValueError(f"{context}: malformed pagination envelope")
+            data = payload["data"]
+            for event in data:
+                if not isinstance(event, dict):
+                    raise ValueError(f"{context}: malformed event")
+                event_id = event.get("id")
+                if (not isinstance(event_id, str) or not event_id
+                        or event_id != event_id.strip()):
+                    raise ValueError(f"{context}: missing or invalid event id")
+                if event_id in seen_ids:
+                    raise ValueError(f"{context}: duplicate event id")
+                if event.get("type") != event_type:
+                    raise ValueError(f"{context}: event does not match type filter")
+                event_data = event.get("data")
+                if (not isinstance(event_data, dict)
+                        or not isinstance(event_data.get("object"), dict)):
+                    raise ValueError(f"{context}: malformed event data")
+                seen_ids.add(event_id)
             out.extend(data)
-            if not payload.get("has_more"):
+            if not payload["has_more"]:
                 break
             if not data:
-                break
-            starting_after = data[-1].get("id")
-            if not starting_after:
-                break
+                raise ValueError(f"{context}: empty continuation page")
+            starting_after = data[-1]["id"]
+        else:
+            raise ValueError(f"{event_type}: pagination safety cap exhausted")
     return out
 
 
@@ -406,7 +428,7 @@ def run(secret_key: str, ledger_path: Path, report_dir: Path,
         sys.stderr.write(f"[reconcile] network error reaching Stripe: {e}\n")
         return 2, Path("")
     except (json.JSONDecodeError, ValueError) as e:
-        sys.stderr.write(f"[reconcile] bad JSON from Stripe: {e}\n")
+        sys.stderr.write(f"[reconcile] invalid response from Stripe: {e}\n")
         return 2, Path("")
 
     ledger_rows = load_ledger_rows(ledger_path)
@@ -430,7 +452,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     code, out_path = run(secret_key, LEDGER_PATH, REPORT_DIR)
-    if out_path:
+    if code != 2 and out_path:
         sys.stderr.write(f"[reconcile] report written to {out_path} (exit={code})\n")
     return code
 
