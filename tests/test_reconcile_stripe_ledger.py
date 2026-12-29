@@ -421,3 +421,168 @@ def test_main_does_not_claim_report_written_after_stripe_failure(tmp_path: Path,
     assert "network error reaching Stripe" in error
     assert "report written" not in error
     assert not report_dir.exists()
+
+
+
+# Required ledger presence and the documented Events retention window are
+# source-admission gates, separate from the existing correlation policy.
+def test_missing_required_ledger_cannot_be_reported_clean(tmp_path: Path, capsys) -> None:
+    report_dir = tmp_path / "out"
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})):
+        code, _ = reconcile.run("sk_test_dummy", tmp_path / "missing.jsonl", report_dir)
+    assert code == 2
+    assert not report_dir.exists()
+    assert "ledger" in capsys.readouterr().err.lower()
+
+
+def test_unreadable_required_ledger_cannot_be_reported_clean(tmp_path: Path, capsys) -> None:
+    report_dir = tmp_path / "out"
+    ledger = tmp_path / "directory-not-file"
+    ledger.mkdir()
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})):
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir)
+    assert code == 2
+    assert not report_dir.exists()
+    assert "ledger" in capsys.readouterr().err.lower()
+
+
+def test_ledger_permission_error_is_not_clean(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    actual_open = Path.open
+
+    def denied(path, *args, **kwargs):
+        if path == ledger:
+            raise PermissionError("synthetic denied read")
+        return actual_open(path, *args, **kwargs)
+
+    report_dir = tmp_path / "out"
+    with (
+        patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})),
+        patch.object(Path, "open", denied),
+    ):
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir)
+    assert code == 2
+    assert not report_dir.exists()
+
+
+def test_invalid_utf8_ledger_is_not_clean(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    ledger.write_bytes(b"\xff\n")
+    report_dir = tmp_path / "out"
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})):
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir)
+    assert code == 2
+    assert not report_dir.exists()
+
+
+def test_missing_ledger_does_not_overwrite_old_same_day_report(tmp_path: Path) -> None:
+    from datetime import datetime, timezone
+
+    report_dir = tmp_path / "out"
+    report_dir.mkdir()
+    now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    old_report = report_dir / f"reconciliation_{now.date().isoformat()}.md"
+    old_report.write_text("prior successfully generated report\n", encoding="utf-8")
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})):
+        code, _ = reconcile.run("sk_test_dummy", tmp_path / "missing.jsonl", report_dir, now=now)
+    assert code == 2
+    assert old_report.read_text() == "prior successfully generated report\n"
+
+
+def test_ordinary_optional_ledger_reader_retains_missing_as_empty(tmp_path: Path) -> None:
+    import credits
+
+    missing = tmp_path / "missing.jsonl"
+    assert list(credits.iter_ledger_rows(missing)) == []
+    with pytest.raises(FileNotFoundError):
+        list(credits.iter_ledger_rows(missing, required=True))
+
+
+def test_required_ledger_uses_same_ordinary_row_parser(tmp_path: Path) -> None:
+    import credits
+
+    ledger = tmp_path / "credit_ledger.jsonl"
+    ledger.write_text('torn JSON\n[]\n{"claim_code":"pk_demo","credits_delta":"2.0"}\n',
+                      encoding="utf-8")
+    ordinary = list(credits.iter_ledger_rows(ledger))
+    assert reconcile.load_ledger_rows(ledger) == ordinary == [
+        {"claim_code": "pk_demo", "credits_delta": "2.0"}
+    ]
+
+
+@pytest.mark.parametrize("window_days", [0, -1, 31, 10000, True, 7.0, "7", None])
+def test_invalid_stripe_event_window_refused_before_network(tmp_path: Path, window_days) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    report_dir = tmp_path / "out"
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})) as api:
+        code, _ = reconcile.run("sk_test_dummy", ledger, report_dir, window_days=window_days)
+    assert code == 2
+    api.assert_not_called()
+    assert not report_dir.exists()
+
+
+@pytest.mark.parametrize("window_days", [1, 30])
+def test_valid_nominal_stripe_event_window_bounds_are_preserved(tmp_path: Path, window_days: int) -> None:
+    from datetime import datetime, timedelta, timezone
+    from urllib.parse import parse_qs, urlsplit
+
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    now = datetime(2026, 12, 29, 12, 0, tzinfo=timezone.utc)
+    with patch.object(reconcile.urllib.request, "urlopen", side_effect=_build_responses({})) as api:
+        code, report = reconcile.run("sk_test_dummy", ledger, tmp_path / "out",
+                                     window_days=window_days, now=now)
+    expected_since = str(int((now - timedelta(days=window_days)).timestamp()))
+    queries = [parse_qs(urlsplit(call.args[0].full_url).query)
+               for call in api.call_args_list]
+    assert len(queries) == len(reconcile.EVENT_TYPES)
+    assert all(q["created[gte]"] == [expected_since] for q in queries)
+    assert code == 0
+    assert f"Window: last {window_days} day(s)" in report.read_text()
+
+
+def test_malformed_window_env_is_configuration_error_not_import_crash(tmp_path: Path) -> None:
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    report_dir = tmp_path / "out"
+    spec = importlib.util.spec_from_file_location("reconcile_bad_window", str(SCRIPT_PATH))
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    with patch.dict(reconcile.os.environ, {
+        "ORPHO_RECONCILE_WINDOW_DAYS": "not_an_integer",
+        "STRIPE_SECRET_KEY": "sk_test_dummy",
+        "ORPHO_CREDIT_LEDGER": str(ledger),
+        "ORPHO_RECONCILE_DIR": str(report_dir),
+    }):
+        spec.loader.exec_module(mod)
+        with patch.object(mod.urllib.request, "urlopen", side_effect=_build_responses({})) as api:
+            code = mod.main([])
+    assert code == 2
+    api.assert_not_called()
+    assert not report_dir.exists()
+
+
+def test_required_ledger_read_does_not_depend_on_preflight_exists(tmp_path: Path) -> None:
+    import credits
+
+    ledger = tmp_path / "credit_ledger.jsonl"
+    _write_ledger(ledger, [])
+    actual_exists = Path.exists
+    actual_open = Path.open
+    opened = []
+
+    def no_preflight(path):
+        if path == ledger:
+            raise AssertionError("required read must not check existence first")
+        return actual_exists(path)
+
+    def count_open(path, *args, **kwargs):
+        if path == ledger:
+            opened.append(path)
+        return actual_open(path, *args, **kwargs)
+
+    with patch.object(Path, "exists", no_preflight), patch.object(Path, "open", count_open):
+        assert list(credits.iter_ledger_rows(ledger, required=True)) == []
+    assert opened == [ledger]

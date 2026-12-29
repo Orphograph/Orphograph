@@ -16,7 +16,7 @@ Read-only against both sources. stdlib only. Safe to run in production.
 Exit codes:
     0  no drift
     1  drift detected (any of LOST / GHOST / LEAK > 0)
-    2  configuration error (STRIPE_SECRET_KEY missing, etc.)
+    2  invalid configuration or incomplete/unavailable input source
 
 Run locally with a mocked Stripe (no real API call) by setting
 RECONCILE_DRY_RUN=1 alongside STRIPE_SECRET_KEY=sk_test_dummy — the dry-run
@@ -47,7 +47,14 @@ REPORT_DIR = Path(os.environ.get("ORPHO_RECONCILE_DIR", str(ROOT / "data")))
 
 STRIPE_BASE = "https://api.stripe.com/v1"
 HTTP_TIMEOUT = 15
-WINDOW_DAYS = int(os.environ.get("ORPHO_RECONCILE_WINDOW_DAYS", "7"))
+# Stripe Events list is documented to cover up to 30 days. This bounds
+# the requested interval; it does not establish actual historic coverage.
+MAX_EVENT_WINDOW_DAYS = 30
+WINDOW_DAYS: int | None
+try:
+    WINDOW_DAYS = int(os.environ.get("ORPHO_RECONCILE_WINDOW_DAYS", "7"))
+except ValueError:
+    WINDOW_DAYS = None  # reported as configuration error by run()
 EVENT_TYPES = (
     "checkout.session.completed",
     "checkout.session.async_payment_succeeded",
@@ -133,10 +140,11 @@ def fetch_events(secret_key: str, since_unix: int) -> list[dict]:
 
 
 def load_ledger_rows(path: Path) -> list[dict]:
-    """Every ledger row, through the server's one reader (blank, torn and
-    non-object lines skipped), so this report and balance() agree."""
+    """Read a required ledger via the server's one row parser. Blank, torn
+    and non-object lines are still skipped, so report and balance() agree;
+    presence/readability does not establish complete ledger integrity."""
     import credits
-    return list(credits.iter_ledger_rows(path))
+    return list(credits.iter_ledger_rows(path, required=True))
 
 
 # ---------------------------------------------------------------- correlate
@@ -411,8 +419,14 @@ def render_report(result: dict, window_days: int, generated_at: datetime) -> str
 
 
 def run(secret_key: str, ledger_path: Path, report_dir: Path,
-        window_days: int = WINDOW_DAYS,
+        window_days: int | None = WINDOW_DAYS,
         now: datetime | None = None) -> tuple[int, Path]:
+    if type(window_days) is not int or not 1 <= window_days <= MAX_EVENT_WINDOW_DAYS:
+        sys.stderr.write(
+            f"[reconcile] ORPHO_RECONCILE_WINDOW_DAYS must be an integer "
+            f"from 1 to {MAX_EVENT_WINDOW_DAYS} — refusing to run.\n"
+        )
+        return 2, Path("")
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=window_days)
     since_unix = int(since.timestamp())
@@ -431,7 +445,16 @@ def run(secret_key: str, ledger_path: Path, report_dir: Path,
         sys.stderr.write(f"[reconcile] invalid response from Stripe: {e}\n")
         return 2, Path("")
 
-    ledger_rows = load_ledger_rows(ledger_path)
+    try:
+        ledger_rows = load_ledger_rows(ledger_path)
+    except FileNotFoundError:
+        sys.stderr.write("[reconcile] required credit ledger is missing — no new report.\n")
+        return 2, Path("")
+    except (OSError, ValueError) as e:
+        sys.stderr.write(
+            f"[reconcile] cannot read required credit ledger ({type(e).__name__}) — no new report.\n"
+        )
+        return 2, Path("")
     result = correlate(events, ledger_rows)
     report = render_report(result, window_days, now)
 
