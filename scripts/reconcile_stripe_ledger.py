@@ -139,12 +139,17 @@ def fetch_events(secret_key: str, since_unix: int) -> list[dict]:
 # ---------------------------------------------------------------- ledger read
 
 
-def load_ledger_rows(path: Path) -> list[dict]:
-    """Read a required ledger via the server's one row parser. Blank, torn
-    and non-object lines are still skipped, so report and balance() agree;
-    presence/readability does not establish complete ledger integrity."""
+def load_ledger_rows(path: Path, *, reject_corrupt: bool = False) -> list[dict]:
+    """Read the required ledger using the shared parser. An audit must
+    reject a source if a nonblank row would be silently discarded."""
     import credits
-    return list(credits.iter_ledger_rows(path, required=True))
+    rows = list(credits.iter_ledger_rows(path, required=True, reject_corrupt=reject_corrupt))
+    if reject_corrupt:
+        # Correlation's tolerant path also discards invalid deltas. A required
+        # audit cannot report clean when that would hide a credit movement.
+        for row in rows:
+            credits.parse_delta(row)
+    return rows
 
 
 # ---------------------------------------------------------------- correlate
@@ -446,7 +451,7 @@ def run(secret_key: str, ledger_path: Path, report_dir: Path,
         return 2, Path("")
 
     try:
-        ledger_rows = load_ledger_rows(ledger_path)
+        ledger_rows = load_ledger_rows(ledger_path, reject_corrupt=True)
     except FileNotFoundError:
         sys.stderr.write("[reconcile] required credit ledger is missing — no new report.\n")
         return 2, Path("")
