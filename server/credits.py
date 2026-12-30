@@ -116,10 +116,15 @@ def _ledger_rows(f):
             yield row
 
 
-def iter_ledger_rows(path: Path | None = None):
-    """Public form of the one reader, for modules outside this one."""
+def iter_ledger_rows(path: Path | None = None, *, required: bool = False):
+    """Public form of the one reader, for modules outside this one.
+
+    Ordinary readers may treat a not-yet-created ledger as empty. Required
+    reads open directly, so an absent or unavailable source raises instead
+    of being inferred empty from a separate existence check.
+    """
     path = LEDGER_PATH if path is None else Path(path)
-    if not path.exists():
+    if not required and not path.exists():
         return
     with path.open() as f:
         yield from _ledger_rows(f)
