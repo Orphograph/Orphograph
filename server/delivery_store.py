@@ -62,31 +62,48 @@ def db():
         con.execute("""CREATE TABLE IF NOT EXISTS recovery (
             payment TEXT PRIMARY KEY, binding TEXT NOT NULL, tx TEXT NOT NULL,
             payer_hash TEXT NOT NULL)""")
+        con.execute(
+            "CREATE TABLE IF NOT EXISTS intents (id TEXT PRIMARY KEY, receipt TEXT UNIQUE NOT NULL)"
+        )
         with con:
             con.execute("BEGIN IMMEDIATE")
             yield con
 
 
-def receipt_matches(receipt, commitment):
+def receipt_matches(receipt, commitment, *, recovery=False):
     if not isinstance(receipt, str) or not re.fullmatch(
         "[A-Za-z0-9_-]{1,100}", receipt
     ):
         return False
     opened = engine._contained_receipt_dir(receipt)
     if opened is None:
+        if recovery:
+            try:
+                (engine.RECEIPTS_DIR / receipt).lstat()
+            except FileNotFoundError:
+                return False  # died before creating a receipt
+            raise OSError("cannot inspect intended receipt")
         return False
     root, folder = opened
     try:
         import json
 
-        obj = json.loads(engine._read_regular_at(folder, "receipt.json"))
-        return (
+        try:
+            obj = json.loads(engine._read_regular_at(folder, "receipt.json"))
+        except FileNotFoundError:
+            if recovery:
+                return False
+            raise
+        bound = (
             isinstance(obj, dict)
             and obj.get("receipt_id") == receipt
             and not obj.get("private")
             and obj.get("hash_hex") == commitment
-            and obj.get("calendars_ok", 0) > 0
+            and type(obj.get("calendars_ok")) is int
         )
+        if recovery and not bound:
+            raise OSError("unbound intended receipt")
+        return bound and obj["calendars_ok"] > 0
     finally:
         os.close(folder)
         os.close(root)
@@ -247,7 +264,23 @@ class Proof:
             ):
                 raise OSError("unbound record")
             self.receipt = row["receipt"]
+            if existing and not self.receipt:
+                intended = con.execute(
+                    "SELECT receipt FROM intents WHERE id=?", (self.rid,)
+                ).fetchone()
+                if intended and receipt_matches(
+                    intended[0], self.commitment, recovery=True
+                ):
+                    self.receipt = intended[0]
             return self.receipt
+
+    def intend(self, receipt):
+        """Persist the engine-selected ID before creating any calendar evidence."""
+        with db() as con:
+            con.execute(
+                "INSERT INTO intents VALUES (?,?) ON CONFLICT(id) DO UPDATE SET receipt=excluded.receipt",
+                (self.rid, receipt),
+            )
 
     def finish(self, receipt, replay):
         if not receipt_matches(receipt, self.commitment):

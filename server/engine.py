@@ -544,6 +544,7 @@ def anchor_hash(
     hardware_attestation: dict | None = None,
     parent_root: str | None = None,
     parent_receipt_id: str | None = None,
+    *, _before_submit=None,
 ) -> dict:
     """Anchor a client-supplied SHA-256 hex digest. Returns the receipt record.
 
@@ -584,6 +585,8 @@ def anchor_hash(
     hash_bytes = bytes.fromhex(hash_hex)
 
     receipt_id = _new_receipt_id()
+    if _before_submit is not None:
+        _before_submit(receipt_id)
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     receipt_dir = RECEIPTS_DIR / receipt_id
     receipt_dir.mkdir(parents=True, exist_ok=True)

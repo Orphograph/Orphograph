@@ -4818,6 +4818,7 @@ class Handler(BaseHTTPRequestHandler):
                 c2pa_manifest_hash=c2pa_manifest_hash,
                 hardware_attestation=hardware_attestation,
                 zk_proof=zk_proof,
+                **({"_before_submit": proof.intend} if delivery else {}),
             )
         except ValueError as e:
             # Anchor definitively failed (bad hash, etc.); no receipt produced.
@@ -4843,7 +4844,7 @@ class Handler(BaseHTTPRequestHandler):
                                                         "if that request cannot succeed"}
                                           if x402_claim_ident is not None else {})})
             return
-        except BaseException:
+        except BaseException as exc:
             # Any other failure between the claim and delivery (a disk
             # error inside the engine, a thread killed mid-anchor) used to
             # leave the claim standing, which reads as DELIVERED: a charged
@@ -4851,6 +4852,9 @@ class Handler(BaseHTTPRequestHandler):
             # Release it and let the error propagate; the charge stays held.
             if x402_claim_ident is not None:
                 x402.release(x402_claim_ident)
+            if delivery and isinstance(exc, (OSError, proofs.sqlite3.Error)):
+                return _json_response(self, 503, {"error": "record unavailable",
+                                                  "retry_same_authorization": True})
             raise
         # x402 delivery, decided the moment the anchor exists and before any
         # of the slower post-processing below: the payment was settled

@@ -203,3 +203,26 @@ def test_concurrent_retry(tmp_path):
         assert len(_settled_rows(tmp_path)) == 1
         r = rows[0][2]
         assert _receipts_on_disk_for(tmp_path, r["record_sha256"]) == [r["receipt_id"]]
+
+
+def test_crash_after_anchor_before_either_link(tmp_path):
+    x = sample()
+    with serve(tmp_path, **ENV) as base:
+        headers = quote(base, x)
+        r = _post(base, PAID, x, headers)[2]
+    # Recreate the durable state at the interruption point. The intent,
+    # claim, charge and physical anchor survived. Neither link did.
+    ledger = tmp_path / "x402_ledger.jsonl"
+    ledger.write_bytes(ledger.read_bytes().splitlines(keepends=True)[0])
+    with sqlite3.connect(tmp_path / "delivery.sqlite3") as con:
+        con.execute("UPDATE proofs SET receipt=NULL")
+        assert (
+            con.execute("SELECT receipt FROM intents").fetchone()[0] == r["receipt_id"]
+        )
+    with serve(tmp_path, **ENV) as base:
+        status, _, replay = _post(base, PAID, x, headers)
+        assert status == 200 and replay["x402_replay"]
+        assert replay["receipt_id"] == r["receipt_id"]
+        assert _receipts_on_disk_for(tmp_path, r["record_sha256"]) == [r["receipt_id"]]
+        assert len(_settled_rows(tmp_path)) == 1
+        assert _srv.get_json(base, r["verify_url"])[1]["verified"]
