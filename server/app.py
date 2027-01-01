@@ -54,7 +54,6 @@ import x402_xrpl  # noqa: E402
 import auth  # noqa: E402
 import gdpr  # noqa: E402
 import health  # noqa: E402
-import counts_check  # noqa: E402
 import mailer  # noqa: E402
 import merkle  # noqa: E402
 # Optional module — additive signature feature. MUST NOT crash app startup if
@@ -2398,11 +2397,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/health":
             _json_response(self, 200, health.snapshot())
-            return
-        if path == "/api/internal/counts-check":
-            # TEMPORARY one-time reconciliation check. Wrong or missing key
-            # looks like an unknown route. Remove after the check.
-            self._handle_counts_check()
             return
         if path == "/api/status":
             _json_response(self, 200, _PUBLIC_STATUS.snapshot(
@@ -5668,18 +5662,6 @@ class Handler(BaseHTTPRequestHandler):
             threading.Thread(target=newsletter.add_confirmed_contact,
                              args=(email, interest), name="waitlist-audience",
                              daemon=True).start()
-
-    def _handle_counts_check(self) -> None:
-        """TEMPORARY counts-only reconciliation. Header is never logged."""
-        supplied = self.headers.get("X-Counts-Key")
-        if not counts_check.key_matches(supplied):
-            self.send_error(404, "not found")
-            return
-        payload, retry_after = counts_check.snapshot()
-        if payload is None:
-            _send_rate_limited(self, retry_after, {"error": "rate limited"})
-            return
-        _json_response(self, 200, payload)
 
     def _handle_payout_status(self) -> None:
         """JSON endpoint — founder-only view of hot BTC balance + sweep status.
