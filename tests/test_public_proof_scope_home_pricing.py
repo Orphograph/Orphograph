@@ -28,3 +28,18 @@ def test_exact_byte_timing_requires_independent_bitcoin_proof(
         assert any("proof status" in line and "does not establish authorship" in line for line in paragraphs)
     else:
         assert any(section_marker in line and "A receipt records a fingerprint and its status." in line for line in paragraphs)
+
+
+@pytest.mark.parametrize(
+    ("filename", "required", "limitation"),
+    [
+        ("index.html", "A completed, independently verified Bitcoin proof can show that matching bytes existed by a recorded time.", "It does not establish authorship, ownership, or the outcome of a dispute."),
+        ("experience.html", "a completed, independently verified Bitcoin proof can establish a time bound for matching bytes.", "It does not establish authorship or resolve the dispute on its own."),
+    ],
+)
+def test_timestamp_marketing_does_not_guarantee_dispute_outcome(filename, required, limitation):
+    html = (WEB / filename).read_text(encoding="utf-8")
+    assert "every dispute reduces" not in html.lower()
+    assert "you are always the one who can" not in html.lower()
+    assert required in html
+    assert limitation in html
