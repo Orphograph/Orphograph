@@ -61,7 +61,7 @@ class LocalReceiptClaims(unittest.TestCase):
             self.assertIn("Calendar acceptance is not Bitcoin confirmation", text)
             self.assertIn("may have no usable proof or remain pending", text)
         manifest = json.loads(package_manifest())
-        self.assertEqual(manifest["version"], "0.1.8")
+        self.assertEqual(manifest["version"], "0.1.9")
         self.assertIn("Calendar acceptance is not Bitcoin confirmation", manifest["long_description"])
         self.assertNotIn("records a calendar commit", manifest["long_description"])
 

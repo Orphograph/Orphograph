@@ -34,6 +34,7 @@ def test_mcpb_descriptor_digest_is_pinned_to_its_release():
     expected_by_version = {
         "0.1.7": "997f949e0281e9c0efb866da45e2b337f7c84a5c20628bace79bd7ceff21b198",
         "0.1.8": "e174cf40421e5830f0bb8d4614b4c12bab3551ba06fe0b452a9be86e7e1c3ab9",
+        "0.1.9": "d58eea5c23a547b425f8261e32e66b01a1abff42dd8fbac0dd81983d6575e25b",
     }
     bundles = [p for p in server["packages"] if p["registryType"] == "mcpb"]
     assert len(bundles) == 1
