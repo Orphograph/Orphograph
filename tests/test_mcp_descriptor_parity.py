@@ -156,7 +156,7 @@ def test_registry_description_fits_and_separates_the_two_surfaces():
     assert "read-only" in description
     assert "confirm" not in description.lower()
     project = (ROOT / "mcp/pyproject.toml").read_text()
-    assert 'version = "0.1.8"' in project
+    assert 'version = "0.1.9"' in project
     assert "may still be pending" in project
     assert "hosted endpoint" in project
     readme = (ROOT / "mcp/README.md").read_text()

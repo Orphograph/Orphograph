@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Orphograph/orphograph",
   "description": "Local MCP sends hashes/metadata; proofs may be pending. Hosted /mcp: read-only public receipts.",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "repository": {
     "url": "https://github.com/Orphograph/Orphograph",
     "source": "github",
@@ -18,9 +18,9 @@
   "packages": [
     {
       "registryType": "mcpb",
-      "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.8/orphograph-mcp-0.1.8.mcpb",
-      "version": "0.1.8",
-      "fileSha256": "e174cf40421e5830f0bb8d4614b4c12bab3551ba06fe0b452a9be86e7e1c3ab9",
+      "identifier": "https://github.com/Orphograph/Orphograph/releases/download/mcp-v0.1.9/orphograph-mcp-0.1.9.mcpb",
+      "version": "0.1.9",
+      "fileSha256": "d58eea5c23a547b425f8261e32e66b01a1abff42dd8fbac0dd81983d6575e25b",
       "transport": {
         "type": "stdio"
       },
@@ -94,8 +94,8 @@
         "name": "orphograph_verify_receipt"
       }
     ],
-    "sourceFileSha256": "c0901b1a7d53868ef428be721e9b72f42df8fe7874bc449fb6ae3a427bf45a64",
-    "mcpbBuildDate": "2026-12-11",
+    "sourceFileSha256": "556becb760d174111bb1aeb0090c67f9f59caaded52b45b071c16cac3ba3ca6d",
+    "mcpbBuildDate": "2027-01-01",
     "mcpbZipMethod": "stored",
     "mcpbIncludeLicense": true
   },

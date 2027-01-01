@@ -131,7 +131,7 @@ COMMON_HEADERS = {
 }
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "orphograph"
-SERVER_VERSION = "0.1.8"
+SERVER_VERSION = "0.1.9"
 
 
 # ── stderr logger ──────────────────────────────────────────────────
@@ -655,24 +655,61 @@ def _bazaar_from_quote(required: dict) -> dict | None:
     return bazaar
 
 
-def _anchor_post(payload: dict) -> dict:
+def _proof_authorization(address, request, quote, auth, daily_cap):
+    """Rebuild the same authorization after timeout/restart. Never store signatures."""
+    import sqlite3
+    from contextlib import closing
+    def fingerprint(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+                                         allow_nan=False).encode()).hexdigest()
+    key = fingerprint([BASE_URL, address, request])
+    terms = fingerprint(quote)
+    path = _spend_path() + ".delivery.sqlite3"
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("CREATE TABLE IF NOT EXISTS reservations (key TEXT PRIMARY KEY, "
+                   "terms TEXT, nonce TEXT, start TEXT, end TEXT)")
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT terms,nonce,start,end FROM reservations WHERE key=?", (key,)).fetchone()
+        if row:
+            if row[0] != terms:
+                raise ValueError("quote changed")
+            auth.update(nonce=row[1], validAfter=row[2], validBefore=row[3])
+            return True, 0
+        ok, spent = _reserve_spend(int(auth["value"]), daily_cap,
+                                   {"t": int(auth["validAfter"]) + 600, "nonce": auth["nonce"],
+                                    "amount": auth["value"], "request": key})
+        if ok:
+            db.execute("INSERT INTO reservations VALUES (?,?,?,?,?)",
+                       (key, terms, auth["nonce"], auth["validAfter"], auth["validBefore"]))
+        return ok, spent
+
+
+def _anchor_post(payload: dict, *, delivery: bool = False) -> dict:
     """POST a single anchor, with paid-only routing an explicit opt-in."""
     paid_only_setting = os.environ.get("ORPHO_X402_PAID_ONLY", "").strip()
     if paid_only_setting not in {"", "0", "1"}:
         return {"error": "x402_config", "reason": "ORPHO_X402_PAID_ONLY must be 0 or 1"}
     paid_only = paid_only_setting == "1"
     path = "/api/anchor/paid" if paid_only else "/api/anchor"
+    if delivery:
+        if not _proof_tools():
+            return {"error": "disabled"}
+        paid_only = True
+        path = _PROOF_PATH + "/paid"
     expected_resource = f"{BASE_URL}{path}"
     if paid_only and API_KEY:
         return {"error": "x402_config",
                 "reason": "ORPHO_X402_PAID_ONLY cannot be combined with ORPHO_API_KEY"}
-    if paid_only and set(payload) - {"hash_hex", "sha512_hex", "client_label", "metadata"}:
+    if paid_only and not delivery and set(payload) - {"hash_hex", "sha512_hex", "client_label", "metadata"}:
         return {"error": "x402_config", "reason": "paid-only anchors accept public single hashes only"}
     try:
         payer = _x402_payer()
     except X402ConfigError as e:
         return {"error": "x402_config", "reason": str(e)}
     if payer is None:
+        if delivery:
+            return {"error": "x402_config", "reason": "Delivery Proof needs the existing x402 payer and caps"}
         if paid_only:
             return {"error": "x402_config", "reason": "ORPHO_X402_PAID_ONLY needs a payer key and daily cap"}
         return _http("POST", path, payload)
@@ -723,9 +760,16 @@ def _anchor_post(payload: dict) -> dict:
     auth = {"from": address, "to": checksum_address(req["payTo"]), "value": str(int(req["amount"])),
             "validAfter": str(now - 600), "validBefore": str(now + timeout),
             "nonce": "0x" + os.urandom(32).hex()}
-    ok, spent = _reserve_spend(int(auth["value"]), daily_cents * 10_000,
-                               {"t": now, "nonce": auth["nonce"], "amount": auth["value"],
-                                "payTo": auth["to"], "network": req["network"]})
+    if delivery:
+        import sqlite3
+        try:
+            ok, spent = _proof_authorization(address, payload, [required, req], auth, daily_cents * 10_000)
+        except (OSError, ValueError, sqlite3.Error):
+            return {"error": "recovery_required", "reason": "Cannot confirm identical terms or local spend state. Nothing was signed."}
+    else:
+        ok, spent = _reserve_spend(int(auth["value"]), daily_cents * 10_000,
+                                   {"t": now, "nonce": auth["nonce"], "amount": auth["value"],
+                                    "payTo": auth["to"], "network": req["network"]})
     if not ok:
         return {"error": "payment_declined", "status": 402,
                 "reason": (f"x402: today's spend {spent} + {auth['value']} would pass "
@@ -750,9 +794,16 @@ def _anchor_post(payload: dict) -> dict:
     for _attempt in range(2):  # an identical replay is safe: the server answers it once
         try:
             status, hdrs, body = _http_full("POST", path, payload, extra)
+            if (delivery and status == 503 and _attempt == 0 and isinstance(body, dict)
+                    and body.get("retry_same_authorization") is True):
+                status = None
+                continue
             break
         except (urllib.error.URLError, TimeoutError) as e:
             last = str(getattr(e, "reason", e))
+    if delivery and (status is None or not 200 <= status < 300):
+        return {"error": "delivery_check_incomplete", "status": status,
+                "detail": "Payment may have settled. Retry only this exact request on the same client with its original local state."}
     if status is None:
         return {"error": "network_error", "reason": last,
                 "detail": "a signed 1-payment authorization was sent or may have been; it is "
@@ -764,6 +815,8 @@ def _anchor_post(payload: dict) -> dict:
         settle = _b64json((hdrs.get(_PAYMENT_RESPONSE_HEADER) or "").strip()) if hdrs else None
         if isinstance(settle, dict):
             paid["transaction"] = settle.get("transaction")
+        if delivery:
+            return body
         body["_x402"] = paid
         return body
     return {"error": "payment_rejected", "status": status, "body": json.dumps(body)[:400],
@@ -1849,6 +1902,48 @@ TOOL_DEFINITIONS = [
 ]
 
 
+# Private preview. Disabled tools are excluded from the normal public catalog.
+_PROOF_PATH = "/api/delivery-proof"
+_PROOF_ID = r"dp_[0-9a-f]{32}"
+
+
+def _proof_tools():
+    if os.environ.get("ORPHO_DELIVERY_PROOF_ENABLED") != "1":
+        return []
+    limit = (" Advisory check of supplied evidence only. The receipt binds the order, "
+             "manifest, verdict and payment reference. It does not establish quality, "
+             "buyer possession or settlement. Orphograph never handles job funds.")
+    def descriptor(name, description, field, spec):
+        return dict(name=name, description=description + limit, inputSchema={
+            "type": "object", "required": [field], "additionalProperties": False,
+            "properties": {field: spec}})
+    return [
+        descriptor("orphograph_delivery_proof",
+                   "Paid x402 check. Sends a v1 request to the configured office. "
+                   "Requires the existing payer and caps. Do not send sensitive inputs.",
+                   "request", {"type": "object"}),
+        descriptor("orphograph_verify_delivery_proof",
+                   "Free lookup and office-side verification of a delivery record.",
+                   "record_id", {"type": "string", "pattern": "^" + _PROOF_ID + "$"}),
+    ]
+
+
+def _proof_call(name, args):
+    import re
+    if not isinstance(args, dict):
+        return {"error": "invalid_arguments"}
+    if name == "orphograph_delivery_proof":
+        request = args.get("request")
+        if (set(args) != {"request"} or not isinstance(request, dict)
+                or request.get("schema") != "orphograph.delivery-proof-request/v1"):
+            return {"error": "invalid_request"}
+        return _anchor_post(request, delivery=True)
+    rid = args.get("record_id")
+    if set(args) != {"record_id"} or not isinstance(rid, str) or not re.fullmatch(_PROOF_ID, rid):
+        return {"error": "invalid_record_id"}
+    return _http("GET", f"{_PROOF_PATH}/{rid}/verify")
+
+
 def _reply(req_id: Any, result: dict | None = None, error: dict | None = None) -> dict:
     out: dict = {"jsonrpc": "2.0", "id": req_id}
     if error is not None:
@@ -1891,11 +1986,13 @@ def handle(msg: dict) -> dict | None:
         return _reply(req_id, {})
 
     if method == "tools/list":
-        return _reply(req_id, {"tools": TOOL_DEFINITIONS})
+        return _reply(req_id, {"tools": TOOL_DEFINITIONS + _proof_tools()})
 
     if method == "tools/call":
         name = params.get("name", "")
         args = params.get("arguments") or {}
+        if any(tool["name"] == name for tool in _proof_tools()):
+            return _reply(req_id, _wrap_tool_result(_proof_call(name, args)))
         if name == "orphograph_anchor_file":
             return _reply(req_id, _wrap_tool_result(tool_anchor_file(args)))
         if name == "orphograph_anchor_folder":
