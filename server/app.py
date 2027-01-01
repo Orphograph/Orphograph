@@ -37,6 +37,7 @@ from urllib.parse import unquote_plus
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engine  # noqa: E402
+import delivery_store as proofs  # noqa: E402
 import acceptance_hook  # noqa: E402
 import chatgpt_remote  # noqa: E402
 import hosted_mcp  # noqa: E402
@@ -2331,6 +2332,19 @@ class Handler(BaseHTTPRequestHandler):
             self._handle_chatgpt_readonly()
             return
         path = self.path.split("?", 1)[0]
+        if path.startswith("/api/delivery-proof/"):
+            match = proofs.LOOKUP.fullmatch(path)
+            if not proofs.enabled() or not match:
+                return _json_response(self, 404, {"error": "not found"})
+            if not _status_limiter.check("proof-read:" + self._client_key())[0]:
+                return _json_response(self, 429, {"error": "rate limited"})
+            try:
+                result = proofs.lookup(match[1], bool(match[2]))
+            except (OSError, ValueError, proofs.sqlite3.Error, TypeError, RecursionError):
+                return _json_response(self, 503, {"error": "record unavailable"})
+            if not result:
+                return _json_response(self, 404, {"error": "not found"})
+            return _json_response(self, 200, result)
         if path == "/api/anchor/paid":
             # Quote only, even if a probe supplied a payment signature.
             self._paid_anchor_quote()
@@ -3652,7 +3666,35 @@ class Handler(BaseHTTPRequestHandler):
                 or any(re.search(r"(?:^|;)\s*(?:__Host-)?orpho_sid\s*=", value)
                        for value in self.headers.get_all("Cookie", [])))
 
+    def _proof_reserve(self, proof, payer, ident, *, existing=False):
+        try:
+            previous = proof.reserve(payer, ident, existing=existing)
+            if previous and not existing:
+                _json_response(self, 200, proof.finish(previous, True))
+                return False
+            return True
+        except proofs.Conflict as exc:
+            _json_response(self, 409, {"error": str(exc)})
+        except (OSError, ValueError, proofs.sqlite3.Error):
+            _json_response(self, 503, {"error": "record unavailable",
+                                       "retry_same_authorization": True})
+        return False
+
+    def _proof_finish(self, proof, receipt, settlement, replay):
+        try:
+            body = proof.finish(receipt, replay)
+        except (OSError, ValueError, proofs.sqlite3.Error):
+            return _json_response(self, 503, {"error": "record unavailable",
+                                              "retry_same_authorization": True})
+        header = {k: v for k, v in settlement.items() if k != "receipt_id"}
+        return _json_response(self, 200, body, headers=(
+            (x402.PAYMENT_RESPONSE_HEADER, x402.encode_payment_response_header(header)),))
+
     def do_POST(self):  # noqa: N802
+        delivery = self.path == proofs.PAID
+        if delivery and not proofs.enabled():
+            self._drain_request_body(proofs.dp.MAX_BYTES)
+            return _json_response(self, 404, {"error": "not found"})
         if self._handle_hosted_mcp():
             return
         if self._handle_a2a_public():
@@ -3803,7 +3845,7 @@ class Handler(BaseHTTPRequestHandler):
         # from the route enumeration and failed its shape oracle (three
         # route-sweep tests). The literals must equal _SINGLE_ANCHOR_PATH and
         # _PAID_ANCHOR_PATH; tests/test_x402_followups.py pins that.
-        paid_only = self.path == "/api/anchor/paid"
+        paid_only = self.path == "/api/anchor/paid" or delivery
         if not paid_only and self.path != "/api/anchor":
             self.send_error(404, "not found")
             return
@@ -3827,7 +3869,36 @@ class Handler(BaseHTTPRequestHandler):
                 _json_response(self, 400, {
                     "error": "paid anchor accepts only anonymous x402 v2 requests"})
                 return
-        payload = self._anchor_payload(MAX_BODY_BYTES)
+        if delivery:
+            self.close_connection = True
+            length = _read_content_length(self)
+            if (len(self.headers.get_all("Content-Length") or []) != 1
+                    or "Transfer-Encoding" in self.headers or not 0 < length <= proofs.dp.MAX_BYTES
+                    or len(self.headers.get_all(x402.PAYMENT_SIGNATURE_HEADER) or []) > 1):
+                return _json_response(self, 400, {"error": "MALFORMED_REQUEST"})
+            if not _status_limiter.check("proof:" + self._client_key())[0]:
+                return _json_response(self, 429, {"error": "rate limited"})
+            try:
+                proof = proofs.Proof(self.rfile.read(length))
+            except proofs.dp.Invalid as exc:
+                code = "UNSUPPORTED_SCHEMA_VERSION" if str(exc) == "UNSUPPORTED_SCHEMA_VERSION" else "MALFORMED_REQUEST"
+                return _json_response(self, 400, {"error": code})
+            if x402.PAYMENT_SIGNATURE_HEADER not in self.headers:
+                url = _anchor_resource_url(proofs.PAID)
+                quote = {"x402Version": 2, "resource": {"url": url,
+                         "description": "One advisory delivery check and record anchor",
+                         "mimeType": "application/json"},
+                         "accepts": [x402.build_payment_requirements(url)]}
+                return _json_response(self, 402, quote, headers=(
+                    (x402.PAYMENT_REQUIRED_HEADER, x402.encode_payment_required_header(quote)),))
+            # Only this commitment enters request_digest. Freeze the first verdict
+            # after payer verification and anchor its salted record instead.
+            with proof.lock:
+                return self._process_anchor({"hash_hex": proof.request}, paid_only, proof)
+        return self._process_anchor(self._anchor_payload(MAX_BODY_BYTES), paid_only)
+
+    def _process_anchor(self, payload, paid_only, proof=None):
+        delivery = proof is not None
         if payload is None:
             return
         error = self._anchor_input_error(payload, hash_required=True)
@@ -3968,6 +4039,8 @@ class Handler(BaseHTTPRequestHandler):
                 x402_on_xrpl = x402_xrpl.is_xrpl_network(
                     x402_accepted.get("network") if isinstance(x402_accepted, dict) else None)
                 x402_bind_extra = ()
+                if delivery and x402_on_xrpl:
+                    return _json_response(self, 400, {"error": "unquoted network"})
                 if x402_on_xrpl:
                     # Optional XRPL accept (server/x402_xrpl.py): offered on
                     # the paid route only, and only while armed. Its terms
@@ -3997,6 +4070,7 @@ class Handler(BaseHTTPRequestHandler):
                     # host case, default port) matches; another host or path
                     # is still refused. Addresses compare as the chain does.
                     if (_x402_version != 2 or x402_payload.get("x402Version") != 2
+                            or (delivery and resource_url is None)
                             or not x402.resource_url_matches(resource_url, expected_resource)
                             or not x402.resource_url_matches(extra_url, expected_resource)
                             or not isinstance(accepted, dict)
@@ -4028,7 +4102,7 @@ class Handler(BaseHTTPRequestHandler):
                                     x402.payment_identifier(x402_payload),
                                     x402.payment_digest(x402_payload),
                                     x402.request_digest(
-                                        {"route": _PAID_ANCHOR_PATH, "body": payload}))
+                                        {"route": self.path, "body": payload}))
                             except x402.ClaimSetUnavailable:
                                 _json_response(self, 503, {
                                     "error": "cannot read x402 settlement state",
@@ -4047,8 +4121,8 @@ class Handler(BaseHTTPRequestHandler):
                         # to the facilitator, even if the ledger regresses.
                         x402_recipient_recovery = True
                 elif any(hint is not None and x402.resource_url_matches(
-                        hint, _anchor_resource_url(_PAID_ANCHOR_PATH))
-                         for hint in (resource_url, extra_url)):
+                        hint, _anchor_resource_url(route))
+                         for hint in (resource_url, extra_url) for route in (_PAID_ANCHOR_PATH, proofs.PAID)):
                     _json_response(self, 400, {
                         "error": "x402 payment is for the dedicated paid-anchor route"})
                     return
@@ -4067,7 +4141,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Domain-separate new paid requests without invalidating any
                 # legacy held charges or previously issued legacy receipts.
                 x402_request_digest = x402.request_digest(
-                    {"route": _PAID_ANCHOR_PATH, "body": payload} if paid_only else payload)
+                    {"route": self.path, "body": payload} if paid_only else payload)
                 try:
                     x402_state, x402_paid = x402.settlement_state(
                         x402_ident, x402_digest, x402_request_digest)
@@ -4081,12 +4155,37 @@ class Handler(BaseHTTPRequestHandler):
                                 "no money and made no anchor; resubmit the "
                                 "identical request shortly."})
                     return
+                if delivery and x402_state == "unpaid":
+                    try:
+                        x402_state, x402_paid = proof.recover(
+                            x402_ident, x402_digest, x402_request_digest, x402_requirements, x402_payload)
+                    except (OSError, ValueError, proofs.sqlite3.Error, x402.ClaimSetUnavailable):
+                        return _json_response(self, 503, {"error": "settlement recovery unavailable",
+                                                          "retry_same_authorization": True})
                 if x402_recipient_recovery and x402_state not in ("held", "delivered"):
                     _json_response(self, 503, {
                         "error": "cannot confirm previously settled x402 payment",
                         "hint": "Nothing was submitted by this retry. Contact support before "
                                 "signing a fresh authorization."})
                     return
+                if delivery and x402_state in ("held", "delivered"):
+                    if not self._proof_reserve(proof, x402_paid.get("payer"), x402_ident, existing=True):
+                        return
+                    if proof.receipt and not x402_paid.get("receipt_id"):
+                        # The proof link survived but the delivery annotation did not.
+                        # Reconcile it without issuing another anchor, even after boot
+                        # released a claim whose annotation could not be appended.
+                        try:
+                            if not proofs.receipt_matches(proof.receipt, proof.commitment):
+                                raise OSError("receipt unavailable")
+                            if x402_state == "held" and not x402.claim(x402_payload)[0]:
+                                raise OSError("claim busy")
+                            x402.mark_delivered(x402_ident, proof.receipt)
+                        except (OSError, ValueError, x402.ClaimSetUnavailable):
+                            return _json_response(self, 503, {"error": "delivery recovery pending",
+                                                              "retry_same_authorization": True})
+                    if proof.receipt or x402_state == "delivered":
+                        return self._proof_finish(proof, x402_paid.get("receipt_id") or proof.receipt, x402_paid, True)
                 if x402_state == "delivered":
                     # Safe retry: the identical request (same signed payload,
                     # same body) whose payment already bought its anchor.
@@ -4127,6 +4226,11 @@ class Handler(BaseHTTPRequestHandler):
                     facilitator_payload = (
                         x402.paid_anchor_facilitator_payload(x402_payload, expected_resource)
                         if paid_only else x402_payload)
+                    if delivery:
+                        facilitator_payload.pop("extensions", None)
+                        facilitator_payload["resource"] = {"url": expected_resource,
+                            "description": "One advisory delivery check and record anchor",
+                            "mimeType": "application/json"}
                     # Finding D1: an identical resubmission of a payment whose
                     # settle() answered settlement_pending skips verify() and
                     # resends the same settle request. verify() would refuse
@@ -4229,6 +4333,8 @@ class Handler(BaseHTTPRequestHandler):
                                     "support with its transaction id first."})
                         return
                     x402_payer = verify_result.get("payer")
+                    if delivery and not self._proof_reserve(proof, x402_payer, x402_ident):
+                        return
                     pending_recorded = x402_pending is not None
                     recorded_pending_tx = (x402_pending or {}).get("tx_hash")
 
@@ -4406,6 +4512,18 @@ class Handler(BaseHTTPRequestHandler):
                         sys.stderr.write(f"[x402] settlement row not written "
                                          f"(settled={bool(x402_paid.get('success'))}): {e}\n")
                         if x402_paid.get("success"):
+                            if delivery:
+                                try:
+                                    proof.backup(x402_ident, x402_digest, x402_request_digest,
+                                                 x402_requirements, x402_paid.get("payer") or x402_payer,
+                                                 x402_paid.get("transaction"))
+                                except (OSError, ValueError, proofs.sqlite3.Error):
+                                    pass  # Neither store is available. Preserve the support path.
+                                else:
+                                    return _json_response(self, 503, {
+                                        "error": "payment settled, charge record pending",
+                                        "x402_transaction": x402_paid.get("transaction"),
+                                        "retry_same_authorization": True})
                             x402.note_unrecorded_settlement(x402_ident)
                             _json_response(self, 503, {
                                 "error": "x402 payment settled but could not be recorded",
@@ -4424,6 +4542,11 @@ class Handler(BaseHTTPRequestHandler):
                                 "x402_earlier_attempt": True,
                                 "hint": _X402_EARLIER_ATTEMPT_HINT})
                             return
+                        if delivery:
+                            try:
+                                proof.refused()
+                            except (OSError, proofs.sqlite3.Error):
+                                return _json_response(self, 503, {"error": "reservation unavailable"})
                         # Said of THIS call only. The office cannot know every
                         # earlier call (a disk that failed to record one is
                         # exactly the case it cannot see), so the answer
@@ -4575,7 +4698,7 @@ class Handler(BaseHTTPRequestHandler):
                     "hint": "Buy a Pack to anchor without rate limits.",
                 })
                 return
-        hash_hex = payload.get("hash_hex", "")
+        hash_hex = proof.commitment if delivery else payload.get("hash_hex", "")
         sha512_hex = payload.get("sha512_hex")
         client_label = payload.get("client_label")
         notify_email = payload.get("notify_email")
@@ -4622,7 +4745,7 @@ class Handler(BaseHTTPRequestHandler):
             # Settled before we got here. `payer` came from the facilitator's
             # own answer (or the recorded charge, for a held payment being
             # redeemed), not from the (untrusted) request.
-            source = f"x402:{(x402_payer or 'unknown')[:10]}"
+            source = "x402:delivery" if delivery else f"x402:{(x402_payer or 'unknown')[:10]}"
         elif api_key_active:
             source = f"api:{api_key[:10]}"
         elif subscription_active:
@@ -4755,6 +4878,11 @@ class Handler(BaseHTTPRequestHandler):
         elif x402_claim_ident is not None:
             x402.release(x402_claim_ident)
             x402_released = True
+        if delivery:
+            if not x402_delivered:
+                return _json_response(self, 503, {"error": "ANCHOR_UNAVAILABLE",
+                                                  "retry_same_authorization": True})
+            return self._proof_finish(proof, record["receipt_id"], x402_paid, False)
         # homepage A/B: attribute the successful anchor to the visitor's arm
         _ab_arm = _ab_cookie_variant(self)
         if _ab_arm and _ab_counts_this_visitor(self):
