@@ -2,9 +2,9 @@
   "manifest_version": "0.2",
   "name": "orphograph",
   "display_name": "Orphograph",
-  "version": "0.1.7",
-  "description": "Local stdio MCP server. Submits SHA-256 fingerprints for a Bitcoin timestamp that may still be pending. The file stays on the device.",
-  "long_description": "Local stdio MCP server for Orphograph (https://orphograph.com), not the hosted endpoint at https://orphograph.com/mcp. It hashes on the device and submits only fingerprints for an OpenTimestamps Bitcoin timestamp. A new receipt stays pending until the office records a calendar commit; this package does not check Bitcoin. Tools on this package: orphograph_anchor_file, orphograph_anchor_folder, orphograph_anchor_output, orphograph_anchor_run, orphograph_verify_receipt, orphograph_verify_output, orphograph_verify_lineage, orphograph_list_vault. The hosted endpoint is free and read-only and offers only orphograph_verify_receipt and orphograph_verify_output for public receipts. A receipt does not prove authorship, ownership, or that the contents are true.",
+  "version": "0.1.8",
+  "description": "Local stdio MCP for timestamping. Sends fingerprints and, by tool, labels or manifest metadata. Hosted MCP is read-only.",
+  "long_description": "Local stdio MCP server for Orphograph (https://orphograph.com), not the hosted endpoint at https://orphograph.com/mcp. It hashes locally and submits fingerprints for timestamping. Single-file requests may include a label. Folder requests send a Merkle root and a manifest with paths, digests and sizes. Run requests include numbered step IDs, step and Merkle leaf SHA-256 digests, byte lengths (zero for prehashed steps), tree format and Merkle root, and an optional label. The client requests public visibility for numbered step IDs. It does not upload file bodies or raw step text to Orphograph; output anchoring can submit an optional execution-proof object. Calendar acceptance is not Bitcoin confirmation. A new receipt may have no usable proof or remain pending. This package does not independently check Bitcoin. Tools on this package: orphograph_anchor_file, orphograph_anchor_folder, orphograph_anchor_output, orphograph_anchor_run, orphograph_verify_receipt, orphograph_verify_output, orphograph_verify_lineage, orphograph_list_vault. The hosted endpoint is free and read-only and offers only orphograph_verify_receipt and orphograph_verify_output for public receipts. A receipt does not prove authorship, ownership, or that the contents are true.",
   "author": {
     "name": "Orphograph",
     "email": "hello@orphograph.com",
