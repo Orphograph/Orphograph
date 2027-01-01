@@ -29,6 +29,9 @@ RUN useradd --create-home --shell /usr/sbin/nologin --uid 10001 orpho \
  && chown -R orpho:orpho /app
 USER orpho
 
+# Bind dependency inventory to the actual built image without exposing customer data.
+RUN python3 scripts/runtime_inventory.py
+
 ENV HOST=0.0.0.0
 ENV PORT=8080
 ENV PYTHONUNBUFFERED=1
