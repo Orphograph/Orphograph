@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orphograph-mcp"
-version = "0.1.8"
+version = "0.1.9"
 description = "Local stdio sends fingerprints and tool-specific metadata or labels; proofs may still be pending. The hosted endpoint is read-only."
 readme = "README.md"
 license = { text = "MIT" }

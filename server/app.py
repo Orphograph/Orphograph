@@ -2336,8 +2336,9 @@ class Handler(BaseHTTPRequestHandler):
             match = proofs.LOOKUP.fullmatch(path)
             if not proofs.enabled() or not match:
                 return _json_response(self, 404, {"error": "not found"})
-            if not _status_limiter.check("proof-read:" + self._client_key())[0]:
-                return _json_response(self, 429, {"error": "rate limited"})
+            allowed, retry = _status_limiter.check("proof-read:" + self._client_key())
+            if not allowed:
+                return _send_rate_limited(self, int(retry) + 1, {"error": "too many requests"})
             try:
                 result = proofs.lookup(match[1], bool(match[2]))
             except (OSError, ValueError, proofs.sqlite3.Error, TypeError, RecursionError):
@@ -3691,7 +3692,7 @@ class Handler(BaseHTTPRequestHandler):
             (x402.PAYMENT_RESPONSE_HEADER, x402.encode_payment_response_header(header)),))
 
     def do_POST(self):  # noqa: N802
-        delivery = self.path == proofs.PAID
+        delivery = self.path == "/api/delivery-proof/paid"
         if delivery and not proofs.enabled():
             self._drain_request_body(proofs.dp.MAX_BYTES)
             return _json_response(self, 404, {"error": "not found"})
@@ -3876,8 +3877,9 @@ class Handler(BaseHTTPRequestHandler):
                     or "Transfer-Encoding" in self.headers or not 0 < length <= proofs.dp.MAX_BYTES
                     or len(self.headers.get_all(x402.PAYMENT_SIGNATURE_HEADER) or []) > 1):
                 return _json_response(self, 400, {"error": "MALFORMED_REQUEST"})
-            if not _status_limiter.check("proof:" + self._client_key())[0]:
-                return _json_response(self, 429, {"error": "rate limited"})
+            allowed, retry = _status_limiter.check("proof:" + self._client_key())
+            if not allowed:
+                return _send_rate_limited(self, int(retry) + 1, {"error": "too many requests"})
             try:
                 proof = proofs.Proof(self.rfile.read(length))
             except proofs.dp.Invalid as exc:
