@@ -23,6 +23,22 @@ def test_paid_reference_matches_openapi():
     assert guard.render(doc, contract) != doc
 
 
+def test_roadmap_names_planned_acceptor_and_reconciler():
+    page = (ROOT / "web/roadmap.html").read_text(encoding="utf-8")
+    assert guard.roadmap_warning(page, date(2026, 12, 17)) is None
+    section = page.split("<h2>Planned, not offered</h2>", 1)[1].split("</section>", 1)[0]
+    assert "Acceptor" in section and "Reconciler" in section
+    assert "are not live" in section
+    assert "would not release or refund funds" in section
+    assert (
+        "This repository does not bind a service to accept.orphograph.com "
+        "or reconcile.orphograph.com."
+    ) in section
+    lowered = section.lower()
+    for phrase in ("now available", "is live", "are live", "in production", "open for use"):
+        assert phrase not in lowered
+
+
 def test_roadmap_warning_threshold_and_invalid_dates():
     review = "<!-- roadmap-reviewed: 2026-12-03 -->"
     assert guard.roadmap_warning(review, date(2027, 1, 2)) is None
@@ -166,3 +182,33 @@ def test_webhook_guide_does_not_promise_unemitted_or_retried_events():
     assert "Fetch the current receipt" in docs
     assert "Dispatch is at-least-once" not in docs
     assert "anchor and subscription events" not in docs
+
+
+def test_agent_guide_discloses_folder_and_run_metadata():
+    guide = (ROOT / "web/llms.txt").read_text(encoding="utf-8")
+    folder, run = guide.split("- Folder anchors:", 1)[1].split("- Local MCP run anchors:", 1)
+    run = run.split("\n\n", 1)[0]
+    for term in ("relative paths", "file byte lengths", "file and Merkle leaf SHA-256",
+                 "tree format and Merkle root", "optional label"):
+        assert term in " ".join(folder.split())
+    for term in ("public numbered step IDs", "step and Merkle leaf SHA-256",
+                 "byte lengths (zero for prehashed steps)", "tree format and Merkle root",
+                 "optional label", "not raw step text"):
+        assert term in " ".join(run.split())
+
+
+def test_served_mcp_guide_distinguishes_receipt_match_and_bitcoin_proof(tmp_path):
+    with contextmanager(_srv.server_processes)(tmp_path, stub_calendars=True, egress_guard=True) as base:
+        status, page, _ = _srv.request(base, "/mcp")
+    assert status == 200
+    page = page if isinstance(page, str) else page.decode()
+    assert "Calendar acceptance is not Bitcoin confirmation." in page
+    assert "The match alone does not establish a time bound" in page
+    assert "An independently verified Bitcoin proof shows that matching bytes existed by a time." in page
+    assert "not a law firm, not a notary, and not a qualified electronic-trust-service provider" in page
+    for overclaim in (
+        "until the office records a calendar commit",
+        "It shows the output existed by the anchor time",
+        "A receipt is cryptographic proof that a file existed",
+    ):
+        assert overclaim not in page

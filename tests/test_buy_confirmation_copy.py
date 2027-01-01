@@ -98,3 +98,15 @@ def test_paid_subscription_does_not_claim_activation_or_delivery(tmp_path):
     assert page["h"] == "Payment confirmed.", page
     assert "whether your plan is ready" in page["p"], page
     assert "Pack code" not in page["p"] and "welcome email" not in page["p"], page
+
+
+def test_checkout_return_title_is_neutral_before_lookup(tmp_path):
+    from _srv import request, server_processes
+
+    for base in server_processes(tmp_path, stub_calendars=True, egress_guard=True):
+        for path in ("/buy", "/buy?stripe_session=cs_test_copy&status=success"):
+            status, body, headers = request(base, path, timeout=5)
+            assert status == 200
+            assert headers.get_content_type() == "text/html"
+            assert "<title>Payment status — Orphograph</title>" in body.decode("utf-8")
+            assert "<title>Payment confirmed" not in body.decode("utf-8")

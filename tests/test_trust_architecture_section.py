@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """test_trust_architecture_section.py — the trust-architecture section holds.
 
-Audit item 10 (2026-08-12): About's strongest reasoning — Orphograph issues,
-OpenTimestamps constructs, Bitcoin provides permanence; the office may
-disappear, the evidence does not — promoted onto the homepage. This pins it
-against silent loss in a future migration pass, the exact failure mode the
-homepage-hooks test exists for on the functional side.
+Audit item 10 (2026-08-12) pins the three distinct parties and the
+continuity message. The homepage must explain how to preserve enough
+material for independent verification without promising availability.
 """
 import unittest
 from pathlib import Path
@@ -24,9 +22,16 @@ class TestTrustArchitecture(unittest.TestCase):
         self.assertEqual(positions, sorted(positions),
                          "layers out of order — the chain reads top-down")
 
-    def test_kicker_survives(self):
-        self.assertIn("The office may disappear.", INDEX)
-        self.assertIn("The evidence does not.", INDEX)
+    def test_continuity_requires_retained_proof(self):
+        start = INDEX.index('class="orpho-card orpho-arch"')
+        section = INDEX[start:INDEX.index("</section>", start)]
+        self.assertIn("The office may disappear.", section)
+        self.assertIn("Keep your original file and completed proof.", section)
+        self.assertIn(
+            "verify a completed proof against Bitcoin data without relying on Orphograph",
+            section,
+        )
+        self.assertNotIn("The evidence does not.", section)
 
 
 if __name__ == "__main__":

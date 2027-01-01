@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Why a Bitcoin block height is the strongest proof of existence in 2026 — Orphograph</title>
+<title>What a Bitcoin block height tells you about a timestamp — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="Why a Bitcoin block height is the strongest existence-proof anchor in 2026. Sixteen-year track record, attack costs, what would have to fail.">
-<meta property="og:title" content="Why a Bitcoin block height is the strongest proof of existence in 2026">
-<meta property="og:description" content="Why a Bitcoin block height is the strongest existence-proof anchor in 2026. Sixteen-year track record, attack costs, what would have to fail.">
+<meta name="description" content="What a Bitcoin block height can tell you, how to check an OpenTimestamps proof, and what a pending receipt does not prove.">
+<meta property="og:title" content="What a Bitcoin block height tells you about a timestamp">
+<meta property="og:description" content="What a Bitcoin block height can tell you, how to check an OpenTimestamps proof, and what a pending receipt does not prove.">
 <meta property="og:url" content="https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Why a Bitcoin block height is the strongest proof of existence in 2026">
-<meta name="twitter:description" content="Why a Bitcoin block height is the strongest existence-proof anchor in 2026. Sixteen-year track record, attack costs, what would have to fail.">
+<meta name="twitter:title" content="What a Bitcoin block height tells you about a timestamp">
+<meta name="twitter:description" content="What a Bitcoin block height can tell you, how to check an OpenTimestamps proof, and what a pending receipt does not prove.">
 <link rel="canonical" href="https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -25,11 +25,11 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "Why a Bitcoin block height is the strongest proof of existence in 2026",
-  "description": "Why a Bitcoin block height is the strongest existence-proof anchor in 2026. Sixteen-year track record, attack costs, what would have to fail.",
+  "headline": "What a Bitcoin block height tells you about a timestamp",
+  "description": "What a Bitcoin block height can tell you, how to check an OpenTimestamps proof, and what a pending receipt does not prove.",
   "url": "https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth",
   "datePublished": "2026-05-17",
-  "dateModified": "2026-05-17",
+  "dateModified": "2026-12-14",
   "author": { "@type": "Organization", "name": "Orphograph", "url": "https://orphograph.com" },
   "publisher": {
     "@type": "Organization",
@@ -63,7 +63,7 @@
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "Why a Bitcoin block height is the strongest proof of existence in 2026",
+      "name": "What a Bitcoin block height tells you about a timestamp",
       "item": "https://orphograph.com/blog/bitcoin-block-height-as-source-of-truth"
     }
   ]
@@ -93,62 +93,23 @@
 <main class="arch-wrap">
 
   <p class="post-meta">Blog · Document timestamping</p>
-  <h1>Why a Bitcoin block height is the strongest proof of existence in 2026</h1>
+  <h1>What a Bitcoin block height tells you about a timestamp</h1>
+<p>A block height tells you where to look in the Bitcoin chain. It does not prove anything about your file on its own. To verify a Bitcoin timestamp, you need the exact file, an upgraded OpenTimestamps proof linking its digest to a block, and independently validated Bitcoin chain data.</p>
+<h2>From a file digest to a block</h2>
+<p>An OpenTimestamps proof records the operations that link a file digest to a commitment in Bitcoin. An upgraded proof includes a Bitcoin attestation. The attestation identifies a block height, and the proof operations must reproduce the Merkle root in the corresponding block header. A height copied into a receipt, or a matching file digest by itself, is not a Bitcoin verification.</p>
+<p>A calendar can accept a digest before it has been committed to a Bitcoin block. That proof is pending. It can take time to upgrade, and it may never upgrade. A receipt with no upgraded proof cannot establish a Bitcoin timestamp.</p>
+<h2>What confirmations change</h2>
+<p>A Bitcoin node identifies the active chain from the valid chain with the most accumulated proof of work. A chain reorganization can replace a block. More confirmations generally reduce that risk, but no fixed number makes a block immutable and block arrivals are not on a fixed schedule.</p>
+<p>The block header contains a miner-set time subject to network rules. That is not a precise clock reading for the file or the moment it was created.</p>
+<h2>How to check a receipt</h2>
+<ol>
+  <li>Keep the original bytes and the upgraded proof. Check that the digest in the proof matches the file you actually received.</li>
+  <li>Use an OpenTimestamps client to verify the proof against a synced Bitcoin node you trust or independently validated Bitcoin chain data.</li>
+  <li>Confirm that the proof links the matching digest to a block in the active chain. If the proof is pending, missing or cannot be checked against the chain, do not report Bitcoin confirmation.</li>
+</ol>
+<p>A valid match is evidence that those exact bytes already existed by the time of the verified commitment. It does not establish who created the file, when they created it, who owns it, or whether its contents are true. Keep the bytes and proof together so the check does not depend on a receipt page remaining available.</p>
+<p>See <a href="https://opentimestamps.org/">OpenTimestamps</a> for the proof format and client, and <a href="https://bitcoincore.org/en/doc/29.0.0/rpc/blockchain/getblockchaininfo/">Bitcoin Core&#x27;s chain status documentation</a> for what a node reports.</p>
 
-  <p>When you anchor a file&#x27;s hash to a Bitcoin block, the receipt references a specific block height — for example, &quot;this file&#x27;s hash is committed to the Merkle root inside block 949,114, mined at 2026-05-12 18:34 UTC.&quot;</p>
-  <p>That block height is the load-bearing piece of the proof. Everything else in the receipt — the Merkle path, the calendar servers, the issuing service — is auxiliary. The block height is the part that anyone can independently check against a public record sixteen years long.</p>
-  <p>This post explains why a block height is currently the strongest existence-proof anchor available, what its actual track record looks like, and what would have to be true for a Bitcoin-anchored timestamp to fail. The goal is to give you enough information to decide for yourself whether you trust it.</p>
-  <h2>What a block height represents</h2>
-  <p>A Bitcoin block is a batch of transactions, sealed with a header that contains:</p>
-  <ul>
-  <li>The hash of the previous block.</li>
-  <li>A Merkle root summarizing every transaction in the block.</li>
-  <li>A timestamp set by the miner, validated by the network to be within roughly two hours of consensus time.</li>
-  <li>A nonce, found by trial and error, that makes the block&#x27;s own hash satisfy a target difficulty.</li>
-  </ul>
-  <p>The block height is just the position of that block in the chain. Block 0 is the genesis block, mined in January 2009. Block 949,114 is the 949,114th block in the chain. Each block can only have one predecessor, and the predecessor&#x27;s hash is baked into the successor&#x27;s header. Changing block N requires changing every block from N onward, because each header is cryptographically bound to the one before it.</p>
-  <p>This is the structural property that makes a block height useful as a timestamp anchor. The block exists at exactly one point in a totally ordered sequence, and that ordering is enforced by hashes, not by any operator&#x27;s policy.</p>
-  <h2>The sixteen-year track record</h2>
-  <p>As of May 2026, Bitcoin has been producing blocks continuously for just over sixteen years. The chain has never been rewritten beyond about six blocks deep — and even those shallow reorganizations have been rare events caused by near-simultaneous block discovery, not by attack.</p>
-  <p>A few specific facts worth sitting with:</p>
-  <ul>
-  <li>The deepest reorganization in Bitcoin&#x27;s history was a 53-block rollback in March 2013, caused by a bug in the database backend of an earlier client version. That bug was patched within hours. No subsequent reorganization has come close.</li>
-  <li>Since 2013, no reorganization has exceeded six blocks. The rolling average is below one block.</li>
-  <li>The chain has survived multiple hard forks, several exchange failures, two halvings, and a period in 2024 when the network&#x27;s hash rate briefly dropped due to mining-equipment relocations. In each case the chain kept producing blocks.</li>
-  <li>The cumulative proof-of-work in the chain — the sum of all the computational effort the network has expended — increases monotonically. Reversing any historical block requires redoing every block of work since.</li>
-  </ul>
-  <p>For a timestamp anchor, this matters because the question is not &quot;can Bitcoin be attacked in theory&quot; but &quot;has it been attacked in practice, over sixteen years, with billions of dollars in incentives, ever.&quot; The answer is no. Not even close.</p>
-  <h2>What a six-block confirmation means in practice</h2>
-  <p>Most timestamping services, including Orphograph, treat a block as &quot;deeply confirmed&quot; once six additional blocks have been mined on top of it. That is roughly one hour of additional work.</p>
-  <p>The convention exists because of probability. The chance of a block being rolled back declines exponentially with each additional block of work on top of it. After six blocks, the probability of a rollback is, in practice, indistinguishable from zero — given sixteen years of empirical data showing no rollback at that depth.</p>
-  <p>That window is about an hour of blocks after the one that holds the commitment, and the commitment itself can take from about an hour to several days to be mined. After it, the block is treated as permanent.</p>
-  <h2>Why a block height beats other anchors</h2>
-  <p>Compare a Bitcoin block height to the alternatives:</p>
-  <p>A timestamp on a private database depends on the operator not editing the row. The operator can edit the row at any time. The row is gone the day the company shuts down.</p>
-  <p>A timestamp from a qualified trust service provider is stronger, because the TSA is regulated and audited. It still depends on the TSA&#x27;s signing key not being compromised and on the TSA continuing to exist. Qualified TSAs have had keys revoked and providers have wound down.</p>
-  <p>A timestamp on a private chain is the database, with extra steps. The validators run the show. If they agree to rewrite history, history is rewritten.</p>
-  <p>A Bitcoin block height depends on no entity having enough sustained hash rate to rewrite the chain back to your block. That trust is calibrated by sixteen years of empirical data and by an attack cost currently in the billions of dollars per day.</p>
-  <p>None of these are absolute. The question is which one has the strongest track record in 2026. The answer, by every available measure, is Bitcoin.</p>
-  <h2>What would have to be true for a Bitcoin timestamp to fail</h2>
-  <p>Be honest about the failure modes. A Bitcoin-anchored timestamp fails only if at least one of the following is true:</p>
-  <p>A sustained 51% attack succeeds against the chain. An attacker must control more than half of Bitcoin&#x27;s global hash rate continuously, from the block of your anchor forward, until the attacker&#x27;s alternative chain is longer than the honest chain. The attacker must also keep winning every new block forever. As of 2026, the cost of doing this for one day is estimated at roughly $20–40M. For one year, it exceeds the GDP of most countries. The attacker also gets no reward — the attempt destroys the value of the asset being attacked.</p>
-  <p>A SHA-256 collision is found. No public SHA-256 collision has ever been found. Best known academic attacks require roughly 2^126 operations. If SHA-256 is ever broken, the impact would be a once-in-a-generation cryptographic event affecting essentially the entire internet. Orphograph receipts can include an optional SHA-512 sibling hash, but it is stored as supplied and is not anchored, so it would not rescue a receipt in that scenario.</p>
-  <p>The entire Bitcoin network agrees to a coordinated rollback. The closest historical precedent is the March 2013 rollback, caused by a software bug, lasting hours, reverting 24 blocks. Nothing of comparable scope has happened since.</p>
-  <p>Bitcoin ceases to exist. The historical chain is currently stored on tens of thousands of independent nodes worldwide, including in academic archives. Total disappearance is implausible on any timeline shorter than decades.</p>
-  <p>If any one of these happens, your timestamp is at risk. If none of them happens, your timestamp is good for the working life of Bitcoin.</p>
-  <h2>What this means for a receipt</h2>
-  <p>Practically, the block height in your receipt is the part you should focus on when checking the proof. The verification step is straightforward:</p>
-  <p><strong>1.</strong> Look up the block at that height on any public block explorer, or on your own Bitcoin node.</p>
-  <p><strong>2.</strong> Confirm the block&#x27;s timestamp matches what the receipt claims.</p>
-  <p><strong>3.</strong> Confirm the Merkle root in the block&#x27;s header matches the one the receipt&#x27;s path computes to.</p>
-  <p><strong>4.</strong> Confirm the file&#x27;s hash leads, via the Merkle path, to that root.</p>
-  <p>If all four match, the file existed by the block&#x27;s timestamp. The service that issued the receipt is no longer in the trust chain. The calendar that batched the submission is no longer in the trust chain. The only trust required is in the Bitcoin chain itself, and that trust is what the sixteen-year track record is calibrating.</p>
-  <h2>The practical takeaway</h2>
-  <p>A Bitcoin block height is not magic. It is a specific position in a specific chain that has, over sixteen years and through substantial financial incentive to break it, never been successfully rewritten beyond a handful of blocks.</p>
-  <p>That track record is what you are relying on when you anchor a file to Bitcoin. The cryptography matters, but the empirical record is the part that converts a theoretical guarantee into a useful one. In 2026 there is no other anchor with comparable properties.</p>
-  <p>If the receipt format outlives the service that issued it — which Orphograph&#x27;s does, by design — then the only question that matters for the next decade is whether the Bitcoin chain continues. So far it has, every ten minutes, for sixteen years.</p>
-  <hr>
-  <p><em>Orphograph is a Bitcoin file-timestamping service. Three free anchors every 24 hours. Pack of Two Hundred: $20 one-time, credits never expire. Standing Order: $9/month for unlimited. Open-source verifier. Receipts verify against any Bitcoin node, independent of Orphograph.</em> Related reading: <a href="/blog/why-5-opentimestamps-calendars-not-1" class="link-confirm">why five OpenTimestamps calendars, not one</a>. Method overview: <a href="/learn" class="link-confirm">how the protocol works</a>.</p>
 
   <p class="post-foot">
     Published 2026-05-17. <a href="/blog/" class="link-muted">More from the blog</a>.

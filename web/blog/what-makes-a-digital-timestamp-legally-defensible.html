@@ -2,18 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>What makes a digital timestamp legally defensible — Orphograph</title>
+<title>What to check before relying on a digital timestamp — Orphograph</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f6f1e3">
-<meta name="description" content="An institutional explainer of the properties that make a digital timestamp hold up under examination — independent verification, cryptographic binding, public anchoring, and continuity beyond the issuer. From the Orphograph office.">
-<meta property="og:title" content="What makes a digital timestamp legally defensible">
-<meta property="og:description" content="The properties that make a digital timestamp hold up under examination — independent verification, cryptographic binding, public anchoring, continuity beyond the issuer.">
+<meta name="description" content="Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.">
+<meta property="og:title" content="What to check before relying on a digital timestamp">
+<meta property="og:description" content="Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.">
 <meta property="og:url" content="https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible">
 <meta property="og:type" content="article">
 <meta property="og:image" content="https://orphograph.com/og-image.png?v=8">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="What makes a digital timestamp legally defensible">
-<meta name="twitter:description" content="The properties that make a digital timestamp hold up under examination.">
+<meta name="twitter:title" content="What to check before relying on a digital timestamp">
+<meta name="twitter:description" content="Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.">
 <link rel="canonical" href="https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
 <link rel="stylesheet" href="/css/orpho-tokens.css?v=2">
@@ -25,10 +25,10 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "What makes a digital timestamp legally defensible",
-  "description": "An institutional explainer of the properties that make a digital timestamp hold up under examination — independent verification, cryptographic binding, public anchoring, continuity beyond the issuer.",
+  "headline": "What to check before relying on a digital timestamp",
+  "description": "Four technical properties to check in digital timestamp evidence: matching bytes, independent anchoring, third-party verification and continuity. None guarantees a legal outcome.",
   "datePublished": "2026-05-21",
-  "dateModified": "2026-05-21",
+  "dateModified": "2026-12-14",
   "author": { "@type": "Organization", "name": "Orphograph" },
   "publisher": {
     "@type": "Organization",
@@ -61,7 +61,7 @@
     {
       "@type": "ListItem",
       "position": 3,
-      "name": "What makes a digital timestamp legally defensible",
+      "name": "What to check before relying on a digital timestamp",
       "item": "https://orphograph.com/blog/what-makes-a-digital-timestamp-legally-defensible"
     }
   ]
@@ -91,9 +91,9 @@
 <main class="arch-wrap">
 
   <p class="post-meta">Blog · Evidence and defensibility</p>
-  <h1>What makes a digital timestamp legally defensible.</h1>
+  <h1>What to check before relying on a digital timestamp.</h1>
   <p class="arch-lede">
-    A digital timestamp is only as good as the question it can answer under cross-examination. Most everyday timestamps — file system dates, document metadata, email headers, screenshots of a clock — fail that test the first time a serious challenger asks how the date could be altered, who controls the record, and what happens if the issuer disappears. The office's method satisfies four properties that the everyday timestamps do not. Those four properties are what defensibility means here.
+    When a timestamp is challenged, a reviewer may need to know what bytes it covers, what clock or record it relies on, and whether it can be checked without the issuer. The four checks below describe technical evidence, not what a court will accept.
   </p>
 
   <section>
@@ -109,7 +109,7 @@
       <li><strong>Continuity beyond the issuer.</strong> The timestamp must remain verifiable if the issuer closes, is sold, is compromised, or becomes a party to the dispute.</li>
     </ul>
     <p>
-      Each is necessary. Together they are sufficient for the narrow question a timestamp answers — that a specific file existed by a specific date — to survive cross-examination.
+      These checks help a reviewer understand what a timestamp shows. They do not guarantee authenticity, admissibility, or success in a dispute.
     </p>
   </section>
 
@@ -123,7 +123,7 @@
       A SHA-256 fingerprint binds to the bytes themselves. Change one bit anywhere in the file and the fingerprint changes completely. There is no known way to construct a different file with the same SHA-256 fingerprint in the time the universe has been around. So when a timestamp commits to a fingerprint, it commits to a specific byte sequence — and any later attempt to substitute a different file is immediately visible to anyone with both the original and the recorded fingerprint.
     </p>
     <div class="arch-callout">
-      <p>The fingerprint is the file's signature. Anchor the fingerprint and the file is anchored, byte by byte, without sending the file anywhere.</p>
+      <p>A fingerprint identifies a byte sequence; it is not a digital signature and does not identify the person who created the file.</p>
     </div>
   </section>
 
@@ -134,7 +134,7 @@
       If the date of a timestamp is recorded in a database the issuer controls, the issuer can change it. That is true whether the issuer is a notary, a software vendor, a cloud provider, or a government office. Defensibility under cross-examination requires the date to be fixed somewhere the issuer cannot reach.
     </p>
     <p>
-      The office uses the Bitcoin chain as the anchor. The chain has a sixteen-year track record without a reorganization past about six blocks. No one party controls it. The mined timestamp of a block is visible to anyone with a copy of the chain — which is to say, anyone with a moderately fast internet connection and a few hours of disk space. To alter the recorded date, an adversary would need to alter the chain itself, which has not been done at scale by any party, public or private, since the chain began.
+      An upgraded OpenTimestamps proof can link a digest to a commitment in a Bitcoin block. A block height is a lookup reference, not proof on its own. More confirmations generally reduce reorganization risk, but no fixed count makes a block immutable.
     </p>
     <p>
       The architectural explainer is at <a href="/method/bitcoin-attestation" class="link-confirm">/method/bitcoin-attestation.html</a>.
@@ -145,10 +145,10 @@
     <h2>Property three — independent verifiability</h2>
     <div class="arch-rule"></div>
     <p>
-      A defensible timestamp does not require the verifier to trust the issuer. The verifier needs only the file, the receipt, and any standard SHA-256 tool. The receipt's proof files reveal the block height and timestamp; any copy of the Bitcoin chain confirms when that block was mined. Nothing in that loop touches the office's servers.
+      To verify a Bitcoin timestamp independently, use the exact file, an upgraded OpenTimestamps proof, and independently validated Bitcoin chain data. Matching the digest alone does not confirm the timestamp.
     </p>
     <p>
-      A reference verifier under MIT is published at <a href="/method/the-mit-verifier-annotated" class="link-confirm">/method/the-mit-verifier-annotated.html</a>. The verifier is a few hundred lines of code and runs offline once the chain is local. Any opposing party, court-appointed expert, or auditor can run it without an account, an API key, or a cooperation request to the office. That is what verifiability without trust means in practice.
+      The <a href="/method/the-mit-verifier-annotated" class="link-confirm">MIT verifier</a> checks receipt structure. Verifying an upgraded Bitcoin proof requires an OpenTimestamps client and independently validated Bitcoin chain data.
     </p>
   </section>
 
@@ -159,7 +159,7 @@
       Every conventional timestamp service inherits a weakness from the structure of the service itself: the date is real until the company stops paying its hosting bill. When the database goes dark, the receipts in customer hands point at a tombstone. The proof is gone.
     </p>
     <p>
-      The office's receipts do not have that property. The proof is in the file the customer holds, the fingerprint the file produces, and the block height encoded in the <code>.ots</code> proof file. The office is a convenience for issuing the receipt; the receipt itself is independent of the office. If the office closes tomorrow, every receipt issued today still verifies tomorrow, next year, and as long as the Bitcoin chain is running. A treatment of this property is at <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp" class="link-confirm">/blog/why-domain-dying-doesnt-kill-your-timestamp</a>.
+      Independent verification can continue without Orphograph if the verifier has the exact file, a usable upgraded proof, and independently validated Bitcoin chain data. A pending or missing proof may never upgrade. See <a href="/blog/why-domain-dying-doesnt-kill-your-timestamp" class="link-confirm">what to keep if an issuer goes away</a>.
     </p>
   </section>
 
@@ -189,7 +189,7 @@
 
     <h3>Bitcoin-anchored timestamps</h3>
     <p>
-      Satisfy all four properties when implemented through a public standard with multiple independent calendars and a chain-based anchor. That is the configuration the office runs. The redundancy argument for using five calendars rather than one is at <a href="/blog/why-5-opentimestamps-calendars-not-1" class="link-confirm">/blog/why-5-opentimestamps-calendars-not-1</a>.
+      An upgraded proof can help meet these technical checks. Multiple calendar submissions provide redundancy, but they do not guarantee acceptance, an upgrade, or legal sufficiency.
     </p>
   </section>
 
@@ -198,8 +198,8 @@
     <div class="arch-rule"></div>
     <ul class="means-bullets">
       <li>It does not mean a court will admit the receipt automatically. Admission depends on jurisdiction, on the relevance of the underlying fact, and on the foundation laid by counsel. The receipt is evidence; admissibility is a separate question.</li>
-      <li>It does not mean the receipt proves authorship, signing, or delivery. It proves a specific byte sequence existed by a specific block. Those other questions are litigated on their own evidence.</li>
-      <li>It does not mean the receipt is irrebuttable. A counterparty can argue the file was anchored after fabrication, that the wrong file was anchored, or that the surrounding context is misleading. The receipt only forecloses the one specific argument that the file did not exist by the recorded date.</li>
+      <li>A verified timestamp can support when the matching bytes already existed. It does not establish authorship, signing, or delivery.</li>
+      <li>A proof does not establish that the document is genuine or true. A reviewer can still challenge the file, proof, or its relevance to the disputed facts.</li>
     </ul>
   </section>
 
@@ -207,7 +207,7 @@
     <h2>Try it</h2>
     <div class="arch-rule"></div>
     <p>
-      Open <a href="/" class="link-confirm">orphograph.com</a>. Drop any file. The browser hashes it on the device; the office anchors the fingerprint through five calendar servers and into the Bitcoin chain. The receipt that comes back satisfies the four properties above and will be verifiable by any third party for as long as the chain is running.
+      Use Orphograph to request a timestamp. Save the exact file and any proof available. Do not report Bitcoin confirmation before an upgraded proof has been independently verified.
     </p>
   </section>
 

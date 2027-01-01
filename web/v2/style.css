@@ -266,3 +266,5 @@
   @media(prefers-reduced-motion:reduce){
     #snake{animation:none}.dot{animation:none}html{scroll-behavior:auto}
   }
+
+.plan .buy[hidden]{display:none}

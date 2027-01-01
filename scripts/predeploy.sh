@@ -14,14 +14,19 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT" || { echo "cannot cd to repo root"; exit 2; }
 
 fail=0
+check_log="$(mktemp "${TMPDIR:-/tmp}/orphograph-predeploy.XXXXXXXX")" || exit 2
+trap 'rm -f -- "$check_log"' EXIT
 check() {
   local name="$1"; shift
   printf "  %-58s " "$name"
-  if "$@" >/tmp/predeploy_check.out 2>&1; then
+  if "$@" >"$check_log" 2>&1; then
     echo "PASS"
   else
     echo "FAIL"
-    sed 's/^/      /' /tmp/predeploy_check.out | head -8
+    case "$name" in
+      "2. "*|"3. "*|"12. "*|"13. "*) echo "      source policy blocked (details suppressed)" ;;
+      *) sed 's/^/      /' "$check_log" | head -8 ;;
+    esac
     fail=$((fail + 1))
   fi
 }
@@ -124,7 +129,18 @@ check "12. plist templates have no hardcoded founder paths" bash -c '
 '
 
 check "13. cold outreach drafts scan clean" bash -c '
-  test -z "$(grep -l -i \"hydroboro\|hyperliquid\|core/signals\|referee/\" outbox/COLD_OUTREACH_*.md 2>/dev/null | grep -v legacy_drafts)"
+  shopt -s nullglob
+  drafts=(outbox/COLD_OUTREACH_*.md)
+  ((${#drafts[@]})) || exit 0
+  for draft in "${drafts[@]}"; do
+    [[ -f "$draft" && ! -L "$draft" && -r "$draft" ]] || exit 2
+  done
+  if grep -Eil -- "hydroboro|hyperliquid|core/signals|referee/" "${drafts[@]}" >/dev/null 2>&1; then
+    exit 1
+  else
+    # grep: 0 match, 1 clean, 2+ errors. A failed read is not clean.
+    [[ $? -eq 1 ]]
+  fi
 '
 
 echo

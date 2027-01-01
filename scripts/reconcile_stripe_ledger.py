@@ -16,7 +16,7 @@ Read-only against both sources. stdlib only. Safe to run in production.
 Exit codes:
     0  no drift
     1  drift detected (any of LOST / GHOST / LEAK > 0)
-    2  configuration error (STRIPE_SECRET_KEY missing, etc.)
+    2  invalid configuration or incomplete/unavailable input source
 
 Run locally with a mocked Stripe (no real API call) by setting
 RECONCILE_DRY_RUN=1 alongside STRIPE_SECRET_KEY=sk_test_dummy — the dry-run
@@ -47,7 +47,14 @@ REPORT_DIR = Path(os.environ.get("ORPHO_RECONCILE_DIR", str(ROOT / "data")))
 
 STRIPE_BASE = "https://api.stripe.com/v1"
 HTTP_TIMEOUT = 15
-WINDOW_DAYS = int(os.environ.get("ORPHO_RECONCILE_WINDOW_DAYS", "7"))
+# Stripe Events list is documented to cover up to 30 days. This bounds
+# the requested interval; it does not establish actual historic coverage.
+MAX_EVENT_WINDOW_DAYS = 30
+WINDOW_DAYS: int | None
+try:
+    WINDOW_DAYS = int(os.environ.get("ORPHO_RECONCILE_WINDOW_DAYS", "7"))
+except ValueError:
+    WINDOW_DAYS = None  # reported as configuration error by run()
 EVENT_TYPES = (
     "checkout.session.completed",
     "checkout.session.async_payment_succeeded",
@@ -83,10 +90,11 @@ def fetch_events(secret_key: str, since_unix: int) -> list[dict]:
     issue one paginated query per event type and merge.
     """
     out: list[dict] = []
+    seen_ids: set[str] = set()
     for event_type in EVENT_TYPES:
         starting_after = None
-        # Safety cap so a runaway pagination loop can't spin forever.
-        for _ in range(100):
+        # Safety cap: exhaustion is an incomplete scan, not a clean report.
+        for page_no in range(1, 101):
             params: dict = {
                 "type": event_type,
                 "limit": 100,
@@ -95,26 +103,53 @@ def fetch_events(secret_key: str, since_unix: int) -> list[dict]:
             if starting_after:
                 params["starting_after"] = starting_after
             payload = _stripe_get("/events", params, secret_key)
-            data = payload.get("data", []) or []
+            context = f"{event_type} page {page_no}"
+            if (not isinstance(payload, dict)
+                    or not isinstance(payload.get("data"), list)
+                    or not isinstance(payload.get("has_more"), bool)):
+                raise ValueError(f"{context}: malformed pagination envelope")
+            data = payload["data"]
+            for event in data:
+                if not isinstance(event, dict):
+                    raise ValueError(f"{context}: malformed event")
+                event_id = event.get("id")
+                if (not isinstance(event_id, str) or not event_id
+                        or event_id != event_id.strip()):
+                    raise ValueError(f"{context}: missing or invalid event id")
+                if event_id in seen_ids:
+                    raise ValueError(f"{context}: duplicate event id")
+                if event.get("type") != event_type:
+                    raise ValueError(f"{context}: event does not match type filter")
+                event_data = event.get("data")
+                if (not isinstance(event_data, dict)
+                        or not isinstance(event_data.get("object"), dict)):
+                    raise ValueError(f"{context}: malformed event data")
+                seen_ids.add(event_id)
             out.extend(data)
-            if not payload.get("has_more"):
+            if not payload["has_more"]:
                 break
             if not data:
-                break
-            starting_after = data[-1].get("id")
-            if not starting_after:
-                break
+                raise ValueError(f"{context}: empty continuation page")
+            starting_after = data[-1]["id"]
+        else:
+            raise ValueError(f"{event_type}: pagination safety cap exhausted")
     return out
 
 
 # ---------------------------------------------------------------- ledger read
 
 
-def load_ledger_rows(path: Path) -> list[dict]:
-    """Every ledger row, through the server's one reader (blank, torn and
-    non-object lines skipped), so this report and balance() agree."""
+def load_ledger_rows(path: Path, *, reject_corrupt: bool = False) -> list[dict]:
+    """Read the required ledger using the shared parser. An audit must
+    reject a source if a nonblank row would be silently discarded."""
     import credits
-    return list(credits.iter_ledger_rows(path))
+    rows = list(credits.iter_ledger_rows(path, required=True, reject_corrupt=reject_corrupt))
+    if reject_corrupt:
+        # Correlation's tolerant path also discards invalid deltas. A required
+        # audit cannot report clean when that would hide a credit movement.
+        for row in rows:
+            credits.parse_delta(row)
+    return rows
 
 
 # ---------------------------------------------------------------- correlate
@@ -389,8 +424,14 @@ def render_report(result: dict, window_days: int, generated_at: datetime) -> str
 
 
 def run(secret_key: str, ledger_path: Path, report_dir: Path,
-        window_days: int = WINDOW_DAYS,
+        window_days: int | None = WINDOW_DAYS,
         now: datetime | None = None) -> tuple[int, Path]:
+    if type(window_days) is not int or not 1 <= window_days <= MAX_EVENT_WINDOW_DAYS:
+        sys.stderr.write(
+            f"[reconcile] ORPHO_RECONCILE_WINDOW_DAYS must be an integer "
+            f"from 1 to {MAX_EVENT_WINDOW_DAYS} — refusing to run.\n"
+        )
+        return 2, Path("")
     now = now or datetime.now(timezone.utc)
     since = now - timedelta(days=window_days)
     since_unix = int(since.timestamp())
@@ -406,10 +447,19 @@ def run(secret_key: str, ledger_path: Path, report_dir: Path,
         sys.stderr.write(f"[reconcile] network error reaching Stripe: {e}\n")
         return 2, Path("")
     except (json.JSONDecodeError, ValueError) as e:
-        sys.stderr.write(f"[reconcile] bad JSON from Stripe: {e}\n")
+        sys.stderr.write(f"[reconcile] invalid response from Stripe: {e}\n")
         return 2, Path("")
 
-    ledger_rows = load_ledger_rows(ledger_path)
+    try:
+        ledger_rows = load_ledger_rows(ledger_path, reject_corrupt=True)
+    except FileNotFoundError:
+        sys.stderr.write("[reconcile] required credit ledger is missing — no new report.\n")
+        return 2, Path("")
+    except (OSError, ValueError) as e:
+        sys.stderr.write(
+            f"[reconcile] cannot read required credit ledger ({type(e).__name__}) — no new report.\n"
+        )
+        return 2, Path("")
     result = correlate(events, ledger_rows)
     report = render_report(result, window_days, now)
 
@@ -430,7 +480,7 @@ def main(argv: list[str]) -> int:
         return 2
 
     code, out_path = run(secret_key, LEDGER_PATH, REPORT_DIR)
-    if out_path:
+    if code != 2 and out_path:
         sys.stderr.write(f"[reconcile] report written to {out_path} (exit={code})\n")
     return code
 

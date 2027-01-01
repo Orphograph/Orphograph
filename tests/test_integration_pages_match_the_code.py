@@ -353,3 +353,32 @@ def test_dataset_verify_fails_the_time_bound_of_a_root_no_calendar_accepted(tmp_
     assert check.returncode == expect_rc, (check.stdout, check.stderr)
     assert "PASS  bundle integrity" in check.stdout, check.stdout
     assert ("FAIL  time bound" in check.stdout) is (expect_rc == 1), check.stdout
+
+
+def test_mcp_local_metadata_disclosure_matches_tool_requests(server):
+    page = served(server, "/mcp")
+    meta = re.search(r'<meta name="description" content="([^"]+)"', page)
+    assert meta, "MCP description missing"
+    assert "C2PA" in meta.group(1)
+    assert "Merkle manifest" in meta.group(1)
+
+    for tool, fields in (
+        ("file", ("SHA-256", "SHA-512", "label", "C2PA manifest hash", "file body")),
+        ("folder", ("relative paths", "byte lengths", "file SHA-256 digests",
+                    "leaf digests", "algorithm", "version", "Merkle root", "label")),
+        ("output", ("SHA-256", "SHA-512", "label", "C2PA manifest hash",
+                    "output text", "execution proof")),
+    ):
+        row = re.search(r"orphograph_anchor_" + tool + r"\([^<]*\)</td>\s*<td>(.*?)</td>", page, re.S)
+        assert row, tool
+        description = plain(row.group(1)).lower()
+        for field in fields:
+            assert field.lower() in description, (tool, field, description)
+
+    for stale in ("sends only the digests and any label",
+                  "submits only those fingerprints",
+                  "only the sha-256 and sha-512 fingerprints are transmitted",
+                  "a single file sends only its fingerprint",
+                  "nothing in the assistant's transcript causes the file to be exfiltrated"):
+        assert stale not in plain(page).lower(), stale
+    assert "avoid putting private information in labels, paths or optional metadata" in plain(page).lower()

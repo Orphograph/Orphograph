@@ -30,14 +30,16 @@
     return v === 0 ? "zero" : v < 5 ? "low" : v < 25 ? "mid" : "high";
   }
 
-  function paintTotals(totals) {
+  function paintTotals(totals, sourceAvailable, windowComplete) {
     var root = $("totals"); clear(root);
     FUNNEL.forEach(function (kv) {
-      var v = (totals && totals[kv[0]]) || 0;
+      var v = totals && totals[kv[0]];
+      var known = sourceAvailable && typeof v === "number" && Number.isFinite(v);
       root.appendChild(el("div", {class: "stat"}, [
         el("div", {class: "label", text: kv[1]}),
-        el("div", {class: "val", text: v.toLocaleString()}),
-        el("div", {class: "sub", text: "30d total"})
+        el("div", {class: "val", text: known ? v.toLocaleString() : "not measured"}),
+        el("div", {class: "sub", text: !known ? "source unavailable" :
+          windowComplete ? "30d recorded events" : "retained 30d count (lower bound)"})
       ]));
     });
   }
@@ -65,11 +67,13 @@
     });
   }
 
-  function paintSeries(series) {
+  function paintSeries(series, sourceAvailable, windowComplete) {
     var root = $("series-wrap"); clear(root);
-    if (!series || !series.length) {
+    if (!sourceAvailable || !series || !series.length) {
       root.appendChild(el("div", {class: "empty", text:
-        "no funnel events recorded in the last 30 days yet — visit the site, drop a file, then refresh"}));
+        !sourceAvailable ? "Source unavailable: daily event counts are not measured." :
+          !windowComplete ? "No retained funnel events in this incomplete window." :
+          "no funnel events recorded in the last 30 days yet — visit the site, drop a file, then refresh"}));
       return;
     }
     var tbl = el("table", null, null);
@@ -97,12 +101,15 @@
     $("content").hidden = false;
     var ts = String(data.timestamp || "");
     $("ts").textContent = ts ? ("updated " + ts.replace("T", " ").replace("Z", " UTC").substring(0, 19)) : "";
-    paintTotals(data.totals_30d);
-    paintRates(data.rates_30d_pct, data.unmeasured_reason);
-    paintSeries(data.series_by_day);
+    var sourceAvailable = data.source_available === true;
+    var windowComplete = sourceAvailable && data.window_complete === true;
+    paintTotals(data.totals_30d, sourceAvailable, windowComplete);
+    paintRates(windowComplete ? data.rates_30d_pct : null, data.unmeasured_reason);
+    paintSeries(data.series_by_day, sourceAvailable, windowComplete);
     $("meta").textContent =
-      "events_scanned=" + (data.events_scanned || 0) +
-      " · window=30d · timezone=UTC";
+      "events_scanned=" + (sourceAvailable && typeof data.events_scanned === "number" ? data.events_scanned : "not measured") +
+      " · window=30d · timezone=UTC · " + (!sourceAvailable ? "source unavailable" :
+        windowComplete ? "complete retained window" : "incomplete retained window");
   }
 
   function load() {
@@ -112,6 +119,12 @@
     fetch("/api/founder/funnel", { headers: { "X-Orpho-Founder": t } })
       .then(function (r) {
         if (r.status === 404) { throw new Error("404 — token wrong, or ORPHO_FOUNDER_TOKEN not set on server"); }
+        if (r.status === 503) {
+          return r.json().then(function (data) {
+            if (data && data.source_available === false) return data;
+            throw new Error("HTTP 503");
+          });
+        }
         if (!r.ok) { throw new Error("HTTP " + r.status); }
         return r.json();
       })

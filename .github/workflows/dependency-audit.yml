@@ -1,12 +1,10 @@
 name: Dependency audit
 
-# Scans every third-party dependency this repo pulls in against the public
-# advisory databases (OSV for Python, the GitHub advisory feed for npm). The
-# server is stdlib-only and the three Python packages declare no dependencies,
-# so the surface is CI's Python test tools and the two npm lockfiles. Runs on
-# every PR, on master, and weekly, so a new advisory against a lockfile nobody
-# touched still turns something red. tests/test_dependency_audit_workflow.py
-# keeps these lists in step with what test.yml and deploy.yml install.
+# Audits CI Python tools, the checked-in XRPL operator lock and the two npm
+# locks against package advisories. This does not scan the deployed OCI image,
+# Python interpreter, OS packages or MCP listing base image. Their immutable
+# digests and separate scans are release evidence, not inferred from this job.
+# Runs on each relevant PR, master push, and weekly.
 on:
   push:
     branches: [master]
@@ -34,6 +32,10 @@ jobs:
           printf 'pytest\ncryptography\nPyYAML\nplaywright==1.62.0\n' > /tmp/ci-reqs.txt
           pip-audit -r /tmp/ci-reqs.txt --progress-spinner off
 
+      - name: Audit the pinned XRPL operator tool requirements
+        run: |
+          pip-audit --no-deps --disable-pip -r tools/xrpl_anchor/requirements.txt --strict --progress-spinner off
+
   npm-audit:
     runs-on: ubuntu-latest
     strategy:
@@ -42,7 +44,7 @@ jobs:
         dir: [sdk-node, zk-provenance/snark]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: npm audit (${{ matrix.dir }})

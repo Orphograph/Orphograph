@@ -141,3 +141,19 @@ def test_access_in_sitemap(server):
     status, body = _get(server, "/sitemap.xml")
     assert status == 200
     assert "/access</loc>" in body
+
+
+def test_access_distinguishes_receipt_matching_from_bitcoin_verification(server):
+    code, body = _get(server, "/access")
+    assert code == 200
+    assert "Everything you anchored verifies against Bitcoin" not in body
+    assert "binding here forever" not in body
+    assert "Matching a file to a receipt does not establish Bitcoin confirmation." in body
+    assert 'href="/docs/verify"' in body
+    assert "A pending proof is not a Bitcoin confirmation." in body
+
+
+def test_access_preview_explains_email_is_for_requesting_signin_link():
+    body = _read("access.html")
+    assert "a Standing Order email opens your receipt vault" not in body
+    assert "request a one-time sign-in link" in body

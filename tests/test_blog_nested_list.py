@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "server"))
@@ -157,7 +158,12 @@ def test_the_atom_feed_carries_the_post_and_moves_forward():
     assert f"<title>{TITLE}</title>" in entry
     assert "<updated>2026-12-07T00:00:00Z</updated>" in entry
     assert "lost to the file drawer." in entry
-    assert "<updated>2026-12-07T00:00:00Z</updated>" in feed.split("<entry>", 1)[0]
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    root = ET.fromstring(feed)
+    updates = [e.findtext("a:updated", namespaces=ns) for e in root.findall("a:entry", ns)]
+    # Compare with rendered entries rather than freezing the feed at this post.
+    assert root.findtext("a:updated", namespaces=ns) == max(updates)
+    assert max(updates) >= "2026-12-07T00:00:00Z"
 
 
 def test_the_blog_index_and_sitemap_list_the_post():

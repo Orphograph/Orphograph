@@ -11,7 +11,7 @@ photographers, journalists, indie creators, and developers who need to prove a
 file existed before a given moment, especially before an AI model saw it, and
 anchoring a file takes about ten seconds. Files never leave the browser: only
 their fingerprints are sent, and only the 32-byte SHA-256 is committed to
-Bitcoin. Free tier (3 anchors every 24 hours), $5 Writer Pack (25 anchors),
+Bitcoin. Free tier (3 slots, replenished over time), $5 Writer Pack (25 anchors),
 $20 Pack of Two Hundred (200 anchors), $9/mo Standing Order (unrestricted anchoring,
 private receipts, vault, API).
 
@@ -107,7 +107,7 @@ Listed in the official MCP registry as `io.github.Orphograph/orphograph`.
 | `orphograph_anchor_folder` | Build an RFC-6962 Merkle manifest over a folder and submit one root. The reply may still be pending. |
 | `orphograph_anchor_output` | Submit an AI agent's generated output. The text stays local. The reply may still be pending. |
 | `orphograph_verify_receipt` | Look up what this office recorded for a receipt: anchored hashes, calendar attestation counts, and, when the office has recorded one, the time it observed a Bitcoin pin. A lookup, not a chain check. No API key required. |
-| `orphograph_verify_lineage` | Walk an edit-lineage chain back through its committed parents and report the ordering the anchors establish. Local package only. |
+| `orphograph_verify_lineage` | Checks recorded parent links by re-deriving parent commitments from manifests. Does not establish submission order or time, what changed, who edited, or independent Bitcoin confirmation. Local package only. |
 | `orphograph_list_vault` | List the authenticated subscriber's anchored receipts. Requires an API key. Local package only. |
 | `orphograph_anchor_run` | Submit every step of an agent run under one receipt. No raw step text is sent. The request includes numbered step paths, step and leaf digests, byte lengths (zero for prehashed steps), the tree format and Merkle root, and an optional label. The reply may still be pending. |
 | `orphograph_verify_output` | For the agent receiving an output: does this receipt cover it? Accepts text or a SHA-256 and trusts only the anchored hash. The hosted tool of the same name accepts only `sha256_hex`. |
@@ -278,7 +278,7 @@ email, CSP `default-src 'self'`. Step-by-step in
 
 | Tier | Price | What's included |
 |---|---|---|
-| Free | $0 | 3 anchors per 24 hours per IP-prefix |
+| Free | $0 | 3 slots per IP prefix by default, refilling one about every 8 hours |
 | Writer Pack | $5 one-time | 25 anchors, claim code by email, never expires, skips rate limit |
 | Pack of Two Hundred | $20 one-time | 200 anchors, claim code by email, never expires, skips rate limit |
 | Standing Order | $9/mo | Unlimited anchors, email delivery, account dashboard, anchor history, API key |

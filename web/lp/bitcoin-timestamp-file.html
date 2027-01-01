@@ -37,7 +37,7 @@
       "name": "How long until my file's hash is provably in a Bitcoin block?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Calendars batch-broadcast roughly hourly. Your receipt is immediately useful as a calendar-attested proof and upgrades to a full block-attested proof from about an hour to several days later."
+        "text": "A receipt may be issued with a pending proof or no usable proof. Calendar and Bitcoin processing can take time, and an upgrade is not guaranteed. A time bound requires a matching upgraded proof independently verified against validated Bitcoin chain data."
       }
     },
     {
@@ -53,7 +53,7 @@
       "name": "Can I verify the proof without trusting Orphograph?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. The open-source verify_cli.py reads your receipt, walks the Merkle path to the OP_RETURN output, and confirms the Bitcoin block time via any public block explorer or your own Bitcoin node. No Orphograph server is required."
+        "text": "Yes. Keep the exact original file, receipt and detached proof. The offline verifier checks matching bytes and Merkle inclusion where applicable. For independent Bitcoin verification, use an upgraded OpenTimestamps proof, compatible software and independently validated Bitcoin chain data. No Orphograph server is required for that chain check."
       }
     },
     {
@@ -130,12 +130,12 @@
   hash inside the Merkle tree — including yours.
 </p>
 <p>
-  Step four: you receive a small proof file. It contains your hash, the
-  Merkle path from your hash up to the Merkle root, and a reference to
-  the Bitcoin transaction that committed that root. Anyone with this
-  proof file and the original input file can walk the Merkle path,
-  recompute the root, look up the Bitcoin transaction, and confirm the
-  block time.
+  Step four: retain the exact file and any available detached proof.
+  A pending proof does not establish a Bitcoin time bound. If a proof
+  upgrades, use compatible OpenTimestamps software and independently
+  validated Bitcoin chain data to verify the matching file and the
+  attesting block. The block time is an existence bound, not an exact
+  creation or submission time.
 </p>
 
 <h2>Why the per-file cost is effectively zero</h2>
@@ -156,24 +156,23 @@
 
 <h2>Five calendar servers instead of one</h2>
 <p>
-  Orphograph submits each hash to five OpenTimestamps calendar servers rather than relying on a single operator. Two of the five are aggregators that feed the alice and bob calendars, so the submissions reach four distinct calendars. If one calendar vanishes or refuses to serve the upgrade path later, the others remain. Your receipt only needs <em>one</em> surviving calendar to
-  verify successfully against Bitcoin — the redundancy is purely a
-  hedge against operator failure.
+  Orphograph submits each hash to five OpenTimestamps calendar servers rather than relying on a single operator. Two of the five are aggregators that feed the alice and bob calendars, so the submissions reach four distinct calendars. If a calendar fails, another may still provide an upgrade path. One usable upgraded proof, independently verified against validated Bitcoin chain data, can establish the timestamp; multiple submissions improve redundancy but do not guarantee confirmation.
 </p>
 
 <h2>What you get back</h2>
 <p>
-  The artifact is a JSON receipt plus five small binary <code>.ots</code>
-  files. Total disk footprint: roughly 3 KB. Save them next to the
-  original file. To verify later, point any OpenTimestamps-compatible
-  client — including the open-source <code>verify_cli.py</code> shipped
-  with Orphograph — at the receipt. It will walk the Merkle path, fetch
-  the Bitcoin block headers it needs, and confirm the date.
+  A receipt may include detached <code>.ots</code> proof files; the
+  number of usable proofs depends on the calendar responses. Save the exact
+  original file, receipt and available proof files. The offline verifier
+  checks matching bytes and Merkle inclusion where applicable. Use an
+  upgraded proof, compatible OpenTimestamps software and independently
+  validated Bitcoin chain data for independent Bitcoin verification.
+  See the <a href="/docs/verify">verification guide</a>.
 </p>
 
 <div class="post-footer lp-cta">
   <h2>Anchor your first file — free</h2>
-  <p>Three anchors every 24 hours are free. Drop a file, watch the five calendars confirm, download your receipt.</p>
+  <p>The default free allowance holds three slots per IP prefix and refills one slot about every eight hours. Drop a file to request a timestamp. If a receipt is issued, retain it and the exact file. If a proof completes, verify it independently against Bitcoin.</p>
   <p><a class="btn" href="/#drop">Start now →</a></p>
 </div>
 
@@ -183,13 +182,13 @@
   <p>Calendars aggregate thousands of user hashes into one Merkle root and pay for one Bitcoin transaction. Your hash inherits the timestamp via its Merkle path. Marginal cost per receipt is effectively zero.</p>
 
   <h3>How long until my hash is provably in a block?</h3>
-  <p>Calendars batch-broadcast roughly hourly. The receipt is immediately useful as a calendar-attested proof and upgrades to a full block-attested proof from about an hour to several days later.</p>
+  <p>A receipt may be issued with a pending proof or no usable proof. Calendar and Bitcoin processing can take time, and an upgrade is not guaranteed. A time bound requires a matching upgraded proof independently verified against validated Bitcoin chain data.</p>
 
   <h3>What exactly gets written to Bitcoin?</h3>
   <p>An <code>OP_RETURN</code> output carrying a 32-byte Merkle root. Your hash is one leaf in that tree. The <code>.ots</code> file records the path from your hash to the root.</p>
 
   <h3>Can I verify without trusting Orphograph?</h3>
-  <p>Yes. <code>verify_cli.py</code> walks the Merkle path to the Bitcoin transaction and confirms the block time via any public explorer or your own node. No Orphograph server required.</p>
+  <p>Yes. Keep the exact original file, receipt and detached proof. The offline verifier checks matching bytes and Merkle inclusion where applicable. For independent Bitcoin verification, use an upgraded OpenTimestamps proof, compatible software and independently validated Bitcoin chain data. No Orphograph server is required for that chain check.</p>
 
   <h3>What if Bitcoin itself goes away?</h3>
   <p>Bitcoin has run continuously for over sixteen years across ~50,000 nodes. If you want extra assurance, anchor the same hash to a second chain — but a single Bitcoin anchor is the strongest commercially available timestamp.</p>
@@ -208,7 +207,7 @@
     The office does not transmit your file
   </small>
   <div class="wrap legal-links"><a href="/terms">Terms</a></div>
-  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a receipt is cryptographic proof that a file existed before a point in time, not legal advice.</div>
+  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; an independently verified Bitcoin timestamp supports an existence-by-block-time claim for exact bytes, not legal advice.</div>
 </footer>
 
 <script src="/assets/event.js?v=1" defer></script>

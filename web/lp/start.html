@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Orphograph — anchor a file to Bitcoin. A date you don't have to be trusted on.</title>
-<meta name="description" content="Prove a file existed at a moment in time, anchored to Bitcoin. The file never leaves your browser — only its fingerprint. Pay in crypto; verify against the chain without us.">
+<title>Orphograph — verifiable timestamps for files</title>
+<meta name="description" content="Hash a file in your browser and request a timestamp. A receipt starts without confirmed Bitcoin proof. Verify a completed proof against Bitcoin.">
 <meta name="copyright" content="© 2026 Orphograph. MIT — see /LICENSE">
-<meta property="og:title" content="Orphograph — a date you don't have to be trusted on">
-<meta property="og:description" content="Anchor any file to Bitcoin. Hash-only, never uploaded. Pay in crypto. Verify without us.">
+<meta property="og:title" content="Orphograph — request a timestamp for a file">
+<meta property="og:description" content="Hash a file locally and request a timestamp. A pending receipt does not establish a Bitcoin time bound.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://orphograph.com/lp/start">
 <link rel="icon" type="image/png" href="/favicon.png?v=8">
@@ -33,14 +33,14 @@
       <circle cx="60" cy="60" r="46" fill="none" stroke="var(--seal)" stroke-width="0.8" opacity="0.5"/>
       <path id="arc" d="M60 18 a42 42 0 1 1 -0.1 0" fill="none"/>
       <text fill="var(--seal)" font-family="var(--sans)" font-size="8.5" letter-spacing="3" opacity="0.85">
-        <textPath href="#arc" startOffset="2%">ANCHORED · TO · BITCOIN · ANCHORED · TO · BITCOIN ·</textPath>
+        <textPath href="#arc" startOffset="2%">FILE · TIMESTAMP · PROOF · FILE · TIMESTAMP · PROOF ·</textPath>
       </text>
       <text x="60" y="66" text-anchor="middle" fill="var(--seal)" font-family="var(--serif)" font-size="30" class="seal-glyph">₿</text>
     </svg>
-    <p class="label reveal d1">Proof of existence · from the moment you anchor</p>
-    <h1 class="ink-press reveal d2">A date you don't have to be <em>trusted</em> on.</h1>
-    <p class="lede reveal d3">Anchor any file to Bitcoin's chain so you can prove it existed at a moment in time. The file is hashed in your browser — <b>only the 32-byte fingerprint ever leaves your machine.</b></p>
-    <p class="fineprint reveal d4">Open-source verifier · your proof works even if we disappear · pay in crypto.</p>
+    <p class="label reveal d1">File timestamping · from request to verification</p>
+    <h1 class="ink-press reveal d2">Evidence that a file existed <em>by</em> a time.</h1>
+    <p class="lede reveal d3">Hash a file in your browser and send its digests, not the file. Only the SHA-256 digest is submitted to timestamp calendars; SHA-512 is recorded as a separate comparison.</p>
+    <p class="fineprint reveal d4">Confirm a completed proof against validated Bitcoin chain data using a compatible verifier. Keep the exact file and downloaded proof.</p>
   </section>
 
   <section class="reveal d4">
@@ -59,12 +59,12 @@
           <a class="btn ghost" href="/pay/crypto?plan=pack_50">Buy with crypto <span class="arr">→</span></a>
         </div>
       </div>
-      <p class="coins"><b>9 cryptos accepted</b> — BTC · ETH · USDC · SOL · USDT · LTC · XRP · DOGE · MATIC. Non-custodial. The claim code is emailed the moment your payment confirms (~1 hour on-chain).</p>
+      <p class="coins"><b>9 cryptos accepted</b> — BTC · ETH · USDC · SOL · USDT · LTC · XRP · DOGE · MATIC. Non-custodial. Check your email for the claim code after confirmed payment. Processing and delivery times can vary.</p>
     </div>
 
     <div class="try" id="drop">
       <h3>Not sure? Anchor one free.</h3>
-      <p>Drop a file (or click) — it's hashed here in your browser and anchored to Bitcoin. Nothing uploads.</p>
+      <p>Choose a file to hash locally and request a timestamp. Your file is not uploaded. You can check the receipt for proof status.</p>
       <button class="btn ghost" id="pick" type="button">Choose a file to anchor →</button>
       <input type="file" id="file">
       <p class="hint" id="hint">Free tier: a few anchors a day. Like it? Grab a pack above.</p>
@@ -79,11 +79,11 @@
     <div class="scope">
       <div class="yes">
         <h4>It proves</h4>
-        <p>A file with this exact fingerprint existed by a specific Bitcoin block. Verifiable by anyone, against the public chain, without trusting us.</p>
+        <p>A completed proof independently checked against the exact file and Bitcoin chain can establish that those bytes existed by the time supported by the proof. A pending receipt does not establish a Bitcoin time bound.</p>
       </div>
       <div class="no">
         <h4>It does not claim</h4>
-        <p>Authorship, ownership, originality, or that any court accepts it. Honest proof-of-existence in time — nothing more. That line is the whole point.</p>
+        <p>Authorship, ownership, originality, truth, the exact creation time, or that any court accepts it. That line is the whole point.</p>
       </div>
     </div>
   </section>
@@ -93,16 +93,16 @@
 <footer>
   <div class="wrap">
     <span>© 2026 Orphograph · MIT</span>
-    <a href="/verify/">Verify a receipt without us →</a>
+    <a href="/verify/">Check receipt and proof status →</a>
     <a href="/learn">How it works</a>
     <a href="/faq">FAQ</a>
-    <span class="foot-tag">Hashed locally. Anchored to Bitcoin.</span>
+    <span class="foot-tag">Hashed locally. Check proof status.</span>
   </div>
   <div class="wrap legal-links"><a href="/terms">Terms</a> &#183; <a href="/privacy">Privacy</a></div>
-  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a receipt is cryptographic proof that a file existed before a point in time, not legal advice.</div>
+  <div class="wrap legal-disclaimer">Orphograph is not a law firm, not a notary, and not a qualified electronic-trust-service provider &mdash; a receipt is not legal advice or confirmation that a Bitcoin proof has completed.</div>
 </footer>
 
-<script src="/lp/start.js?v=1"></script>
+<script src="/lp/start.js?v=2"></script>
 <script src="/assets/event.js?v=1" defer></script>
 </body>
 </html>

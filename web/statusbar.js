@@ -50,7 +50,7 @@
     } else if (data.signed_in) {
       const p = document.createElement("span");
       p.className = "ob-pill";
-      p.textContent = "Free tier · 3/day";
+      p.textContent = "Free tier · replenishing allowance";
       strip.appendChild(p);
     }
 

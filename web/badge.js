@@ -1,4 +1,4 @@
-// badge.js — embeddable "Anchored to Bitcoin" badge.
+// badge.js — legacy embeddable receipt link.
 //
 // Usage on a photographer's portfolio page:
 //   <script src="https://orphograph.com/badge.js"
@@ -63,7 +63,7 @@
   wrapper.target = "_blank";
   wrapper.rel = "noopener";
   wrapper.setAttribute("aria-label",
-    "View the Bitcoin-anchored proof-of-existence receipt for this image on Orphograph");
+    "View the Orphograph receipt");
 
   // Inline styles only — no external stylesheet. Keep this scoped to
   // the wrapper to avoid colliding with the host site's CSS.
@@ -110,7 +110,7 @@
   wrapper.appendChild(svg);
 
   var label = document.createElement("span");
-  label.textContent = "Anchored to Bitcoin · view receipt";
+  label.textContent = "Orphograph receipt · view receipt";
   wrapper.appendChild(label);
 
   // Insert the badge right after the script tag so it lands where

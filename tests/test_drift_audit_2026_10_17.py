@@ -63,6 +63,7 @@ class El {
   get textContent() { return this._t + this.children.map((c) => c.textContent).join(""); }
   set textContent(v) { this._t = String(v); this.children = []; }
   appendChild(c) { this.children.push(c); return c; }
+  insertAdjacentElement(position, el) { if (position !== "afterend") throw Error(position); known[el.id] = el; return el; }
   replaceChildren() { this.children = []; this._t = ""; }
   setAttribute(k, v) { this._a[k] = String(v); if (k === "href") this.href = String(v); }
   removeAttribute(k) { delete this._a[k]; if (k === "target") this.target = ""; if (k === "href") this.href = ""; }
@@ -77,12 +78,15 @@ const document = { getElementById: byId,
   querySelector: (s) => (s.startsWith("#") ? byId(s.slice(1)) : null),
   querySelectorAll: () => [], createElement: (t) => new El(t), addEventListener() {} };
 const served = {};
-const fetch = async (url) => {
+const fetch = async (url, options) => {
+  if (options && options.method && options.method !== "GET") throw Error("Unexpected write in read-only test");
   const path = String(url).split("?")[0];
   let a = spec.answers[path] || { status: 404, body: {} };
   const i = (served[path] = (served[path] || 0) + 1) - 1;
   if (Array.isArray(a)) a = a[Math.min(i, a.length - 1)];
-  return { ok: a.status >= 200 && a.status < 300, status: a.status, json: async () => a.body };
+  if (a.network) throw Error("mock network error");
+  return { ok: a.status >= 200 && a.status < 300, status: a.status,
+    json: async () => { if (a.badjson) throw Error("mock invalid JSON"); return a.body; } };
 };
 const fast = (f) => setTimeout(f, 0);
 const ctx = { document, fetch, console, setTimeout: fast, clearTimeout() {}, setInterval: () => 1,
@@ -94,8 +98,8 @@ vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(spec.script, "utf8"), ctx);
   for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 5));
   const out = {};
-  spec.ids.forEach((id) => { const e = known[id];
-    out[id] = { text: e.textContent, hidden: e.hidden, className: e.className, href: e.href,
+  Object.keys(known).forEach((id) => { const e = known[id];
+    out[id] = { text: e.textContent, hidden: e.hidden, className: e.className, href: e.href, role: e.getAttribute("role"),
       target: e.target, items: e.children.map((c) => ({ text: c.textContent, cls: c.className,
         parts: c.children.map((g) => ({ text: g.textContent, cls: g.className })) })) }; });
   out._fetched = served;
@@ -444,6 +448,72 @@ def test_f18_control_signed_out_visitors_still_get_the_payment_link(tmp_path):
     assert shown["buy-personal"]["hidden"] is False
 
 
+@pytest.mark.parametrize("case,enabled,disabled,missing", [
+    ("enabled", True, False, False),
+    ("disabled", False, True, False),
+    ("missing-tier", True, False, True),
+    ("network", False, False, False),
+    ("non2xx", False, False, False),
+    ("invalid-json", False, False, False),
+    ("absent-flag", False, False, False),
+    ("null-flag", False, False, False),
+    ("string-flag", False, False, False),
+])
+def test_checkout_availability_requires_explicit_provider_state(tmp_path, case, enabled, disabled, missing):
+    links = {"pack_url": "https://buy.stripe.test/pack",
+             "pack50_url": "https://buy.stripe.test/pack50",
+             "personal_monthly_url": "https://buy.stripe.test/sub"}
+    stripe = dict(links, card_charges_enabled=True if enabled else False)
+    answer = {"status": 200, "body": {"stripe": stripe}}
+    if missing:
+        stripe.pop("pack50_url")
+    if case == "network":
+        answer = {"network": True}
+    elif case == "non2xx":
+        answer = {"status": 503, "body": {"stripe": dict(links, card_charges_enabled=True)}}
+    elif case == "invalid-json":
+        answer["badjson"] = True
+    elif case == "absent-flag":
+        stripe.pop("card_charges_enabled")
+    elif case == "null-flag":
+        stripe["card_charges_enabled"] = None
+    elif case == "string-flag":
+        stripe["card_charges_enabled"] = "false"
+    shown = _run_page(tmp_path, WEB / "checkout-cta.js", _CTA_IDS,
+                      {"/api/config": answer, "/api/me": {"status": 401, "body": {}}},
+                      hidden=_CTA_IDS)
+    assert shown["_fetched"] == {"/api/config": 1, "/api/me": 1}
+    for tier, link_name in (("pack", "pack_url"), ("pack50", "pack50_url"), ("personal", "personal_monthly_url")):
+        buy = shown["buy-" + tier]
+        show_buy = enabled and not (missing and tier == "pack50")
+        assert buy["hidden"] is not show_buy
+        assert buy["href"] == (links[link_name] if show_buy else "")
+        assert shown["notify-" + tier]["hidden"] is not disabled
+        status = shown.get("card-status-" + tier)
+        if missing and tier == "pack50":
+            assert status["role"] == "status" and status["hidden"] is False
+            assert status["text"] == "Card checkout link unavailable for this option."
+        elif not enabled and not disabled:
+            assert status["role"] == "status" and status["hidden"] is False
+            assert status["text"] == "Could not check card checkout availability."
+        else:
+            assert status is None or status["hidden"] is True
+
+
+@pytest.mark.parametrize("flag", ["subscription_own_active", "subscription_past_due"])
+def test_existing_subscription_management_survives_unavailable_config(tmp_path, flag):
+    shown = _run_page(tmp_path, WEB / "checkout-cta.js", _CTA_IDS,
+                      {"/api/config": {"network": True},
+                       "/api/me": {"status": 200, "body": {"signed_in": True, flag: True}}},
+                      hidden=_CTA_IDS)
+    assert shown["_fetched"] == {"/api/config": 1, "/api/me": 1}
+    assert shown["buy-personal"]["href"] == "/account"
+    assert shown["buy-personal"]["hidden"] is False
+    assert shown["notify-personal"]["hidden"] is True
+    assert shown["card-status-personal"]["hidden"] is True
+    assert shown["card-status-pack"]["hidden"] is False
+
+
 # --- 20 21 READMEs and the support script ------------------------------------------
 
 def test_f20_the_readme_lists_files_that_exist_and_prices_that_are_on_sale():
@@ -465,7 +535,10 @@ def test_f21_the_support_script_states_the_live_limits():
     assert "1 anchor per calendar month" not in faq
     assert "10 anchors per hour" not in faq
     assert not re.search(r"Standing Order:\*\*[^\n]*planned", faq)
-    assert "3 anchors per 24 hours" in faq
+    assert "3 slots per IP prefix" in faq
+    assert "one slot about every 8 hours" in faq
+    assert "3 anchors per 24 hours" not in faq
+    assert "Retry-After" in faq
 
 
 # --- 23 24 ---------------------------------------------------------------------------

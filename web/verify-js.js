@@ -249,9 +249,9 @@
   // would make the saved-copy experience worse, not better. That case names the
   // public office explicitly and says so on screen before the request leaves.
   //
-  // Nothing else on this page touches the network: the file is hashed locally
-  // and compared to the receipt locally. This fetch is the single optional
-  // convenience and it runs only on an explicit button press.
+  // The digest check itself runs locally. This optional public receipt lookup
+  // runs only on an explicit button press. The separate hosted account
+  // status script may make its own request.
   var PUBLIC_OFFICE = "https://orphograph.com";
   var FETCH_TIMEOUT_MS = 15000;
 

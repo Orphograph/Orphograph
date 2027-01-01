@@ -1,0 +1,10 @@
+{
+  "schema": "orphograph.source-privacy-policy/1",
+  "classification": "synthetic",
+  "scopes": {
+    "outreach": [{"kind": "spelling", "text": "AmberKestrel"}, {"kind": "spelling", "text": "mock-path/fixture-only"}],
+    "public": [{"kind": "spelling", "text": "AmberKestrel"}, {"kind": "word", "text": "qzx"}],
+    "templates": [{"kind": "literal", "text": "/synthetic/user/fake-only"}],
+    "secrets": [{"kind": "prefix", "text": "mock_fixture_canary_"}]
+  }
+}

@@ -13,11 +13,11 @@ A rendered copy of this document is served at `/method/whitepaper`.
 
 ## 1. The claim
 
-An Orphograph receipt attests exactly one proposition:
-
-> A byte sequence whose SHA-256 digest equals the receipt's recorded
-> `hash_hex` existed no later than the time at which that digest was
-> committed, through the OpenTimestamps protocol, to the Bitcoin chain.
+An independently verified Bitcoin proof supports the claim that matching
+bytes existed by the attested block. Match the original bytes or recomputed
+folder root to the commitment and verify an upgraded OpenTimestamps proof
+against validated Bitcoin chain data. A pending receipt or a fingerprint
+match alone does not establish that time.
 
 Existence **by** a time. Nothing further. The office states the
 non-claims with the same precision as the claim, because a receipt
@@ -29,9 +29,9 @@ misread as more than it is would be a defective instrument:
 - **Not truth of content.** A photograph of an event that did not occur,
   a document containing false statements — each receives the same
   receipt as any other byte sequence. The receipt is mute on content.
-- **Not originality or priority of creation.** The receipt proves the
-  bytes existed by the anchor time. It does not prove the bytes did not
-  exist earlier, elsewhere, or in other hands. Earlier copies, where
+- **Not originality or priority of creation.** A verified proof bounds existence
+  by the attested block. It does not prove the bytes did not exist
+  earlier, elsewhere, or in other hands. Earlier copies, where
   they exist, are equally genuine.
 - **Not lawful possession or capture.** The protocol makes no statement
   about how the bytes were obtained.
@@ -39,20 +39,18 @@ misread as more than it is would be a defective instrument:
   submitter. An optional Ed25519 signature block on folder manifests
   (below, §2.4) binds a key, not a person; the linkage between a key
   and a real-world party is the customer's claim, not the office's.
-- **Not exact wall-clock time of creation.** The receipt's time
-  resolution is the time of calendar acceptance and, ultimately, the
-  Bitcoin block that commits the digest. A file anchored a year after
-  it was created proves existence at anchor time only.
+- **Not exact wall-clock time of creation.** Calendar acceptance
+  is not confirmation. Even a verified Bitcoin time bound does not
+  recover creation time.
 
 The receipt's `created_at` field is the office's own UTC clock at
 submission (ISO 8601). It is informational. The evidentiary time bound
 is the Bitcoin block attestation carried in the `.ots` proof files, not
 the office's clock.
 
-Everything in this document is *tamper-evident* by construction; nothing
-in it is tamper-proof. The distinction is load-bearing: the design
-guarantees that alteration is detectable by an independent party, not
-that alteration is impossible.
+The proof binds the committed digest; it does not authenticate other
+receipt fields. An edit to an uncommitted label or service timestamp need
+not break the proof.
 
 ## 2. Construction
 
@@ -62,7 +60,9 @@ The unit of attestation is the SHA-256 digest (FIPS 180-4) of the exact
 byte sequence of the file. Hashing is performed on the customer's
 machine — in the browser via the Web Cryptography API, or locally by the
 SDKs and command-line tools, streaming in fixed-size chunks. The file
-body is not transmitted; only the hex digest crosses the wire.
+body is not transmitted. An anchor request can include optional receipt
+fields alongside the SHA-256 digest; those fields are not part of the file
+commitment.
 
 The anchoring path (`engine.anchor_hash`) canonicalises the digest
 before accepting it: the supplied string is whitespace-stripped and
@@ -172,8 +172,8 @@ office does not modify the OTS format in any way.
 The receipt may additionally record, verbatim and size-capped: a
 `client_label` (≤200 characters); an `attestation` object restricted to
 `claim`, `author`, `license`, `url`, `signed_at` (each ≤500 characters)
-— a free-form statement whose *existence at anchor time* is itself
-anchored, though its truth is not examined; a `metadata` object
+— a free-form statement recorded as receipt metadata, not part of the
+file commitment; a `metadata` object
 restricted to an allowlist of file and EXIF fields (GPS is deliberately
 not accepted); and a `c2pa_manifest_hash`, the SHA-256 of a C2PA
 manifest the customer wishes the receipt to reference. Folder manifests
@@ -254,25 +254,15 @@ the office's reported status at all.
 
 ## 4. Verification
 
-Verification is designed to be performed offline, with open-source
-tools, without contacting the office. The materials required are the
-original file (held by the customer), the receipt JSON with its `.ots`
-proof files, and for folder claims the manifest and an inclusion proof.
-The office's servers are deliberately absent from that list.
+Three different checks answer different questions:
 
-Three levels, in increasing independence:
-
-1. **The receipt page** (`/r/<id>`) — convenience display; trusts the
-   office to display honestly.
-2. **The bundled MIT-licensed verifier** (`server/verify_cli.py`, ~100
-   lines of standard-library Python; also shipped as a browser
-   verifier) — re-hashes the file, compares against the receipt,
-   checks each `.ots` file's header magic and embedded digest. Trusts
-   only code the verifier can read.
-3. **The upstream OpenTimestamps reference client** — `ots upgrade`
-   then `ots verify` walks the proof to a Bitcoin block header and
-   reports the block height and time. Trusts only Bitcoin and audited
-   open-source software maintained outside the office.
+1. **The receipt page** (`/r/<id>`) displays Orphograph's record.
+2. **The bundled verifier** re-hashes the file, compares it with the
+   receipt and checks the `.ots` header and embedded digest. It does not
+   verify a Bitcoin attestation.
+3. **An OpenTimestamps client** can verify an upgraded proof against
+   validated Bitcoin chain data without contacting Orphograph. A pending
+   proof may first need a calendar upgrade; an upgrade is not guaranteed.
 
 What a verifier MUST check (the normative statement is
 `docs/VERIFIER_SPEC.md`; the published vectors in `docs/test-vectors/`
@@ -321,16 +311,11 @@ Stated against the shipped implementation. The office's design
 assumption is that any of the parties below — including the office —
 may later be adversarial, and that the receipt must survive them.
 
-- **Operator tamper (the office itself).** The office holds no signing
-  key whose compromise could forge a receipt; there is nothing of that
-  kind to steal or subpoena. A receipt altered after issuance — a
-  changed digest, an edited timestamp — fails independent verification:
-  the `.ots` files bind the digest at byte offset 33, the calendar's
-  proof path binds it to a Bitcoin commitment, and the customer may
-  hold a copy of the entire receipt bundle. The office's storage is a
-  convenience mirror, not the instrument. What the office *could* do
-  is misreport status on its own pages — which is precisely why the
-  verification path (§4) never consults the office.
+- **Operator tamper (the office itself).** The office can misreport
+  receipt metadata or status. Independent verification checks the committed
+  digest and the proof path to Bitcoin; it does not authenticate other
+  receipt fields. Retain the original bytes and the upgraded proof, not
+  just a screenshot or receipt URL.
 - **Back-dating.** To assert an earlier time than the truth, a forger
   must place the digest inside a Bitcoin block that closed before the
   digest existed. That requires either rewriting the chain from the
@@ -339,17 +324,17 @@ may later be adversarial, and that the receipt must survive them.
   also holds and is stated plainly: the receipt cannot prove the bytes
   did *not* exist before the anchor; anchoring late proves nothing
   about early.
-- **Calendar failure or hostility.** The five proofs lead to four distinct calendars, each holding its own commitment path. The evidentiary
-  claim survives if any single calendar's proof upgrades to a Bitcoin
-  attestation; a calendar that goes silent, refuses service, or
-  disappears reduces redundancy without invalidating the receipt.
-  Receipts whose remaining calendars permanently fail to upgrade are
-  frozen (§3) rather than silently re-polled forever, and remain
-  independently checkable. Total acceptance failure at anchor time
-  (zero calendars) is treated as no anchor at all.
-- **Service disappearance.** Verification requires no call to the
-  office (§4, §6). Every receipt already issued continues to verify
-  against the chain using the customer-held bundle and open tooling.
+- **Calendar failure or hostility.** Calendar acceptance is not Bitcoin
+  confirmation. One valid upgraded proof is sufficient for the time bound
+  once independently verified. An unavailable calendar may reduce redundancy
+  or leave a commitment pending. A pending proof may never upgrade. Stopping
+  polling does not supply a missing attestation. Total acceptance failure
+  at anchor time is treated as no anchor at all.
+- **Service disappearance.** Verification of an already upgraded proof does
+  not require the office if the verifier has the matching original bytes or
+  folder evidence, the upgraded proof, compatible tools and validated
+  Bitcoin chain data. A receipt left pending or accessible only from the
+  site may be unusable if the service disappears.
 - **Compromise of the customer's device at anchor time.** Out of
   scope. The office anchors what the customer's software submits; an
   adversary controlling that software can anchor anything the customer
@@ -366,24 +351,15 @@ may later be adversarial, and that the receipt must survive them.
   be detectably infeasible, and the office says "infeasible", never
   "impossible".
 - **What a receipt cannot do, restated.** It cannot prove authorship.
-  It cannot prove content truth. It records existence of a byte
-  sequence by a time — that, and only that.
+  It cannot prove content truth, even after independent verification.
 
 ## 6. Continuity
 
-The receipt is built to outlive its issuer. The `.ots` format is an
-open standard with multiple independent implementations; the verifier
-the office ships is MIT-licensed, standard-library-only, and vendorable;
-the Merkle construction is fully specified above and in
-`docs/VERIFIER_SPEC.md`; the trust anchor is the Bitcoin chain, which
-the office does not operate. A customer holding the original file and
-the receipt bundle possesses everything verification requires,
-indefinitely. If the office's storage were lost in its entirety, no
-issued receipt would lose its evidentiary force; if the office ceased
-operating, the sole capability lost would be the issuance of new
-receipts. The office regards this asymmetry as the design's central
-obligation: the instrument must not depend on the persistence of the
-issuer.
+The design keeps verification of retained, upgraded proofs independent of
+Orphograph. Keep the original file, the receipt and its upgraded `.ots`
+proof, and the relevant manifest and inclusion proof for folder claims.
+Verification still requires compatible tooling and validated Bitcoin chain
+data. This is not a promise of permanent access or eventual confirmation.
 
 ## References
 

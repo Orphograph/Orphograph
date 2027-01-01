@@ -262,6 +262,24 @@ class TestOpenapiContract(unittest.TestCase):
                 self.assertEqual(challenge["extensions"]["bazaar"]["info"]["input"]["method"], "POST")
             self.assertFalse((Path(data_dir) / "stub_egress_blocked.jsonl").exists())
 
+    def test_paid_offer_amount_retains_network_specific_string_units(self):
+        per_offer = _schema(self.spec, "X402PaymentRequired")["properties"]["accepts"]["items"]
+        amount = per_offer["properties"]["amount"]
+        self.assertEqual(amount["type"], "string")
+        self.assertIsNotNone(re.fullmatch(amount["pattern"], "10000"))
+        self.assertIsNotNone(re.fullmatch(amount["pattern"], "0.01"))
+
+        # The generic decimal grammar must not loosen EVM atomic-unit amounts.
+        evm = per_offer["if"]["properties"]["network"]["pattern"]
+        atomic = per_offer["then"]["properties"]["amount"]["pattern"]
+        self.assertIsNotNone(re.search(evm, "eip155:8453"))
+        self.assertIsNotNone(re.search(evm, "eip155:84532"))
+        self.assertIsNone(re.search(evm, "xrpl:0"))
+        self.assertIsNotNone(re.fullmatch(atomic, "10000"))
+        self.assertIsNone(re.fullmatch(atomic, "0.01"))
+        for invalid in ("-0.01", "1e-2", ".01", "", "0.01 USDC"):
+            self.assertIsNone(re.fullmatch(amount["pattern"], invalid))
+
     # -- folders: POST /api/anchor_folder, GET /api/verify_folder/{id}
     def test_documented_folder_example_anchors(self):
         self.assertEqual(self.folder_code, 200, self.folder)
@@ -422,6 +440,26 @@ class TestOpenapiContract(unittest.TestCase):
         body = _srv.ok_json(*_srv.get_json(
             self.base, f"/api/verify_output/{self.rid}?sha256={'0' * 64}", timeout=15))
         self.assertTrue(check_required(bad, "VerifyOutputResponse", body))
+
+
+
+class ReceiptStatusWordingTests(unittest.TestCase):
+    def test_pending_receipt_is_not_a_bitcoin_time_bound(self):
+        spec = json.loads(SPEC_PATH.read_bytes())
+        info = spec["info"]["description"]
+        anchor = spec["paths"]["/api/anchor"]["post"]["responses"]["200"]["description"]
+        paid = spec["paths"][PAID_PATH]["post"]["responses"]["200"]["description"]
+        with self.subTest(surface="overview"):
+            self.assertIn("does not establish a Bitcoin time bound", info)
+            self.assertIn("independently verified", info)
+        with self.subTest(surface="single-anchor"):
+            self.assertNotIn("within hours", anchor)
+            self.assertIn("may never upgrade", anchor)
+            self.assertIn("office record", anchor)
+        with self.subTest(surface="paid-anchor"):
+            self.assertNotIn("delivered receipt", paid)
+            self.assertIn("not evidence of buyer acceptance", paid)
+            self.assertIn("identical authorization and body", paid)
 
 
 if __name__ == "__main__":

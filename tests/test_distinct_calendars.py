@@ -506,6 +506,22 @@ class TestOldReceiptWithoutTheField(unittest.TestCase):
         self.assertEqual(out["calendars_distinct_total"], 4)
         self.assertEqual(out["calendars_total"], 2, "files on disk, unchanged")
 
+    def test_missing_proof_has_no_check_entry(self):
+        rd = Path(self._tmp.name) / "missing1"
+        self._old_receipt(Path(self._tmp.name), "missing1", [A, FINNEY])
+        (rd / "finney.ots").unlink()
+        out = engine.verify_receipt("missing1")
+        self.assertEqual(out["calendars_total"], 1)
+        self.assertEqual(out["calendars_submitted_total"], len(engine.CALENDARS))
+        self.assertNotIn("finney.ots", [c["file"] for c in out["checks"]])
+
+    def test_all_existing_proofs_can_be_pinned(self):
+        self._old_receipt(Path(self._tmp.name), "allpinned",
+                          engine.CALENDARS, body=lambda _: pinned_body())
+        out = engine.verify_receipt("allpinned")
+        self.assertEqual(out["calendars_pinned_ok"], out["calendars_ok"])
+        self.assertEqual(out["calendars_pinned_ok"], len(engine.CALENDARS))
+
     def test_confirmed_counts_are_bitcoin_facts_not_file_facts(self):
         """F4. Today's real case: a.pool and alice still pending past 24h
         while bob, finney and catallaxy were in a block. Proof validity must

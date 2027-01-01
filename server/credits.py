@@ -95,34 +95,46 @@ def refund_credit(claim_code: str, reason: str = "anchor-refund") -> None:
     })
 
 
-def _ledger_rows(f):
+def _ledger_rows(f, *, reject_corrupt: bool = False):
     """Every ledger row as a dict, in order. Blank and torn lines (a crash
     mid-append) and non-object JSON are skipped: none of them can carry a
     claim code. One reader for every scan of the ledger, so they cannot
     disagree about what it says. A row's delta is parsed only when the row
     matters to the question being asked, so one bad row fails the lookups
-    that touch it, not every customer's."""
-    for line in f:
+    that touch it, not every customer's. A completeness audit can instead
+    reject a file containing a row this parser would skip."""
+    for line_number, line in enumerate(f, 1):
         line = line.strip()
         if not line:
             continue
         try:
             row = json.loads(line)
         except json.JSONDecodeError:
+            if reject_corrupt:
+                raise ValueError(f"invalid credit ledger JSON at line {line_number}") from None
             continue
         # A claim code is a string; a row whose claim_code is a list or an
         # object is corrupt and would crash a set lookup in every scan.
         if isinstance(row, dict) and isinstance(row.get("claim_code", ""), str):
             yield row
+        elif reject_corrupt:
+            raise ValueError(f"invalid credit ledger row at line {line_number}")
 
 
-def iter_ledger_rows(path: Path | None = None):
-    """Public form of the one reader, for modules outside this one."""
+def iter_ledger_rows(path: Path | None = None, *, required: bool = False,
+                     reject_corrupt: bool = False):
+    """Public form of the one reader, for modules outside this one.
+
+    Ordinary readers may treat a not-yet-created ledger as empty. Required
+    reads open directly, so an absent or unavailable source raises instead
+    of being inferred empty from a separate existence check. Audit callers
+    can reject nonblank lines the ordinary reader would discard.
+    """
     path = LEDGER_PATH if path is None else Path(path)
-    if not path.exists():
+    if not required and not path.exists():
         return
     with path.open() as f:
-        yield from _ledger_rows(f)
+        yield from _ledger_rows(f, reject_corrupt=reject_corrupt)
 
 
 _WHOLE_NUMBER = re.compile(r"-?[0-9]+(?:\.0+)?")

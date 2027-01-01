@@ -21,7 +21,7 @@
       var buf = await file.arrayBuffer();
       var s256 = hex(await crypto.subtle.digest("SHA-256", buf));
       var s512 = hex(await crypto.subtle.digest("SHA-512", buf));
-      hint.textContent = "Anchoring the fingerprint to Bitcoin…";
+      hint.textContent = "Submitting the fingerprint for timestamping…";
       var r = await fetch("/api/anchor", {
         method:"POST", credentials:"same-origin",
         headers:{"Content-Type":"application/json"},
@@ -39,8 +39,8 @@
       // sanitized href — no innerHTML, so server values can't inject markup.
       var id = String(d.receipt_id || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
       var url = "/r/" + id;
-      var cok = Number(d.calendars_ok); if (!isFinite(cok)) cok = "?";
-      var ctot = Number(d.calendars_total) || 5;
+      var cok = d.calendars_ok, ctot = d.calendars_total;
+      var countKnown = Number.isInteger(cok) && Number.isInteger(ctot) && cok >= 0 && ctot >= cok && ctot > 0;
       receipt.textContent = "";
       function line(label, value){
         var div = document.createElement("div");
@@ -50,18 +50,21 @@
         return div;
       }
       var head = document.createElement("div");
-      var ok = document.createElement("span"); ok.className = "ok"; ok.textContent = "✓ Anchored.";
+      var ok = document.createElement("span"); ok.className = "ok"; ok.textContent = "Receipt issued.";
       head.appendChild(ok);
-      head.appendChild(document.createTextNode(" A receipt now ties this file to Bitcoin."));
+      head.appendChild(document.createTextNode(" Bitcoin confirmation is not established by this response."));
       receipt.appendChild(head);
       receipt.appendChild(line("file: ", file.name));
       receipt.appendChild(line("sha-256: ", s256.slice(0, 40) + "…"));
-      receipt.appendChild(line("calendars: ", cok + "/" + ctot + " confirmed"));
+      receipt.appendChild(line("calendars: ", !countKnown
+        ? "Calendar acceptance was not reported."
+        : cok === 0 ? "No calendar reported accepting this fingerprint."
+        : cok + "/" + ctot + " reported accepting the fingerprint"));
       var link = document.createElement("a"); link.href = url; link.textContent = "orphograph.com" + url;
       receipt.appendChild(line("receipt: ", link));
       var foot = document.createElement("div"); foot.className = "receipt-foot";
-      foot.appendChild(document.createTextNode("Keep this. It verifies against Bitcoin forever — "));
-      var vl = document.createElement("a"); vl.href = "/verify/"; vl.textContent = "even without us";
+      foot.appendChild(document.createTextNode("Keep the exact file and download the proof if available. Check the proof status — "));
+      var vl = document.createElement("a"); vl.href = "/verify/"; vl.textContent = "see verification options";
       foot.appendChild(vl); foot.appendChild(document.createTextNode("."));
       receipt.appendChild(foot);
       receipt.classList.add("show");
@@ -69,7 +72,7 @@
       pick.textContent = "Anchor another →";
       pick.disabled = false;
     }catch(err){
-      hint.textContent = "Something went wrong hashing the file. Try a different one.";
+      hint.textContent = "The request did not return a usable receipt. If submission started, the outcome may be unknown. Check before submitting again.";
       pick.disabled = false;
     }
   }

@@ -168,7 +168,7 @@ Example:
 **Q: How much does Orphograph cost?**
 
 A: 
-- **Free:** 3 anchors per 24 hours per IP, no account
+- **Free:** 3 slots per IP prefix by default, refilling one slot about every 8 hours; no account
 - **Writer Pack:** $5 one-time for 25 anchor credits (never expire)
 - **Pack of Two Hundred:** $20 one-time for 200 anchor credits (never expire)
 - **Standing Order:** $9/month for unlimited anchors, private receipts, vault and an API key (live)
@@ -297,7 +297,7 @@ This is normal.
 
 **Q: I got an error message "Rate limit exceeded." What?**
 
-A: You've used the free tier's 3 anchors per 24 hours from your IP address. The response says how long to wait (retry_after_seconds); or buy a Pack or a Standing Order (no IP limit for either).
+A: Your shared free allowance is temporarily exhausted. By default it holds 3 slots per IP prefix and replenishes one slot about every 8 hours; it does not reset at a fixed daily time. Use the response’s Retry-After / retry_after_seconds to decide when to try again. On ordinary single-anchor requests, eligible callers may instead receive an x402 challenge; anonymous batches return 429 on exhaustion. An active Standing Order or valid Pack credits bypass the free allowance while eligible; other limits may still apply.
 
 This prevents bot attacks while letting humans anchor freely.
 

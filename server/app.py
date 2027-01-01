@@ -1768,25 +1768,46 @@ def _read_receipt_manifest(rid: str) -> dict:
         return json.load(fh)
 
 
-def _folder_inclusion_proof(manifest: dict, rel_path: str) -> dict:
-    """The inclusion proof for one path of a folder manifest: the ONE
-    implementation /api/inclusion_proof and /api/verify_output share.
+def _folder_inclusion_proof(manifest: dict, rel_path: str, *,
+                            leaf_index: int | None = None,
+                            tree: merkle.MerkleTree | None = None) -> dict:
+    """One proof implementation shared by inclusion_proof and verify_output.
 
-    Rebuilds the tree from the stored manifest (merkle.MerkleTree.from_manifest
-    recomputes every leaf and the root, and refuses a manifest that does not
-    derive its own root) and returns { root_hex, path, file_sha256_hex,
-    merkle_algorithm, proof }. Raises ValueError when the manifest does not
-    rebuild or the path is not in it.
+    Path-only lookup retains the first occurrence of a path. The output
+    lookup instead binds the exact matched leaf index, including repeated
+    path strings, and may pass the tree it has just rebuilt. The manifest
+    must reconstruct its own root before a proof is returned.
     """
-    tree = merkle.MerkleTree.from_manifest(manifest)
-    proof = tree.inclusion_proof(rel_path)
-    # Pull the file's SHA-256 from the manifest entry so the verifier
-    # can reconstruct the leaf locally without contacting the server again.
-    file_hex = None
-    for leaf in manifest.get("leaves", []):
-        if leaf.get("path") == rel_path:
-            file_hex = leaf.get("file_sha256_hex")
-            break
+    if tree is None:
+        tree = merkle.MerkleTree.from_manifest(manifest)
+    if leaf_index is None:
+        proof = tree.inclusion_proof(rel_path)
+        file_hex = next(leaf.get("file_sha256_hex") for leaf in manifest["leaves"]
+                        if leaf.get("path") == rel_path)
+    else:
+        # A path-only proof resolves the first occurrence. Use the index
+        # of this already-validated leaf for the output route. The tree's
+        # levels have already been reconstructed and checked against its
+        # anchored root; fold siblings along that exact index, using the
+        # same promotion rule as MerkleTree.inclusion_proof.
+        leaves = manifest["leaves"]
+        if type(leaf_index) is not int or not 0 <= leaf_index < len(leaves):
+            raise ValueError("leaf index outside tree")
+        leaf = leaves[leaf_index]
+        if leaf["path"] != rel_path:
+            raise ValueError("leaf index does not match path")
+        idx = leaf_index
+        proof = []
+        for level in tree._levels[:-1]:
+            if idx == len(level) - 1 and len(level) % 2 == 1:
+                idx //= 2
+                continue
+            if idx % 2 == 0:
+                proof.append(("R", level[idx + 1].hex()))
+            else:
+                proof.append(("L", level[idx - 1].hex()))
+            idx //= 2
+        file_hex = bytes.fromhex(leaf["file_sha256_hex"]).hex()
     return {
         "root_hex": manifest.get("root_hex"),
         "path": rel_path,
@@ -1794,7 +1815,6 @@ def _folder_inclusion_proof(manifest: dict, rel_path: str) -> dict:
         "merkle_algorithm": manifest.get("algorithm"),
         "proof": proof,
     }
-
 
 def _anchor_response_body(record: dict, *, distinct: dict, low_redundancy: bool,
                           pack_consumed: bool, pack_remaining: int,
@@ -2405,7 +2425,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 stripe_cfg = cfg.get("stripe")
                 if isinstance(stripe_cfg, dict):
-                    stripe_cfg["card_charges_enabled"] = stripe_api.charges_enabled() is True
+                    enabled = stripe_api.charges_enabled()
+                    # None means the provider state is unknown, not confirmed
+                    # disabled. Omit the optional flag until we have an answer.
+                    if isinstance(enabled, bool):
+                        stripe_cfg["card_charges_enabled"] = enabled
             except Exception:
                 pass
             _json_response(self, 200, cfg)
@@ -2489,7 +2513,7 @@ class Handler(BaseHTTPRequestHandler):
             record["acceptance"] = acceptance_hook.resolve(rid, record)
             if response_shape == "zip":
                 import receipt_export
-                zipped, err = receipt_export.export_zip(rid, owner_view=owner_view)
+                zipped, err = receipt_export.export_zip(rid, owner_view=owner_view, expected_identity=record)
                 if err == receipt_export.NOT_FOUND or zipped is None and err is None:
                     _json_response(self, 404, {"error": "receipt not found"})
                     return
@@ -2507,7 +2531,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if response_shape == "summary":
                 import receipt_export
-                summary, err = receipt_export.export_readable_json(rid, owner_view=owner_view)
+                summary, err = receipt_export.export_readable_json(rid, owner_view=owner_view, expected_identity=record)
                 if err == receipt_export.NOT_FOUND or summary is None and err is None:
                     _json_response(self, 404, {"error": "receipt not found"})
                     return
@@ -4895,32 +4919,41 @@ class Handler(BaseHTTPRequestHandler):
 
         Read-only: it reads receipt.json and the .ots proofs, nothing else.
         """
-        if not rid or not RECEIPT_ID_RE.match(rid):
+        if not rid or not RECEIPT_ID_RE.fullmatch(rid):
             return False
+        opened = engine._contained_receipt_dir(rid)
+        if opened is None:
+            return False
+        root_fd, receipt_fd = opened
         try:
-            stored = json.loads((engine.RECEIPTS_DIR / rid / "receipt.json").read_text())
-        except (OSError, json.JSONDecodeError):
-            return False
-        if not isinstance(stored, dict) or stored.get("receipt_id") != rid:
-            return False
-        if stored.get("private"):
-            viewer = subscriber_email or self._session_email()
-            viewer_id = auth.email_id(viewer) if viewer else None
-            if not viewer_id or viewer_id != stored.get("owner_id"):
+            try:
+                stored = json.loads(engine._read_regular_at(
+                    receipt_fd, "receipt.json").decode("utf-8"))
+            except (OSError, ValueError, RecursionError):
                 return False
-        try:
-            distinct = engine.receipt_distinct_counts(stored)
-            body = _anchor_response_body(
-                stored, distinct=distinct,
-                low_redundancy=distinct["calendars_distinct_ok"] < MIN_CALENDARS_OK,
-                pack_consumed=pack_consumed, pack_remaining=pack_remaining,
-                credit_refunded=False, notify_ignored=False,
-                subscription_active=subscription_active,
-                x402_fields={"x402_settled": True, "x402_payment_held": False,
-                             "x402_replay": True})
-        except (KeyError, TypeError) as e:
-            sys.stderr.write(f"[x402] replay receipt unreadable: {type(e).__name__}\n")
-            return False
+            if not isinstance(stored, dict) or stored.get("receipt_id") != rid:
+                return False
+            if stored.get("private"):
+                viewer = subscriber_email or self._session_email()
+                viewer_id = auth.email_id(viewer) if viewer else None
+                if not viewer_id or viewer_id != stored.get("owner_id"):
+                    return False
+            try:
+                distinct = engine.receipt_distinct_counts(stored, receipt_fd=receipt_fd)
+                body = _anchor_response_body(
+                    stored, distinct=distinct,
+                    low_redundancy=distinct["calendars_distinct_ok"] < MIN_CALENDARS_OK,
+                    pack_consumed=pack_consumed, pack_remaining=pack_remaining,
+                    credit_refunded=False, notify_ignored=False,
+                    subscription_active=subscription_active,
+                    x402_fields={"x402_settled": True, "x402_payment_held": False,
+                                 "x402_replay": True})
+            except (KeyError, TypeError) as e:
+                sys.stderr.write(f"[x402] replay receipt unreadable: {type(e).__name__}\n")
+                return False
+        finally:
+            os.close(receipt_fd)
+            os.close(root_fd)
         # The header a first delivery carried: the SettleResponse, rebuilt
         # from the charge row. The receipt id is the body's, not the header's.
         header = {k: v for k, v in settlement.items() if k != "receipt_id"}
@@ -6123,47 +6156,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404, "not found")
             return
 
-        # The ledger the collector writes (DATA_DIR; /app/data in production,
-        # where ROOT/data is the same directory).
-        events_path = FUNNEL_EVENTS_PATH
-        funnel_events = ["drop_zone_visible", "file_anchored", "checkout_clicked", "checkout_returned_success"]
+        # Same pure parser as the weekly digest, with exact UTC half-open
+        # bounds and compaction metadata from this read (not a second read).
+        import funnel_rollup
         now_utc = datetime.now(timezone.utc)
         cutoff = now_utc - timedelta(days=30)
-
-        per_day: dict[str, dict[str, int]] = {}  # date_iso -> event -> count
-        totals: dict[str, int] = {e: 0 for e in funnel_events}
-        total_lines = 0
-        if events_path.exists():
-            try:
-                with events_path.open("rb") as f:
-                    raw = f.read().decode("utf-8", errors="ignore")
-                for line in raw.splitlines():
-                    line = line.strip()
-                    if not line:
-                        continue
-                    try:
-                        rec = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    total_lines += 1
-                    ev = rec.get("event")
-                    ts = rec.get("ts") or rec.get("timestamp")
-                    if not ev or not ts:
-                        continue
-                    if ev not in funnel_events:
-                        continue
-                    try:
-                        when = datetime.fromisoformat(str(ts).replace("Z", "+00:00"))
-                    except ValueError:
-                        continue
-                    if when < cutoff:
-                        continue
-                    day = when.date().isoformat()
-                    per_day.setdefault(day, {e: 0 for e in funnel_events})
-                    per_day[day][ev] = per_day[day].get(ev, 0) + 1
-                    totals[ev] += 1
-            except OSError:
-                pass
+        totals, per_day, scanned, marker = funnel_rollup.rollup(
+            FUNNEL_EVENTS_PATH, now_utc, 30)
+        source_available = scanned is not None
+        window_complete = source_available and funnel_rollup.window_complete(marker, cutoff)
 
         # NOTHING OBSERVED IS NOT ZERO PERCENT. A rate whose denominator is 0
         # used to render as 0.0, which a founder reads as "nobody converted" —
@@ -6180,6 +6181,11 @@ class Handler(BaseHTTPRequestHandler):
         }
 
         def _rate(name: str, num: int, den: int, den_event: str):
+            if not window_complete:
+                reason = ("source unavailable" if not source_available
+                          else "window incomplete after ledger compaction")
+                unmeasured[name] = reason + ", so this is not 0%"
+                return None
             if den:
                 return round(100.0 * num / den, 1)
             unmeasured[name] = (
@@ -6202,29 +6208,20 @@ class Handler(BaseHTTPRequestHandler):
         days_sorted = sorted(per_day.keys(), reverse=True)
         series = [{"date": d, **per_day[d]} for d in days_sorted]
 
-        # The ledger is capped: a compaction drops its oldest rows and leaves
-        # a marker. If the marker's oldest kept row is inside the window, the
-        # totals are a lower bound for a shorter window, not 30-day counts.
-        marker = analytics.compaction_marker(events_path)
-        window_complete = True
-        if marker:
-            try:
-                kept_from = datetime.fromisoformat(
-                    str(marker.get("oldest_kept_ts", "")).replace("Z", "+00:00"))
-                window_complete = kept_from <= cutoff
-            except ValueError:
-                window_complete = False
-
-        _json_response(self, 200, {
-            "timestamp": now_utc.isoformat() + "Z",
-            "totals_30d": totals,
+        # Keep a non-2xx status on unavailable data so a cached old dashboard
+        # (which coerced missing counts to zeros) cannot display fake totals.
+        _json_response(self, 200 if source_available else 503, {
+            "timestamp": now_utc.isoformat().replace("+00:00", "Z"),
+            "totals_30d": (totals if source_available else
+                           dict.fromkeys(funnel_rollup.FUNNEL_EVENTS)),
             "rates_30d_pct": rates_30d,
-            # Which rates are null, and why. Empty when everything computed.
             "unmeasured_reason": unmeasured,
-            "events_scanned": total_lines - (1 if marker else 0),
+            "events_scanned": (scanned - (1 if marker else 0)
+                               if source_available else None),
+            "source_available": source_available,
             "window_complete": window_complete,
             "ledger_compacted": marker,
-            "series_by_day": series,
+            "series_by_day": series if source_available else [],
         })
 
     def _handle_unsubscribe_post(self) -> None:
@@ -6999,7 +6996,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             stored = _read_receipt_manifest(rid)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             _json_response(self, 500, {"error": "manifest missing"})
             return
         leaves = stored.get("leaves") if isinstance(stored, dict) else None
@@ -7008,9 +7005,16 @@ class Handler(BaseHTTPRequestHandler):
             # its receipt anchored.
             _json_response(self, 500, {"error": "manifest does not match the anchored root"})
             return
-        hits = [i for i, leaf in enumerate(leaves)
-                if isinstance(leaf, dict) and isinstance(leaf.get("file_sha256_hex"), str)
-                and leaf["file_sha256_hex"].lower() == target]
+        # Verify membership and non-membership against the same complete
+        # anchored manifest. Decode digest bytes just as the tree does: an
+        # admitted equivalent hex spelling is not evidence of absence.
+        try:
+            tree = merkle.MerkleTree.from_manifest(stored)
+            hits = [i for i, leaf in enumerate(leaves)
+                    if bytes.fromhex(leaf["file_sha256_hex"]).hex() == target]
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
+            _json_response(self, 500, {"error": "manifest does not match the anchored root"})
+            return
         folder = {**base, "kind": "folder", "leaf_count": len(leaves)}
         if not hits:
             _json_response(self, 200, {**folder, "match": False})
@@ -7023,8 +7027,9 @@ class Handler(BaseHTTPRequestHandler):
         first = hits[0]
         path_visible = "path" in view["leaves"][first]
         try:
-            proof = _folder_inclusion_proof(stored, leaves[first]["path"])
-        except (ValueError, KeyError, TypeError):
+            proof = _folder_inclusion_proof(
+                stored, leaves[first]["path"], leaf_index=first, tree=tree)
+        except (ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
             _json_response(self, 500, {"error": "manifest does not match the anchored root"})
             return
         proof["leaf_index"] = first

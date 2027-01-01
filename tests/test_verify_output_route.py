@@ -53,9 +53,14 @@ OWNER, OTHER = _cookie("sess-owner"), _cookie("sess-other")
 
 
 @pytest.fixture(scope="module")
-def srv(tmp_path_factory):
+def srv_data(tmp_path_factory):
+    return tmp_path_factory.mktemp("verify_output")
+
+
+@pytest.fixture(scope="module")
+def srv(srv_data):
     """Two signed-in subscribers (private anchors need a subscription)."""
-    data = tmp_path_factory.mktemp("verify_output")
+    data = srv_data
     exp = time.time() + 86400
     _append(data / "auth_sessions.jsonl",
             {"event": "created", "session_hash": _sha("sess-owner"), "email": OWNER_EMAIL,
@@ -71,7 +76,7 @@ def srv(tmp_path_factory):
          "current_period_end": exp + 20 * 86400, "cancel_at_period_end": False}
         for cus, sub, email in (("cus_o", "sub_o", OWNER_EMAIL), ("cus_x", "sub_x", OTHER_EMAIL))])
     yield from _srv.server_processes(data, stub_calendars=True, stub_stripe=True,
-                                     STRIPE_SECRET_KEY="")
+                                     egress_guard=True, STRIPE_SECRET_KEY="")
 
 
 def _manifest(tmp_path: Path) -> dict:
@@ -216,6 +221,109 @@ def test_digest_not_in_run(srv, run_public):
     assert b["match"] is False and b["kind"] == "folder"
     assert "inclusion_proof" not in b and "path" not in b
 
+
+@pytest.mark.parametrize("mutation", [
+    "removed_output", "changed_output_digest", "empty_leaves",
+    "wrong_algorithm", "wrong_version", "malformed_leaf",
+    "non_string_path", "infinite_size",
+])
+def test_corrupt_manifest_cannot_produce_a_negative_match(srv, srv_data, run_public, mutation):
+    """An unbound/corrupt manifest is an error, not evidence of absence."""
+    rid, _manifest = run_public
+    path = srv_data / "receipts" / rid / "manifest.json"
+    original = path.read_bytes()
+    m = json.loads(original)
+    target = next(leaf for leaf in m["leaves"] if leaf["file_sha256_hex"] == OUTPUT_SHA)
+    if mutation == "removed_output":
+        m["leaves"].remove(target)
+    elif mutation == "changed_output_digest":
+        target["file_sha256_hex"] = "ef" * 32
+    elif mutation == "empty_leaves":
+        m["leaves"] = []
+    elif mutation == "wrong_algorithm":
+        m["algorithm"] = "unknown"
+    elif mutation == "wrong_version":
+        m["version"] = -1
+    elif mutation == "malformed_leaf":
+        m["leaves"] = [None]
+    elif mutation == "non_string_path":
+        target["path"] = 42
+    elif mutation == "infinite_size":
+        target["size_bytes"] = float("inf")
+    try:
+        path.write_text(json.dumps(m), encoding="utf-8")
+        # Neither a requested missing digest nor an originally present one may
+        # be called a non-match if the stored manifest cannot be reconstructed.
+        code, b, _h, _raw = _vo(srv, rid, "00" * 32)
+        assert code == 500 and "match" not in b, (mutation, b)
+        code, b, _h, _raw = _vo(srv, rid, OUTPUT_SHA)
+        assert code == 500 and "match" not in b, (mutation, b)
+    finally:
+        path.write_bytes(original)
+    assert _vo(srv, rid, OUTPUT_SHA)[1]["match"] is True
+    code, b, _h, _raw = _vo(srv, rid, "00" * 32)
+    assert code == 200 and b["match"] is False
+
+
+def test_folder_output_digest_compares_decoded_bytes(srv, tmp_path):
+    m = _manifest(tmp_path)
+    leaf = next(x for x in m["leaves"] if x["file_sha256_hex"] == OUTPUT_SHA)
+    # Admission accepts hex with ASCII whitespace; the committed bytes stay
+    # unchanged. A canonical query must still find and prove that digest.
+    leaf["file_sha256_hex"] = " ".join(OUTPUT_SHA[i:i+2] for i in range(0, 64, 2))
+    rid = _anchor_folder(srv, m, OWNER)
+    code, b, _h, _raw = _vo(srv, rid, OUTPUT_SHA)
+    assert code == 200 and b["match"] is True, b
+    assert b["inclusion_proof"]["file_sha256_hex"] == OUTPUT_SHA
+    assert _climb(leaf["leaf_hex"], b["inclusion_proof"]["proof"], m["root_hex"])
+
+
+def test_folder_output_proof_is_for_exact_leaf_index(srv, tmp_path):
+    m = _manifest(tmp_path)
+    # The admitted manifest grammar historically permits identical path
+    # strings for different digests. Preserve the commitment and prove the
+    # requested leaf, not the first leaf with its path.
+    first, second = m["leaves"][:2]
+    second["path"] = first["path"]
+    second["leaf_hex"] = merkle._leaf_hash(
+        second["path"], bytes.fromhex(second["file_sha256_hex"])).hex()
+    m["root_hex"] = merkle._build_levels(
+        [bytes.fromhex(x["leaf_hex"]) for x in m["leaves"]])[-1][0].hex()
+    public_rid = _anchor_folder(srv, m, OWNER)
+    private_rid = _anchor_folder(srv, m, OWNER, private=True)
+    digest = second["file_sha256_hex"]
+    assert _vo(srv, private_rid, digest)[0] == 404
+    for rid, headers in ((public_rid, None), (private_rid, OWNER)):
+        code, b, _h, _raw = _vo(srv, rid, digest, headers)
+        assert code == 200 and b["match"] is True, b
+        proof = b["inclusion_proof"]
+        assert proof["leaf_index"] == 1 and proof["leaf_hex"] == second["leaf_hex"]
+        assert proof["file_sha256_hex"] == digest
+        assert _climb(second["leaf_hex"], proof["proof"], m["root_hex"])
+        if headers is None:
+            assert "path" not in proof and "path" not in b
+        else:
+            assert proof["path"] == second["path"]
+            assert merkle.MerkleTree.verify_inclusion(
+                bytes.fromhex(digest), second["path"],
+                [tuple(x) for x in proof["proof"]], bytes.fromhex(m["root_hex"]))
+
+
+def test_index_proofs_preserve_path_lookup_and_odd_promotion(srv, tmp_path):
+    m = _manifest(tmp_path)
+    tree = merkle.MerkleTree.from_manifest(m)
+    assert len(m["leaves"]) == 3
+    rid = _anchor_folder(srv, m, OWNER, private=True)
+    for i, leaf in enumerate(m["leaves"]):
+        code, body, _, _ = _vo(srv, rid, leaf["file_sha256_hex"], OWNER)
+        assert code == 200 and body["match"] is True
+        proof = body["inclusion_proof"]
+        assert proof["leaf_index"] == i
+        steps = [tuple(x) for x in proof["proof"]]
+        assert steps == tree.inclusion_proof(leaf["path"])
+        assert merkle.MerkleTree.verify_inclusion(
+            bytes.fromhex(leaf["file_sha256_hex"]), leaf["path"], steps,
+            bytes.fromhex(m["root_hex"]))
 
 # ── input validation ───────────────────────────────────────────────────
 

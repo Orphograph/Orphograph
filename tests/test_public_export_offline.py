@@ -170,3 +170,31 @@ def test_export_boundary_rejects_receipt_symlink_escape(tmp_path, monkeypatch):
     monkeypatch.setattr(receipt_export, 'RECEIPTS_DIR', receipts)
     assert receipt_export.export_zip('LinkedReceipt01') == (None, receipt_export.NOT_FOUND)
     assert receipt_export.export_readable_json('LinkedReceipt01') == (None, receipt_export.NOT_FOUND)
+
+
+def test_public_zip_refuses_nonregular_member_at_http_boundary(tmp_path):
+    # A normal receipt verifies, but its .ots member must not cause the ZIP
+    # handler to read an arbitrary neighboring file. No production records.
+    rid = "PublicExportFixture01"
+    data = tmp_path / "data"
+    rdir = data / "receipts" / rid
+    rdir.mkdir(parents=True)
+    (rdir / "receipt.json").write_text(json.dumps({"receipt_id":rid,
+        "hash_hex":"a"*64,"created_at":"2026-12-25T00:00:00+00:00",
+        "calendars_total":5,"private":False}))
+    other = tmp_path / "neighbor.ots"
+    other.write_bytes(b"SYNTHETIC_NEIGHBOR_ONLY")
+    (rdir / "alice.ots").symlink_to(other)
+    for base in _srv.server_processes(data, stub_calendars=True):
+        status, body, _ = _srv.request(base, f"/api/receipt/{rid}.zip")
+        assert status == 500, (status, body[:100])
+        assert b"SYNTHETIC_NEIGHBOR_ONLY" not in body
+        status, body, _ = _srv.request(base, f"/api/receipt/{rid}/summary")
+        assert status == 200, (status, body[:100])
+        assert json.loads(body)["hash_hex"] == "a" * 64
+        (rdir / "alice.ots").unlink()
+        (rdir / "alice.ots").write_bytes(b"SYNTHETIC_REGULAR_PROOF")
+        status, body, _ = _srv.request(base, f"/api/receipt/{rid}.zip")
+        assert status == 200, (status, body[:100])
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            assert z.read("alice.ots") == b"SYNTHETIC_REGULAR_PROOF"

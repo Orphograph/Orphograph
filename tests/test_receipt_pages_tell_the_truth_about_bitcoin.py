@@ -595,3 +595,27 @@ def test_every_bitcoin_line_of_the_page_agrees(tmp_path, page, calendars_ok):
             else:
                 assert says_pending.search(text), (when, key, text)
                 assert not (_SAYS_NONE.search(text) or _SUB_NONE.search(text)), (when, key, text)
+
+
+@pytest.mark.parametrize("accepted", ["1", "5"])
+def test_writers_calendar_acknowledgment_is_not_bitcoin_confirmation(tmp_path, accepted):
+    result = _writers(accepted, tmp_path)
+    assert result["posts"] == 1
+    issued = result["out"][0]
+    assert issued["anchored"] and issued["manifest_anchored"]
+    assert "bitcoin confirmation is pending" in issued["status"].lower()
+    assert "will be committed" not in issued["status"].lower()
+
+
+def test_writers_public_copy_separates_receipt_from_bitcoin_proof():
+    page = (WEB / "writers.html").read_text(encoding="utf-8").lower()
+    for claim in (
+        "bitcoin-anchored receipt at session end",
+        "from about an hour to several days later, it is committed",
+        "full bitcoin attestation",
+        "a receipt is cryptographic proof",
+    ):
+        assert claim not in page, claim
+    assert "a receipt starts pending" in page
+    assert "independently verified bitcoin proof" in page
+    assert "not proof of authorship" in page

@@ -183,6 +183,10 @@ def main():
             page.evaluate('document.fonts.ready')
             page.wait_for_timeout(200)
             assert not check_layout(page,width),(width,check_layout(page,width))
+            if not args.url:
+                badge = page.locator('#tier-badge-detail')
+                assert badge.inner_text() == 'Default: 3 slots · refills over time', (width, badge.inner_text())
+                assert 'not your current balance' in page.locator('#tier-explainer').inner_text()
             menu = page.locator('header .home-mobile-nav')
             toggle = menu.locator('summary')
             anchor = page.locator('header a.cta[href="#drop"]')
@@ -249,6 +253,41 @@ def main():
                 assert page.locator('#hero-sample-receipt').is_visible()
                 assert page.locator('.orpho-genie-surface').count()==0
                 page.close()
+        # The pricing ribbon and signed-in strip must fit real narrow
+        # viewports after the allowance copy changes. This uses only the
+        # local candidate and a synthetic /api/me response.
+        if not args.url:
+            for width in (320, 390, 1280):
+                page = browser.new_page(viewport={'width': width, 'height': 900})
+                origin = f'http://127.0.0.1:{server.server_port}'
+                page.route('**/*', lambda route: route.continue_() if
+                           route.request.url.startswith(origin + '/') else route.abort())
+                page.route(origin + '/api/**', lambda route: route.fulfill(
+                    status=200, content_type='application/json',
+                    body=json.dumps({'email': 'free@example.invalid',
+                                     'signed_in': True, 'plan': None,
+                                     'subscription_active': False, 'anchor_count': 2})
+                    if route.request.url.endswith('/api/me') else '{}'))
+                page.goto(f'http://127.0.0.1:{server.server_port}/pricing.html', wait_until='load')
+                ribbon = page.locator('.price-anchor .pa-item').filter(has_text='Free —')
+                assert ribbon.is_visible()
+                assert ribbon.inner_text() == 'Free — 3 slots by default, refill over time'
+                # Check the text itself, not only the containing block.
+                assert ribbon.evaluate("""el => {
+                    const r = document.createRange(); r.selectNodeContents(el);
+                    const boxes = [...r.getClientRects()];
+                    return boxes.length > 0 && boxes.every(b => b.left >= -1 &&
+                        b.right <= document.documentElement.clientWidth + 1);
+                }"""), ('pricing ribbon overflows', width)
+                page.goto(f'http://127.0.0.1:{server.server_port}/check.html', wait_until='load')
+                badge = page.locator('#orpho-statusbar .ob-pill').filter(has_text='Free tier')
+                badge.wait_for(state='visible')
+                assert badge.inner_text() == 'Free tier · replenishing allowance'
+                assert badge.evaluate("""el => { const b = el.getBoundingClientRect();
+                    return b.left >= -1 && b.right <= document.documentElement.clientWidth + 1; }"""), ('free badge overflows', width)
+                assert page.locator('#orpho-statusbar').get_by_text('2 anchors on this plan', exact=True).is_visible()
+                page.close()
+                results.append({'width': width, 'free_allowance_labels_fit': True})
         browser.close()
     server.shutdown()
     print(json.dumps({'scenarios':results,'isolated_viewers':8 if not args.url else None},indent=2))

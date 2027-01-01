@@ -376,7 +376,7 @@
     }
     badge.dataset.tier = "free";
     if (label) label.textContent = "Free tier";
-    if (detail) detail.textContent = "3 anchors per 24 hours · no payment required";
+    if (detail) detail.textContent = "Default: 3 slots · refills over time";
     if (linkBtn) linkBtn.hidden = false;
     if (clearBtn) clearBtn.hidden = true;
     if (explainer) explainer.hidden = false;

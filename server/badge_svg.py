@@ -28,7 +28,7 @@ from __future__ import annotations
 
 # ── Palette (matches the orphograph.com cream-warm theme) ──────────────
 BG = "#fdfaf3"      # warm cream
-ACCENT = "#4a9a73"  # muted green (checkmark + Bitcoin glyph)
+ACCENT = "#4a9a73"  # muted green
 TEXT = "#1f1d1a"    # near-black ink
 MUTED = "#6b665d"   # warm gray for the subtitle
 BORDER = "#e8e2d2"  # hairline
@@ -123,11 +123,11 @@ def render(receipt: dict, *, base_url: str = "") -> str:
     safe_date = _xml_escape(date)
 
     if is_folder and isinstance(leaf_count, int) and leaf_count > 0:
-        subtitle = f"dataset &#183; {leaf_count} files &#183; anchored to Bitcoin"
+        subtitle = f"dataset &#183; {leaf_count} files"
     elif safe_date:
-        subtitle = f"anchored to Bitcoin &#183; {safe_date}"
+        subtitle = f"receipt date &#183; {safe_date}"
     else:
-        subtitle = "anchored to Bitcoin"
+        subtitle = "public receipt"
 
     parts: list[str] = []
     parts.append('<?xml version="1.0" encoding="UTF-8"?>')
@@ -135,7 +135,7 @@ def render(receipt: dict, *, base_url: str = "") -> str:
         '<svg xmlns="http://www.w3.org/2000/svg" '
         'xmlns:xlink="http://www.w3.org/1999/xlink" '
         'viewBox="0 0 300 80" width="300" height="80" '
-        'role="img" aria-label="Verified by Orphograph, anchored to Bitcoin">'
+        'role="img" aria-label="Orphograph receipt">'
     )
     # ── Wrap the whole composition in an anchor so click-through works
     # ── for inline embeds (no-op when the SVG is loaded as <img>).
@@ -147,37 +147,21 @@ def render(receipt: dict, *, base_url: str = "") -> str:
         f'fill="{BG}" stroke="{BORDER}" stroke-width="1"/>'
     )
 
-    # ── Checkmark glyph (top-left of the badge, inside a circle) ────────
-    # 24x24 box centred at (28, 28). Stroke-based path so it stays crisp
-    # at any DPI without external font resources.
+    # Neutral receipt glyph: no verification mark or settlement symbol.
     parts.append(
         f'<circle cx="28" cy="28" r="13" fill="none" '
         f'stroke="{ACCENT}" stroke-width="2"/>'
-    )
-    parts.append(
-        f'<path d="M22 28 L26.5 32.5 L34.5 23.5" fill="none" '
-        f'stroke="{ACCENT}" stroke-width="2.4" '
-        f'stroke-linecap="round" stroke-linejoin="round"/>'
+        f'<path d="M23 25 H33 M23 29 H33 M23 33 H30" fill="none" '
+        f'stroke="{ACCENT}" stroke-width="1.5" stroke-linecap="round"/>'
     )
 
-    # ── Bitcoin "₿" glyph (top-right of the badge) ─────────────────────
-    # Using the actual Unicode codepoint U+20BF in a sans-serif keyword
-    # font means we don't ship a font file. Browsers fall back to their
-    # default glyph; on systems without it the surrounding text still
-    # reads correctly and the colour cues remain.
-    parts.append(
-        f'<text x="278" y="35" font-family="sans-serif" font-size="22" '
-        f'font-weight="700" fill="{ACCENT}" text-anchor="middle">'
-        '&#x20BF;</text>'
-    )
-
-    # ── Wordmark: "Verified by Orphograph" ─────────────────────────────
+    # ── Wordmark: "Orphograph receipt" ─────────────────────────────
     parts.append(
         f'<text x="50" y="32" font-family="serif" font-size="16" '
-        f'font-weight="600" fill="{TEXT}">Verified by Orphograph</text>'
+        f'font-weight="600" fill="{TEXT}">Orphograph receipt</text>'
     )
 
-    # ── Subtitle: "anchored to Bitcoin · YYYY-MM-DD" ───────────────────
+    # ── Subtitle: receipt date or dataset size ───────────────────
     parts.append(
         f'<text x="50" y="50" font-family="sans-serif" font-size="11" '
         f'fill="{MUTED}">{subtitle}</text>'
