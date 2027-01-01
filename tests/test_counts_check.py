@@ -319,6 +319,167 @@ def test_route_is_absent_from_public_docs():
             assert needle not in text, f"{needle} found in {path}"
 
 
+def test_invalid_rows_and_refund_categories_are_counted(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORPHO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ORPHO_PROCESSED_EVENTS", str(tmp_path / "events.jsonl"))
+    monkeypatch.setenv("ORPHO_CREDIT_LEDGER", str(tmp_path / "ledger.jsonl"))
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    (tmp_path / "events.jsonl").write_text(
+        "\n"
+        "not-json\n"
+        "[1, 2]\n"
+        + json.dumps({"event_id": "evt_PLANTEDSECRET99", "result": "nope"}) + "\n"
+        + json.dumps({"result": {"event_type": "charge.refunded"}}) + "\n"
+        + json.dumps({"result": {"event_type": "charge.dispute.created"}}) + "\n"
+        + json.dumps({"result": {"event_type": "invoice.paid"}}) + "\n"
+        + json.dumps({"result": {"ok": True}}) + "\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "ledger.jsonl").write_text("{\n", encoding="utf-8")
+    import counts_check
+    counts = counts_check.compute()
+    _assert_counts_only(counts)
+    assert counts["stripe_processed_events_rows"] == 7
+    assert counts["stripe_processed_events_invalid_rows"] == 2
+    assert counts["event_invalid_result"] == 1
+    assert counts["event_refund"] == 1
+    assert counts["event_dispute"] == 1
+    assert counts["event_other"] == 2
+    assert counts["credit_ledger_invalid_rows"] == 1
+    assert counts["stripe_scan_complete"] == 0
+
+
+def test_unreadable_events_file_sets_check_failed(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORPHO_DATA_DIR", str(tmp_path))
+    path = tmp_path / "events.jsonl"
+    monkeypatch.setenv("ORPHO_PROCESSED_EVENTS", str(path))
+    monkeypatch.setenv("ORPHO_CREDIT_LEDGER", str(tmp_path / "missing-ledger.jsonl"))
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    path.write_text("{}\n", encoding="utf-8")
+    path.chmod(0)
+    try:
+        import counts_check
+        counts = counts_check.compute()
+    finally:
+        path.chmod(0o644)
+    _assert_counts_only(counts)
+    assert counts["check_failed"] == 1
+    assert counts["stripe_processed_events_exists"] == 1
+
+
+def test_compute_failure_sets_check_failed(monkeypatch):
+    import counts_check
+
+    def boom():
+        raise RuntimeError("cs_planted_session_id")
+
+    monkeypatch.setattr(counts_check, "_ledger_paths", boom)
+    counts = counts_check.compute()
+    _assert_counts_only(counts)
+    assert counts["check_failed"] == 1
+
+
+def test_existing_ledger_is_used_for_stripe_correlation(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORPHO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ORPHO_PROCESSED_EVENTS", str(tmp_path / "events.jsonl"))
+    ledger = tmp_path / "ledger.jsonl"
+    monkeypatch.setenv("ORPHO_CREDIT_LEDGER", str(ledger))
+    monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_test_counts_dummy")
+    ledger.write_text(json.dumps({
+        "claim_code": "pk_plantedclaimcode",
+        "email": "planted@example.test",
+        "credits_delta": 25,
+        "source": "stripe:cs_planted_session_id",
+    }) + "\n", encoding="utf-8")
+    import counts_check
+
+    def fake_events(_secret):
+        return [{
+            "id": "evt_PLANTEDSECRET99",
+            "type": "checkout.session.completed",
+            "data": {"object": {
+                "id": "cs_planted_session_id",
+                "mode": "payment",
+                "payment_status": "paid",
+            }},
+        }]
+
+    monkeypatch.setattr(counts_check, "_stripe_events", fake_events)
+    counts = counts_check.compute()
+    _assert_counts_only(counts)
+    assert counts["credit_ledger_exists"] == 1
+    assert counts["stripe_scan_complete"] == 1
+    assert counts["reconciliation_lost"] == 0
+    assert counts["stripe_checkout_sessions"] == 1
+
+
+def test_rate_limit_without_cache_reports_retry_after():
+    import counts_check
+    saved_cache = counts_check.CACHE_SEC
+    saved_max = counts_check.RATE_MAX_COMPUTES
+    counts_check.reset_for_tests()
+    try:
+        counts_check.RATE_MAX_COMPUTES = 1
+        first, retry = counts_check.snapshot()
+        assert first is not None and retry == 0
+        counts_check._cached = None
+        counts_check.CACHE_SEC = 0
+        second, retry_after = counts_check.snapshot()
+        assert second is None
+        assert type(retry_after) is int and retry_after >= 1
+    finally:
+        counts_check.CACHE_SEC = saved_cache
+        counts_check.RATE_MAX_COMPUTES = saved_max
+        counts_check.reset_for_tests()
+
+
+def test_quarantine_read_error_sets_check_failed(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORPHO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("ORPHO_PROCESSED_EVENTS", str(tmp_path / "missing-events.jsonl"))
+    monkeypatch.setenv("ORPHO_CREDIT_LEDGER", str(tmp_path / "missing-ledger.jsonl"))
+    monkeypatch.delenv("STRIPE_SECRET_KEY", raising=False)
+    (tmp_path / "quarantine").write_text("not-a-directory\n", encoding="utf-8")
+    import counts_check
+    counts = counts_check.compute()
+    _assert_counts_only(counts)
+    assert counts["quarantine_exists"] == 1
+    assert counts["check_failed"] == 1
+
+
+def test_stripe_events_wrapper_uses_reconciler_fetch(monkeypatch):
+    import counts_check
+    seen = {}
+
+    class FakeRec:
+        @staticmethod
+        def fetch_events(secret_key, since_unix):
+            seen["secret"] = secret_key
+            seen["since"] = since_unix
+            return []
+
+    monkeypatch.setattr(counts_check, "_load_reconcile", lambda: FakeRec)
+    assert counts_check._stripe_events("sk_test_counts_dummy") == []
+    assert seen["secret"] == "sk_test_counts_dummy"
+    assert type(seen["since"]) is int
+
+
+def test_expired_compute_times_leave_the_rate_window():
+    import counts_check
+    counts_check.reset_for_tests()
+    counts_check._compute_times.append(counts_check.time.monotonic() - 10_000)
+    assert counts_check._rate_limited_locked(counts_check.time.monotonic()) is False
+    assert counts_check._compute_times == []
+    counts_check.reset_for_tests()
+
+
+def test_non_integer_count_values_are_zeroed():
+    import counts_check
+    cleaned = counts_check._as_counts({"check_failed": "nope", "credit_ledger_rows": True})
+    assert cleaned["check_failed"] == 0
+    assert cleaned["credit_ledger_rows"] == 1
+    _assert_counts_only(cleaned)
+
+
 def test_wrong_key_is_not_written_to_the_access_log(tmp_path):
     distinctive = "counts-key-must-not-be-logged-9f3a"
     for base in _srv.server_processes(tmp_path, stub_calendars=True, egress_guard=True):
